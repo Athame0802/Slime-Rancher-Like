@@ -44,7 +44,7 @@ namespace SlimeRancher
                 water[i] = WorkshopAssets.Place("WashWater", root, drums[i].localPosition);
                 water[i].gameObject.SetActive(false);
             }
-            WorkshopAssets.Place("LaundryBasket", root, new Vector3(-3.59f, 0f, 0.76f));
+            WorkshopAssets.Place("LaundryBasket", root, new Vector3(3.59f, 0f, 0.76f));
             WorkshopAssets.Place("LaundryRack", root, new Vector3(0f, 0.146f, -1.19f));
         }
     }

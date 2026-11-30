@@ -439,7 +439,8 @@ namespace SlimeRancher
                     }
                     farm = Instantiate(prefab, transform, false);
                     farm.SetCrop(FirstMaterial);
-                    DisplayMaterialsAt(new Vector3(-0.45f, 0.67f, 1.38f), tray: false);
+                    // The seed crop is not shelved: it is the planted bed itself.
+                    DisplayMaterialsPlanted(farm.PlantedCrops);
                     DisplayStockOn(farm.StockAnchor);
                     if (buildFarm) farm.BeginConstruction();
                     return;
@@ -447,20 +448,22 @@ namespace SlimeRancher
                     MakeCollider(new(3.10f, 0.97f, 3.10f), new(0f, 0.47f, 0f));
                     MakeCollider(new(3.34f, 2.26f, 0.88f), new(0f, 1.12f, -2.20f));
                     WorkshopBuildings.Quarry(transform);
-                    stockPosition = new Vector3(3.14f, 0.422f, -0.69f);
+                    stockPosition = new Vector3(-3.14f, 0.422f, -0.69f);
                     break;
                 case StationKind.Smelter:
                     MakeCollider(new(2.70f, 2.30f, 2.10f), new(0f, 1.15f, -0.25f));
                     WorkshopBuildings.Smelter(transform);
-                    stockPosition = new Vector3(2.54f, 0.278f, 2.68f);
+                    stockPosition = new Vector3(-2.54f, 0.278f, 2.68f);
                     break;
                 default:
                     MakeCollider(new(5.90f, 1.98f, 1.64f), new(0f, 1.00f, -0.45f));
                     WorkshopBuildings.Laundry(transform, drums, washWater);
-                    stockPosition = new Vector3(3.43f, 0.278f, 2.52f);
+                    stockPosition = new Vector3(-3.43f, 0.278f, 2.52f);
                     break;
             }
 
+            // Seen from the front (+Z, looking back at the building): materials on the left (+X),
+            // finished output on the right (-X).
             DisplayStockAt(stockPosition, tray: true);
             if (SeparateMaterials) DisplayMaterialsAt(new Vector3(-stockPosition.x, stockPosition.y, stockPosition.z));
             BuildingAssembly.ApplyIfRequested(this);

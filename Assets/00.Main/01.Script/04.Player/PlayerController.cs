@@ -29,6 +29,7 @@ namespace SlimeRancher
         internal bool InInteractionRange => AimTarget != null && aimHit.distance <= 6f;
         HudController hud;
         StockPile pulledPile;
+        StockPoint pulledPoint;
         bool waitForRelease;
         CharacterController controller;
         Collider[] nearby = new Collider[32];
@@ -39,6 +40,10 @@ namespace SlimeRancher
         SuctionVortex vortex;
         float pitch, fallSpeed, nextSuctionAt, nextShotAt;
         bool blockedShot, reportedFull, usedAirJump, sprintExhausted;
+        // True while the game itself wants a locked cursor. The Editor and some platforms drop the lock
+        // on the same Escape press that closes a menu, so the lock is re-applied every frame until the
+        // player deliberately frees the cursor.
+        bool cursorWanted;
 
         void Start()
         {
@@ -51,23 +56,39 @@ namespace SlimeRancher
             gameObject.AddComponent<WorkOrderPath>();
             pitch = 9f;
             CameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            LockCursor();
+        }
+
+        void LockCursor()
+        {
+            cursorWanted = true;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
+        }
+
+        internal void FreeCursor()
+        {
+            cursorWanted = false;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
 
         void OnDisable()
         {
             if (hud != null && hud.Menu != null && hud.Menu.IsOpen) hud.Menu.Close();
             StopSuction();
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            FreeCursor();
         }
 
         internal void ResumeWorldInput()
         {
             waitForRelease = true;
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            LockCursor();
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (focused && cursorWanted) LockCursor();
         }
 
         void Update()
@@ -79,11 +100,11 @@ namespace SlimeRancher
             }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
+                FreeCursor();
                 StopSuction();
                 return;
             }
+            if (cursorWanted && Cursor.lockState != CursorLockMode.Locked) LockCursor();
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
@@ -211,6 +232,7 @@ namespace SlimeRancher
             vortex?.Hide();
             pulledPile?.CancelPull();
             pulledPile = null;
+            pulledPoint = null;
             ReleaseSuctionTarget();
         }
 
@@ -238,15 +260,25 @@ namespace SlimeRancher
             {
                 var point = AimTarget != null && aimHit.distance <= suctionRange ? AimTarget.GetComponentInParent<StockPoint>() : null;
                 var pile = point != null ? point.PileAt(AimTarget, aimHit.point) : null;
+                // Once a shelf starts emptying into the vacuum it keeps going while it stays in range,
+                // even if the aim wanders off it.
+                if (pile == null && pulledPile != null && pulledPile.IsStreaming && pulledPoint != null &&
+                    pulledPoint.PileReachable(pulledPile, CameraTransform.position, suctionRange + 1.5f))
+                {
+                    pile = pulledPile;
+                    point = pulledPoint;
+                }
                 if (pulledPile != pile)
                 {
                     pulledPile?.CancelPull();
                     pulledPile = pile;
+                    pulledPoint = point;
                     reportedFull = false;
                 }
                 if (pile != null && pile.Count > 0)
                 {
-                    if (point.PullStock(pile, Inventory, aimHit.point, hand, out bool full)) nextSuctionAt = Time.time + 0.14f;
+                    Vector3 hit = pile == pulledPile && AimTarget == null ? pile.Position : aimHit.point;
+                    point.PullStock(pile, Inventory, hit, hand, out bool full);
                     if (full && !reportedFull) GameManager.ShowMessage("인벤토리가 가득 찼습니다.");
                     reportedFull = full;
                     return;

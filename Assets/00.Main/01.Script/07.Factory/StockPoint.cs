@@ -82,18 +82,21 @@ namespace SlimeRancher
             if (!IsReady || !stock.HasDisplay) return null;
             if (!SeparateMaterials || stock.Owns(surface)) return stock;
             if (materials.Owns(surface)) return materials;
-            if (Vector3.Distance(hit, stock.Position) < 0.9f) return stock;
-            return materials.HasDisplay && Vector3.Distance(hit, materials.Position) < 0.9f ? materials : null;
+            if (stock.IsNear(hit)) return stock;
+            return materials.IsNear(hit) ? materials : null;
         }
 
         internal string PileHint(Transform surface, Vector3 hit)
         {
             var pile = PileAt(surface, hit);
             if (pile == null) return $"재료 {materials.Count} · 수령 {stock.Count}";
-            string label = pile == materials ? "재료 칸" : "수령 칸";
+            string label = pile == materials ? (pile.IsPlanted ? "심은 작물" : "재료 칸") : "수령 칸";
             if (pile.Count == 0) return label + (pile == materials ? " · 던져 넣기" : " · 비어 있음");
             return $"{label} {pile.Count} · 길게 흡입";
         }
+
+        internal bool PileReachable(StockPile pile, Vector3 eye, float range) =>
+            pile != null && pile.HasDisplay && (pile.Position - eye).sqrMagnitude <= range * range;
 
         internal bool PullStock(StockPile pile, Inventory inventory, Vector3 hit, Vector3 hand, out bool full)
         {
@@ -105,6 +108,8 @@ namespace SlimeRancher
         protected void DisplayStockAt(Vector3 localPosition, bool tray = false) => stock.Attach(transform, localPosition, tray);
         protected void DisplayStockOn(Transform anchor) => stock.Attach(anchor, Vector3.zero, false);
         protected void DisplayMaterialsAt(Vector3 position, bool tray = true) => materials.Attach(transform, position, tray);
+        protected void DisplayMaterialsPlanted(System.Func<System.Collections.Generic.IReadOnlyList<Transform>> plants) =>
+            materials.AttachPlanted(transform, plants);
 
         protected void LateUpdate()
         {

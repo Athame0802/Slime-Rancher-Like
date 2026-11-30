@@ -1,18 +1,45 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
 
 namespace SlimeRancher
 {
-    // One physical shelf and its individual units. A tug reserves only the unit being lifted.
+    // One physical shelf and its individual units.
+    // Suction tugs one unit loose; once it is free the whole shelf streams into the inventory.
+    // Units knocked off the shelf by an interrupted pull drop where they are and, if left alone for a few
+    // seconds, hop back onto their spot from above.
     internal sealed class StockPile
     {
+        enum State { Resting, Tugging, Flying, Loose, Returning }
+
         sealed class Unit
         {
             internal ItemStack item;
             internal Transform model;
             internal Vector3 rest;
             internal Quaternion rotation;
+            internal Vector3 scale;
+            internal State state;
+            internal float time;
+            internal Vector3 from, velocity;
+            internal Quaternion fromRotation;
+            internal float spin;
         }
+
+        struct PlantPose
+        {
+            internal Transform plant;
+            internal Vector3 position, scale;
+            internal Quaternion rotation;
+        }
+
+        const float ReturnDelay = 5f;
+        const float StreamInterval = 0.07f;
+        const float FlightSeconds = 0.24f;
+        const float ReturnDrop = 1.05f;
+        const float PlantRiseSeconds = 0.14f;
 
         static readonly Vector2[] MoundBase =
         {
@@ -30,17 +57,53 @@ namespace SlimeRancher
         };
 
         readonly List<Unit> goods = new();
+        readonly List<PlantPose> plantPoses = new();
         Transform display;
         BoxCollider contents;
-        Unit held;
-        float pullTime;
-        bool dirty;
+        Func<IReadOnlyList<Transform>> plants;
+        float pullTime, nextLaunch, lastTouched = float.NegativeInfinity;
+        bool dirty, streaming;
+        int animatedFrame = -1;
         internal int Count => goods.Count;
         internal ItemId First => goods.Count == 0 ? ItemId.None : goods[0].item.id;
-        internal ItemId FirstAvailable => goods.Find(unit => unit != held)?.item.id ?? ItemId.None;
-        internal bool Owns(Transform target) => display != null && target.IsChildOf(display);
+        internal ItemId FirstAvailable => goods.Find(unit => !Reserved(unit))?.item.id ?? ItemId.None;
+        internal bool IsStreaming => streaming;
+        internal bool IsPlanted => plants != null;
         internal Vector3 Position => display.position;
         internal bool HasDisplay => display != null;
+
+        static bool Reserved(Unit unit) => unit.state is State.Tugging or State.Flying;
+
+        internal bool Owns(Transform target)
+        {
+            if (display != null && target.IsChildOf(display)) return true;
+            if (plants == null || goods.Count == 0) return false;
+            foreach (var plant in plants())
+                if (plant != null && target.IsChildOf(plant)) return true;
+            return false;
+        }
+
+        // Is the aim point close enough to this pile to count as pulling it?
+        internal bool IsNear(Vector3 hit)
+        {
+            if (display == null) return false;
+            if (plants == null) return Vector3.Distance(hit, display.position) < 0.9f;
+            if (goods.Count == 0) return false;
+            // Mid-pull the crops are leaving the bed, so judge by where they were planted; otherwise the
+            // aim slips onto the bed, the pull is cancelled and the tug starts over forever.
+            if (plantPoses.Count > 0)
+            {
+                foreach (var pose in plantPoses)
+                    if (pose.plant != null && NearPlant(pose.plant.parent.TransformPoint(pose.position), hit)) return true;
+                return false;
+            }
+            foreach (var plant in plants())
+                if (plant != null && plant.gameObject.activeInHierarchy && NearPlant(plant.position, hit)) return true;
+            return false;
+        }
+
+        static bool NearPlant(Vector3 plant, Vector3 hit) =>
+            SlimeNavigation.Flat(plant - hit).sqrMagnitude < 0.42f * 0.42f && Mathf.Abs(plant.y - hit.y) < 0.8f;
 
         internal void Attach(Transform parent, Vector3 localPosition, bool tray)
         {
@@ -59,6 +122,15 @@ namespace SlimeRancher
             dirty = true;
         }
 
+        // The pile has no models of its own: its contents are the crops planted in a field. Pulling any
+        // crop uproots all of them together.
+        internal void AttachPlanted(Transform parent, Func<IReadOnlyList<Transform>> plantedModels)
+        {
+            display = new GameObject("Planted crop").transform;
+            display.SetParent(parent, false);
+            plants = plantedModels;
+        }
+
         internal void Add(ItemStack stack)
         {
             int count = stack.count;
@@ -71,14 +143,14 @@ namespace SlimeRancher
         {
             int count = 0;
             foreach (var unit in goods)
-                if (unit.item.id == id && (!availableOnly || unit != held)) count++;
+                if (unit.item.id == id && (!availableOnly || !Reserved(unit))) count++;
             return count;
         }
 
         internal bool Take(ItemId id)
         {
             foreach (var unit in goods)
-                if (unit != held && unit.item.id == id) { Remove(unit); return true; }
+                if (!Reserved(unit) && unit.item.id == id) { Remove(unit); return true; }
             return false;
         }
 
@@ -86,7 +158,7 @@ namespace SlimeRancher
         {
             foreach (var unit in goods)
             {
-                if (unit == held || !target.CanStore(unit.item)) continue;
+                if (Reserved(unit) || !target.CanStore(unit.item)) continue;
                 cargo = unit.item;
                 Remove(unit);
                 return true;
@@ -104,84 +176,341 @@ namespace SlimeRancher
             }
             goods.Remove(unit);
             dirty = true;
+            if (goods.Count == 0) streaming = false;
         }
 
         internal void Refresh()
         {
+            Animate();
             if (!dirty || display == null) return;
             dirty = false;
+            if (plants != null) return;
             int looseCount = 0;
             foreach (var unit in goods)
                 if (IsLoose(unit.item.id)) looseCount++;
             bool mixed = looseCount > 0 && looseCount < goods.Count;
             int pileIndex = 0, stackIndex = 0;
             Bounds bounds = default;
+            bool any = false;
             for (int i = 0; i < goods.Count; i++)
             {
                 var unit = goods[i];
-                if (unit.model == null)
+                bool fresh = unit.model == null;
+                if (fresh)
                 {
                     unit.model = FieldPickup.MakeVisual(unit.item, display).transform;
                     unit.model.localScale *= 0.8f;
+                    unit.scale = unit.model.localScale;
                 }
+                // Units away from the shelf keep their current pose; only their resting spot is recomputed.
+                Vector3 position = unit.model.position;
+                Quaternion rotation = unit.model.rotation;
+                Vector3 scale = unit.model.localScale;
+                unit.model.localScale = unit.scale;
                 bool loose = IsLoose(unit.item.id);
                 PositionStockUnit(unit.model, unit.item.id, loose ? pileIndex++ : stackIndex++, loose, mixed);
                 unit.rest = unit.model.localPosition;
                 unit.rotation = unit.model.localRotation;
                 Bounds unitBounds = BoundsInTray(unit.model);
-                if (i == 0) bounds = unitBounds;
+                if (!any) bounds = unitBounds;
                 else bounds.Encapsulate(unitBounds);
+                any = true;
+                if (!fresh && unit.state != State.Resting)
+                {
+                    unit.model.SetPositionAndRotation(position, rotation);
+                    unit.model.localScale = scale;
+                }
             }
-            contents.enabled = goods.Count > 0;
-            if (goods.Count > 0)
+            contents.enabled = any;
+            if (any)
             {
                 contents.center = bounds.center;
                 contents.size = Vector3.Max(bounds.size, Vector3.one * 0.12f);
             }
         }
 
+        // Called every frame while the player holds suction on this pile. Returns true when a unit reached
+        // the inventory this frame.
         internal bool Pull(Inventory inventory, Vector3 hit, Vector3 hand, out bool full)
         {
             full = false;
             Refresh();
-            if (held == null)
+            lastTouched = Time.time;
+            if (goods.Count == 0) return false;
+            if (plants != null) return PullPlanted(inventory, hand, out full);
+
+            if (!streaming)
             {
+                Unit target = goods.Find(unit => unit.state == State.Tugging);
+                if (target == null)
+                {
+                    // Anything already knocked off the shelf comes first and needs no tug.
+                    float closest = float.PositiveInfinity;
+                    foreach (var unit in goods)
+                    {
+                        float distance = (unit.model.position - hit).sqrMagnitude *
+                            (unit.state is State.Loose or State.Returning ? 0.01f : 1f);
+                        if (distance >= closest) continue;
+                        closest = distance;
+                        target = unit;
+                    }
+                    if (target == null) return false;
+                    if (!inventory.CanAdd(target.item)) { full = true; CancelPull(); return false; }
+                    if (target.state == State.Resting)
+                    {
+                        target.state = State.Tugging;
+                        pullTime = 0f;
+                    }
+                    else
+                    {
+                        Launch(target);
+                        streaming = true;
+                        nextLaunch = Time.time + StreamInterval;
+                    }
+                }
+                if (target.state == State.Tugging)
+                {
+                    pullTime += Mathf.Min(Time.deltaTime, 0.08f);
+                    float strength = Mathf.Clamp01(pullTime / FoodItem.UprootHoldSeconds);
+                    FoodItem.TugPose(strength, out Vector3 lift, out Quaternion wobble);
+                    target.model.SetLocalPositionAndRotation(target.rest + lift, target.rotation * wobble);
+                    if (pullTime < FoodItem.UprootHoldSeconds) return false;
+                    Launch(target);
+                    streaming = true;
+                    nextLaunch = Time.time + StreamInterval;
+                }
+            }
+            else if (Time.time >= nextLaunch)
+            {
+                Unit next = null;
                 float closest = float.PositiveInfinity;
                 foreach (var unit in goods)
                 {
-                    float distance = (unit.model.position - hit).sqrMagnitude;
+                    if (Reserved(unit)) continue;
+                    float distance = (unit.model.position - hand).sqrMagnitude;
                     if (distance >= closest) continue;
                     closest = distance;
-                    held = unit;
+                    next = unit;
                 }
-                if (held == null) return false;
-            }
-            if (!inventory.CanAdd(held.item))
-            {
-                full = true;
-                CancelPull();
-                return false;
+                if (next != null && inventory.CanAdd(next.item))
+                {
+                    Launch(next);
+                    nextLaunch = Time.time + StreamInterval;
+                }
             }
 
-            pullTime += Mathf.Min(Time.deltaTime, 0.08f);
-            float strength = Mathf.Clamp01(pullTime / FoodItem.UprootHoldSeconds);
-            float flight = Mathf.Clamp01((pullTime - FoodItem.UprootHoldSeconds) / 0.17f);
-            FoodItem.TugPose(strength, out Vector3 lift, out Quaternion wobble);
-            held.model.localRotation = held.rotation * wobble;
-            held.model.position = Vector3.Lerp(display.TransformPoint(held.rest + lift), hand, flight * flight);
-            if (flight < 1f) return false;
-            if (!inventory.Add(held.item)) { full = true; CancelPull(); return false; }
-            Remove(held);
-            held = null;
-            pullTime = 0f;
-            return true;
+            bool collected = false;
+            for (int i = goods.Count - 1; i >= 0; i--)
+            {
+                var unit = goods[i];
+                if (unit.state != State.Flying) continue;
+                unit.time += Time.deltaTime / FlightSeconds;
+                float t = Mathf.Clamp01(unit.time);
+                float eased = t * t;
+                Vector3 arc = Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.22f);
+                unit.model.position = Vector3.Lerp(unit.from, hand, eased) + arc;
+                unit.model.rotation = unit.fromRotation * Quaternion.Euler(0f, unit.spin * t, unit.spin * 0.4f * t);
+                unit.model.localScale = unit.scale * Mathf.Lerp(1f, 0.55f, eased);
+                if (t < 1f) continue;
+                if (inventory.Add(unit.item))
+                {
+                    Remove(unit);
+                    collected = true;
+                }
+                else
+                {
+                    full = true;
+                    Drop(unit);
+                }
+            }
+            if (full) streaming = false;
+            return collected;
+        }
+
+        void Launch(Unit unit)
+        {
+            unit.state = State.Flying;
+            unit.time = 0f;
+            unit.from = unit.model.position;
+            unit.fromRotation = unit.model.rotation;
+            unit.spin = Random.Range(-260f, 260f);
+        }
+
+        // An interrupted pull: whatever left the shelf falls to the ground and waits there.
+        void Drop(Unit unit)
+        {
+            unit.state = State.Loose;
+            unit.time = 0f;
+            unit.velocity = Vector3.down * 0.3f;
+            unit.model.localScale = unit.scale;
         }
 
         internal void CancelPull()
         {
-            if (held?.model != null) held.model.SetLocalPositionAndRotation(held.rest, held.rotation);
-            held = null;
+            streaming = false;
             pullTime = 0f;
+            if (plants != null)
+            {
+                RestorePlants();
+                foreach (var unit in goods) unit.state = State.Resting;
+                return;
+            }
+            foreach (var unit in goods)
+            {
+                if (unit.state == State.Tugging)
+                {
+                    unit.state = State.Resting;
+                    unit.model.SetLocalPositionAndRotation(unit.rest, unit.rotation);
+                }
+                else if (unit.state == State.Flying) Drop(unit);
+            }
+        }
+
+        void Animate()
+        {
+            if (plants != null || display == null || animatedFrame == Time.frameCount) return;
+            animatedFrame = Time.frameCount;
+            float dt = Time.deltaTime;
+            bool idle = Time.time - lastTouched >= ReturnDelay;
+            foreach (var unit in goods)
+            {
+                if (unit.model == null) continue;
+                if (unit.state == State.Loose)
+                {
+                    unit.time += dt;
+                    FallToGround(unit, dt);
+                    if (idle && unit.time >= ReturnDelay) BeginReturn(unit);
+                }
+                else if (unit.state == State.Returning) AnimateReturn(unit, dt);
+            }
+        }
+
+        void FallToGround(Unit unit, float dt)
+        {
+            if (unit.velocity == Vector3.zero) return;
+            unit.velocity += Physics.gravity * dt;
+            Vector3 position = unit.model.position;
+            Vector3 step = unit.velocity * dt;
+            float reach = 0.09f - step.y;
+            if (Physics.Raycast(position + Vector3.up * 0.05f, Vector3.down, out var ground, reach,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                unit.model.position = ground.point + Vector3.up * 0.04f;
+                unit.velocity = Vector3.zero;
+                return;
+            }
+            unit.model.position = position + step;
+            if (unit.model.position.y < display.position.y - 30f) unit.velocity = Vector3.zero;
+        }
+
+        void BeginReturn(Unit unit)
+        {
+            unit.state = State.Returning;
+            unit.time = 0f;
+            unit.model.SetLocalPositionAndRotation(unit.rest + Vector3.up * ReturnDrop, unit.rotation);
+            unit.model.localScale = Vector3.zero;
+        }
+
+        // Pop in above the spot, fall onto it, squash and bounce once.
+        void AnimateReturn(Unit unit, float dt)
+        {
+            const float pop = 0.16f, fall = 0.34f, settle = 0.42f;
+            unit.time += dt;
+            float t = unit.time;
+            Vector3 height;
+            Vector3 squash = Vector3.one;
+            if (t < pop)
+            {
+                float k = t / pop;
+                float overshoot = 1f + Mathf.Sin(k * Mathf.PI) * 0.25f;
+                unit.model.localScale = unit.scale * (k * overshoot);
+                height = Vector3.up * (ReturnDrop + Mathf.Sin(k * Mathf.PI * 0.5f) * 0.06f);
+            }
+            else if (t < pop + fall)
+            {
+                float k = (t - pop) / fall;
+                height = Vector3.up * ((ReturnDrop + 0.06f) * (1f - k * k));
+                float stretch = 1f + 0.18f * k;
+                squash = new Vector3(1f / Mathf.Sqrt(stretch), stretch, 1f / Mathf.Sqrt(stretch));
+            }
+            else if (t < pop + fall + settle)
+            {
+                float k = (t - pop - fall) / settle;
+                float bounce = Mathf.Sin(k * Mathf.PI * 2f) * (1f - k) * (1f - k);
+                height = Vector3.up * (Mathf.Max(0f, Mathf.Sin(k * Mathf.PI)) * 0.09f * (1f - k));
+                float squish = Mathf.Max(0.3f, 1f - 0.28f * bounce);
+                squash = new Vector3(1f / Mathf.Sqrt(squish), squish, 1f / Mathf.Sqrt(squish));
+            }
+            else
+            {
+                unit.state = State.Resting;
+                unit.model.SetLocalPositionAndRotation(unit.rest, unit.rotation);
+                unit.model.localScale = unit.scale;
+                return;
+            }
+            unit.model.SetLocalPositionAndRotation(unit.rest + height, unit.rotation);
+            if (t >= pop) unit.model.localScale = Vector3.Scale(unit.scale, squash);
+        }
+
+        bool PullPlanted(Inventory inventory, Vector3 hand, out bool full)
+        {
+            full = false;
+            var unit = goods[0];
+            if (!inventory.CanAdd(unit.item)) { full = true; CancelPull(); return false; }
+            if (unit.state == State.Resting)
+            {
+                unit.state = State.Tugging;
+                pullTime = 0f;
+                CapturePlants();
+            }
+            pullTime += Mathf.Min(Time.deltaTime, 0.08f);
+            float strength = Mathf.Clamp01(pullTime / FoodItem.UprootHoldSeconds);
+            float rise = Mathf.Clamp01((pullTime - FoodItem.UprootHoldSeconds) / PlantRiseSeconds);
+            float flight = Mathf.Clamp01((pullTime - FoodItem.UprootHoldSeconds - PlantRiseSeconds) / FlightSeconds);
+            if (rise > 0f) unit.state = State.Flying;
+            float depth = FoodItem.PlantDepth(unit.item.id) + 0.02f;
+            FoodItem.TugPose(strength * (1f - rise), out Vector3 lift, out Quaternion wobble);
+            for (int i = 0; i < plantPoses.Count; i++)
+            {
+                var pose = plantPoses[i];
+                if (pose.plant == null) continue;
+                Transform parent = pose.plant.parent;
+                Vector3 rooted = parent.TransformPoint(pose.position);
+                Vector3 freed = rooted + Vector3.up * (depth * rise * (2f - rise)) + parent.TransformVector(lift);
+                // Stagger the flight a little so the bunch streams in instead of moving as one block.
+                float share = Mathf.Clamp01(flight * 1.3f - 0.3f * i / Mathf.Max(1, plantPoses.Count - 1));
+                float eased = share * share;
+                pose.plant.position = Vector3.Lerp(freed, hand, eased) + Vector3.up * (Mathf.Sin(share * Mathf.PI) * 0.25f);
+                pose.plant.localRotation = pose.rotation * wobble * Quaternion.Euler(0f, 220f * eased, 0f);
+                pose.plant.localScale = pose.scale * Mathf.Lerp(1f, 0.4f, eased);
+            }
+            if (flight < 1f) return false;
+            if (!inventory.Add(unit.item)) { full = true; CancelPull(); return false; }
+            RestorePlants();
+            Remove(unit);
+            return true;
+        }
+
+        void CapturePlants()
+        {
+            plantPoses.Clear();
+            foreach (var plant in plants())
+                if (plant != null)
+                    plantPoses.Add(new PlantPose
+                    {
+                        plant = plant, position = plant.localPosition, rotation = plant.localRotation, scale = plant.localScale
+                    });
+        }
+
+        void RestorePlants()
+        {
+            foreach (var pose in plantPoses)
+                if (pose.plant != null)
+                {
+                    pose.plant.SetLocalPositionAndRotation(pose.position, pose.rotation);
+                    pose.plant.localScale = pose.scale;
+                }
+            plantPoses.Clear();
         }
 
         static bool IsLoose(ItemId id) => ItemCatalog.IsFood(id) || id is ItemId.IronOre or ItemId.CopperOre;

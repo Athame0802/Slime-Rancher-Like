@@ -312,8 +312,8 @@ MonoBehaviour:
   carrying: 1
   hunger: 80
   feedAmount: 40
-  workHungerDrain: 1.1111112
-  wanderHungerDrain: 0.41666666
+  workHungerDrain: 0.7407407
+  wanderHungerDrain: 0.2777778
   foodSearchRadius: 3.4
   chewSeconds: 0.78
   fullRestSeconds: 4

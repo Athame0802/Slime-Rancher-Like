@@ -6,22 +6,65 @@ using static SlimeRancher.HudController;
 
 namespace SlimeRancher
 {
+    // Purchase panel shared by build sites, the shop and the quarry ore picker.
+    // Left: a grid of round item buttons. Right: preview, name, description, cost and the action button.
     internal sealed class WorkshopMenu
     {
-        static readonly Vector2 Center = Vector2.one * 0.5f;
+        const int Columns = 3, Rows = 4;
+        const float Cell = 100f, CellPitchX = 124f, CellPitchY = 112f;
+        static readonly Vector2 PanelSize = new Vector2(940, 580);
+        static readonly Vector2 GridOrigin = new Vector2(-344, 172);
+        const float DetailX = 232f;
+
+        static readonly Color Cream = UiPalette.Cream;
+        static readonly Color CellFill = UiPalette.CellFill;
+        static readonly Color CellSelected = UiPalette.CellSelected;
+        static readonly Color Dot = UiPalette.Dot;
+        static readonly Color Divider = new Color32(221, 204, 174, 255);
+        static readonly Color Teal = UiPalette.Teal;
+        static readonly Color Paper = UiPalette.Paper;
+        static readonly Color Muted = UiPalette.Muted;
+        static readonly Color Short = UiPalette.Short;
+        static readonly Color CloseFill = UiPalette.Dot;
+
         static readonly string[] BuildingIcons = { "Carrot", "Ore", "Flame", "Laundry", "Bowl", "Crate", "Coin" };
+        static readonly string[] BuildingInfo =
+        {
+            "마법 슬라임이 밭을 돌아다니며 마력을 뿌려 작물을 길러요. 당근이나 순무를 던져 심으면 계속 수확할 수 있어요.",
+            "채광 슬라임이 바닥을 파서 광석을 캐요. 캘 광석은 채석장 앞에서 E로 고를 수 있어요.",
+            "불 슬라임이 불 자리에 들어가 위에 얹은 광석을 녹여 주괴로 만들어요. 광석을 던져 넣으세요.",
+            "물 슬라임이 세탁기 안에 들어가 빨랫감과 함께 빙글빙글 돌며 빨래를 해요.",
+            "배고픈 슬라임이 찾아와 밥을 먹는 곳이에요. 음식을 던져 채워 두세요.",
+            "아이템을 던져 넣어 보관해요. 길게 흡입하면 다시 꺼낼 수 있어요.",
+            "업그레이드를 사고 농작물이나 제련한 광물을 팔 수 있어요."
+        };
         static readonly string[] ProductIcons = { "Heart", "Energy", "Jump", "Shell", "Flame", "Laundry" };
+        static readonly string[] ProductInfo =
+        {
+            "최대 체력이 25 늘어나요.",
+            "최대 기력이 25 늘어나 더 오래 달릴 수 있어요.",
+            "공중에서 한 번 더 뛸 수 있어요.",
+            "해변 지역으로 가는 길이 열려요.",
+            "뜨거운 화염 지대로 가는 길이 열려요.",
+            "세탁소에 넣을 빨랫감 3개를 받아요."
+        };
+        static readonly string[] OreInfo =
+        {
+            "가장 기본적인 광석이에요. 빠르게 캘 수 있어요.",
+            "캐는 데 노동력이 더 들지만 단단한 철 주괴의 재료가 돼요."
+        };
+
         readonly RectTransform safe;
         readonly PlayerController player;
         readonly Image overlay, panel;
-        readonly TMP_Text heading, actionText;
-        readonly Button close;
+        readonly TMP_Text heading, balance, title, description, costText, actionText;
+        readonly Image preview, previewIcon, costCoin, submitFill;
         readonly Button submit;
+        readonly Image[] cellFills, rings, icons, dots, badges;
         readonly Button[] choices;
-        readonly TMP_Text[] captions;
-        readonly Image[] icons;
         Component subject;
-        int selected;
+        int selected, count;
+        float openedAt;
         internal bool IsOpen => overlay.gameObject.activeSelf;
 
         internal WorkshopMenu(RectTransform safe, PlayerController player)
@@ -33,43 +76,95 @@ namespace SlimeRancher
                 var events = new GameObject("HUD input", typeof(EventSystem), typeof(StandaloneInputModule));
                 events.transform.SetParent(safe, false);
             }
-            overlay = Box(safe, "Workshop menu backdrop", Center, Vector2.zero, Vector2.zero);
+            overlay = Box(safe, "Purchase menu backdrop", Vector2.one * 0.5f, Vector2.zero, Vector2.zero);
             overlay.rectTransform.anchorMin = Vector2.zero;
             overlay.rectTransform.anchorMax = Vector2.one;
-            overlay.color = new Color32(42, 69, 58, 96);
+            overlay.color = new Color32(32, 52, 46, 110);
             overlay.raycastTarget = true;
-            panel = Box(overlay.transform, "Workshop menu", Center, Vector2.zero, new Vector2(610, 440), "Panel", true);
-            heading = Label(panel.transform, "Menu title", new Vector2(-110, 168), new Vector2(310, 42), 30, Ink, true, false);
-            close = MakeButton("Close", new Vector2(242, 168), new Vector2(62, 42), Close);
-            Label(close.transform, "Close label", Vector2.zero, new Vector2(55, 34), 16, Ink).text = "닫기";
-            int capacity = Mathf.Max(BuildingIcons.Length, Shop.ProductCount);
+
+            // Coin balance in the top-right corner, over the HUD wallet.
+            var wallet = UiShapes.Rounded(overlay.transform, "Balance", Vector2.zero, new Vector2(200, 54), Paper, 27);
+            wallet.rectTransform.anchorMin = wallet.rectTransform.anchorMax = Vector2.one;
+            wallet.rectTransform.anchoredPosition = new Vector2(-126, -50);
+            Box(wallet.transform, "Coin", Vector2.one * 0.5f, new Vector2(-66, 0), new Vector2(46, 46), "Coin");
+            balance = Label(wallet.transform, "Amount", new Vector2(18, 0), new Vector2(130, 40), 24, Ink, true);
+
+            panel = UiShapes.Rounded(overlay.transform, "Purchase menu", Vector2.zero, PanelSize, Cream, 72);
+            panel.raycastTarget = true;
+            Transform root = panel.transform;
+
+            var header = UiShapes.Rounded(root, "Title", new Vector2(0, PanelSize.y * 0.5f), new Vector2(270, 60), Teal, 30);
+            heading = Label(header.transform, "Title text", Vector2.zero, new Vector2(240, 46), 27, Color.white, true);
+            var close = MakeButton(root, "Close", new Vector2(-PanelSize.x * 0.5f + 92, PanelSize.y * 0.5f - 2),
+                new Vector2(118, 42), CloseFill, 21, Close);
+            Label(close.transform, "Close text", Vector2.zero, new Vector2(110, 34), 16, Ink, true).text = "닫기 · ESC";
+
+            int capacity = Columns * Rows;
             choices = new Button[capacity];
-            captions = new TMP_Text[capacity];
+            cellFills = new Image[capacity];
+            rings = new Image[capacity];
             icons = new Image[capacity];
+            dots = new Image[capacity];
+            badges = new Image[capacity];
             for (int i = 0; i < capacity; i++)
             {
                 int index = i;
-                choices[i] = MakeButton("Option " + i, new Vector2(i % 2 == 0 ? -142 : 142, 101 - (i / 2) * 63),
-                    new Vector2(272, 55), () => Select(index));
-                icons[i] = Box(choices[i].transform, "Icon", Center, new Vector2(-104, 0), new Vector2(36, 36));
-                captions[i] = Label(choices[i].transform, "Option label", new Vector2(22, 0), new Vector2(202, 49), 17, Ink, true, false);
+                Vector2 at = GridOrigin + new Vector2(i % Columns * CellPitchX, -(i / Columns) * CellPitchY);
+                dots[i] = UiShapes.Shape(root, "Empty slot", at, new Vector2(30, 30), UiShapes.Disc, Dot);
+                rings[i] = UiShapes.Shape(root, "Selection ring", at, new Vector2(Cell + 18, Cell + 18), UiShapes.Ring, Teal);
+                cellFills[i] = UiShapes.Shape(root, "Option " + i, at, new Vector2(Cell, Cell), UiShapes.Disc, CellFill);
+                cellFills[i].raycastTarget = true;
+                choices[i] = cellFills[i].gameObject.AddComponent<Button>();
+                choices[i].targetGraphic = cellFills[i];
+                choices[i].colors = Tint();
+                choices[i].onClick.AddListener(() => Select(index));
+                icons[i] = Box(cellFills[i].transform, "Icon", Vector2.one * 0.5f, Vector2.zero, new Vector2(66, 66));
+                badges[i] = UiShapes.Rounded(cellFills[i].transform, "Owned", new Vector2(0, -46), new Vector2(54, 22), Teal, 11);
+                Label(badges[i].transform, "Owned text", Vector2.zero, new Vector2(50, 18), 13, Color.white, true).text = "보유";
             }
-            submit = MakeButton("Confirm selection", new Vector2(0, -165), new Vector2(294, 54), Confirm);
-            submit.image.sprite = SpriteFor("SelectedSlot");
-            actionText = Label(submit.transform, "Action", Vector2.zero, new Vector2(265, 42), 20, Ink, true);
+
+            var divider = UiShapes.Rounded(root, "Divider", new Vector2(-14, -10), new Vector2(6, 470), Divider, 3);
+            divider.raycastTarget = false;
+
+            preview = UiShapes.Shape(root, "Preview", new Vector2(DetailX, 152), new Vector2(158, 158), UiShapes.Disc, Paper);
+            previewIcon = Box(preview.transform, "Preview icon", Vector2.one * 0.5f, Vector2.zero, new Vector2(112, 112));
+            var namePill = UiShapes.Rounded(root, "Name", new Vector2(DetailX, 38), new Vector2(340, 54), Teal, 27);
+            title = Label(namePill.transform, "Name text", Vector2.zero, new Vector2(310, 42), 25, Color.white, true);
+            var sheet = UiShapes.Rounded(root, "Description", new Vector2(DetailX, -64), new Vector2(420, 118), Paper, 34);
+            description = Label(sheet.transform, "Description text", Vector2.zero, new Vector2(372, 96), 17, Ink);
+            description.enableAutoSizing = true;
+            description.fontSizeMin = 13;
+            description.overflowMode = TextOverflowModes.Overflow;
+
+            costCoin = Box(root, "Cost coin", Vector2.one * 0.5f, new Vector2(DetailX - 78, -152), new Vector2(34, 34), "Coin");
+            costText = Label(root, "Cost", new Vector2(DetailX + 20, -152), new Vector2(220, 36), 23, Ink, true);
+            costText.enableAutoSizing = false;
+            costText.richText = true;
+            submit = MakeButton(root, "Buy", new Vector2(DetailX, -220), new Vector2(230, 60), Teal, 30, Confirm);
+            submitFill = submit.image;
+            actionText = Label(submit.transform, "Buy text", Vector2.zero, new Vector2(210, 46), 25, Color.white, true);
+
             overlay.gameObject.SetActive(false);
         }
 
-        Button MakeButton(string label, Vector2 offset, Vector2 size, UnityEngine.Events.UnityAction click)
+        static ColorBlock Tint()
         {
-            var image = Box(panel.transform, label, Center, offset, size, "Slot", true);
+            var colors = ColorBlock.defaultColorBlock;
+            colors.highlightedColor = new Color(0.94f, 0.94f, 0.94f);
+            colors.pressedColor = new Color(0.84f, 0.84f, 0.84f);
+            colors.selectedColor = Color.white;
+            colors.fadeDuration = 0.08f;
+            return colors;
+        }
+
+        static Button MakeButton(Transform parent, string name, Vector2 offset, Vector2 size, Color color, float radius,
+            UnityEngine.Events.UnityAction click)
+        {
+            var image = UiShapes.Rounded(parent, name, offset, size, color, radius);
             image.raycastTarget = true;
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
-            var colors = button.colors;
-            colors.highlightedColor = new Color32(255, 246, 203, 255);
-            colors.pressedColor = new Color32(217, 204, 153, 255);
-            button.colors = colors;
+            button.colors = Tint();
             button.onClick.AddListener(click);
             return button;
         }
@@ -79,11 +174,10 @@ namespace SlimeRancher
             var plot = target.GetComponentInParent<BuildSite>();
             var shop = target.GetComponentInParent<Shop>();
             var quarry = target.GetComponentInParent<WorkStation>();
-            int count;
             if (plot != null)
             {
                 subject = plot;
-                heading.text = "건축할 시설";
+                heading.text = "건축";
                 count = BuildingIcons.Length;
                 selected = (int)plot.Selection;
             }
@@ -103,57 +197,70 @@ namespace SlimeRancher
             }
             else return false;
 
-            float height = 188f + 63f * Mathf.CeilToInt(count / 2f);
-            panel.rectTransform.sizeDelta = new Vector2(610f, height);
-            heading.rectTransform.anchoredPosition = new Vector2(-110, height * 0.5f - 52f);
-            close.image.rectTransform.anchoredPosition = new Vector2(242, height * 0.5f - 52f);
-            submit.image.rectTransform.anchoredPosition = new Vector2(0, 55f - height * 0.5f);
             for (int i = 0; i < choices.Length; i++)
             {
-                choices[i].gameObject.SetActive(i < count);
-                choices[i].image.rectTransform.anchoredPosition = new Vector2(i % 2 == 0 ? -142 : 142,
-                    height * 0.5f - 119f - i / 2 * 63f);
+                bool used = i < count;
+                cellFills[i].gameObject.SetActive(used);
+                dots[i].gameObject.SetActive(!used);
+                if (used) icons[i].sprite = SpriteFor(IconOf(i));
             }
             overlay.gameObject.SetActive(true);
-            Refresh();
-            Select(selected);
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            openedAt = Time.unscaledTime;
+            Select(Mathf.Clamp(selected, 0, count - 1));
+            player.FreeCursor();
             return true;
         }
 
+        string IconOf(int index) => subject switch
+        {
+            BuildSite => BuildingIcons[index],
+            Shop => ProductIcons[index],
+            _ => index == 0 ? "Ore" : "IronOre"
+        };
+
+        string NameOf(int index) => subject switch
+        {
+            BuildSite => BuildSite.NameOf((BuildKind)index),
+            Shop => Shop.ProductName(index),
+            _ => ItemCatalog.DisplayName(index == 0 ? ItemId.CopperOre : ItemId.IronOre)
+        };
+
+        string InfoOf(int index) => subject switch
+        {
+            BuildSite => BuildingInfo[index],
+            Shop => ProductInfo[index],
+            _ => OreInfo[index]
+        };
+
+        int PriceOf(int index) => subject switch
+        {
+            BuildSite => BuildSite.CostOf((BuildKind)index),
+            Shop => Shop.Price(index),
+            _ => 0
+        };
+
+        bool Owned(int index) => subject switch
+        {
+            Shop shop => shop.Owned(player, index),
+            WorkStation quarry => quarry.Output == (index == 0 ? ItemId.CopperOre : ItemId.IronOre),
+            _ => false
+        };
+
+        // Keeps the panel inside the screen and runs the small open/selection animations.
         internal void Fit()
         {
-            Vector2 size = panel.rectTransform.sizeDelta;
-            float scale = Mathf.Clamp(Mathf.Min((safe.rect.width - 18) / size.x, (safe.rect.height - 18) / size.y), 0.1f, 1f);
-            panel.rectTransform.localScale = Vector3.one * scale;
-            if (subject == null) Close();
-        }
-
-        void Refresh()
-        {
-            for (int i = 0; i < choices.Length; i++)
+            if (subject == null) { Close(); return; }
+            float scale = Mathf.Clamp(Mathf.Min((safe.rect.width - 18) / PanelSize.x, (safe.rect.height - 18) / PanelSize.y), 0.1f, 1f);
+            float t = Mathf.Clamp01((Time.unscaledTime - openedAt) / 0.22f);
+            float pop = 1f + Mathf.Sin(t * Mathf.PI) * 0.035f - (1f - t) * 0.08f;
+            panel.rectTransform.localScale = Vector3.one * (scale * pop);
+            for (int i = 0; i < count; i++)
             {
-                if (!choices[i].gameObject.activeSelf) continue;
-                string icon, caption;
-                if (subject is BuildSite)
-                {
-                    var kind = (BuildKind)i;
-                    icon = BuildingIcons[i];
-                    caption = BuildSite.NameOf(kind) + " · " + BuildSite.CostOf(kind) + " 코인";
-                }
-                else if (subject is Shop shop)
-                {
-                    icon = ProductIcons[i];
-                    caption = Shop.ProductName(i) + (shop.Owned(player, i) ? " · 보유 중" : $" · {Shop.Price(i)} 코인");
-                }
-                else
-                {
-                    icon = i == 0 ? "Ore" : "IronOre";
-                    caption = ItemCatalog.DisplayName(i == 0 ? ItemId.CopperOre : ItemId.IronOre);
-                }
-                icons[i].sprite = SpriteFor(icon);
-                captions[i].text = caption;
+                float target = i == selected ? 1.08f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.015f : 1f;
+                var cell = cellFills[i].rectTransform;
+                float current = Mathf.Lerp(cell.localScale.x, target, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+                cell.localScale = Vector3.one * current;
+                rings[i].rectTransform.localScale = cell.localScale;
             }
         }
 
@@ -161,19 +268,41 @@ namespace SlimeRancher
         {
             selected = index;
             for (int i = 0; i < choices.Length; i++)
-                choices[i].image.sprite = SpriteFor(i == selected ? "SelectedSlot" : "Slot");
+            {
+                bool on = i == selected && i < count;
+                rings[i].gameObject.SetActive(on);
+                if (i < count)
+                {
+                    cellFills[i].color = on ? CellSelected : CellFill;
+                    badges[i].gameObject.SetActive(Owned(i));
+                }
+            }
+            previewIcon.sprite = SpriteFor(IconOf(selected));
+            title.text = NameOf(selected);
+            description.text = InfoOf(selected);
             UpdateAction();
         }
 
         internal void UpdateAction()
         {
-            if (!IsOpen) return;
-            bool owned = subject is Shop shop && shop.Owned(player, selected);
-            int price = subject is Shop ? Shop.Price(selected) : subject is BuildSite ? BuildSite.CostOf((BuildKind)selected) : 0;
-            int missing = price - GameManager.Instance.Money;
-            submit.interactable = !owned && missing <= 0;
-            actionText.text = owned ? "이미 보유 중" : missing > 0 ? $"{missing} 코인 부족" :
-                subject is BuildSite ? "건축하기" : subject is WorkStation ? "광종 적용" : "구매하기";
+            if (!IsOpen || subject == null) return;
+            int money = GameManager.Instance != null ? GameManager.Instance.Money : 0;
+            balance.text = $"{money:N0}";
+            bool owned = Owned(selected);
+            int price = PriceOf(selected);
+            bool free = subject is WorkStation;
+            costCoin.gameObject.SetActive(!free);
+            costText.gameObject.SetActive(!free);
+            string have = money < price ? $"<color=#{ColorUtility.ToHtmlStringRGB(Short)}>{money:N0}</color>" : $"{money:N0}";
+            costText.text = $"{have} / {price:N0}";
+            // Keep the coin snug against the left edge of the centred amount.
+            float width = costText.GetPreferredValues(costText.text).x;
+            costCoin.rectTransform.anchoredPosition = new Vector2(DetailX + 20 - width * 0.5f - 24f, -152);
+            bool affordable = free || money >= price;
+            submit.interactable = !owned && affordable;
+            submitFill.color = submit.interactable ? Teal : Muted;
+            actionText.text = owned ? (free ? "선택됨" : "보유 중") : !affordable ? "코인 부족" :
+                subject is BuildSite ? "건축" : free ? "광종 적용" : "구매";
         }
 
         void Confirm()
@@ -185,7 +314,6 @@ namespace SlimeRancher
             else if (subject is Shop shop)
             {
                 shop.Buy(player, selected);
-                Refresh();
                 Select(selected);
             }
             else if (subject is WorkStation quarry)

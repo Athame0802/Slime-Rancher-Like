@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,12 +14,16 @@ namespace SlimeRancher
         static readonly Vector2 Center = Vector2.one * 0.5f;
         static readonly Vector2 Bottom = new Vector2(0.5f, 0f);
         static readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
+        const float GaugeHeight = 14f, GaugeWidth = 168f;
+        const float SlotSize = 84f, SlotPitch = 116f;
         readonly Image[] slots = new Image[Inventory.SlotCount];
+        readonly Image[] rings = new Image[Inventory.SlotCount];
+        readonly Image[] counts = new Image[Inventory.SlotCount];
         readonly Image[] icons = new Image[Inventory.SlotCount];
         readonly TMP_Text[] names = new TMP_Text[Inventory.SlotCount];
         readonly TMP_Text[] quantities = new TMP_Text[Inventory.SlotCount];
         TMP_Text region, money, message, targetHint, health, stamina;
-        Image healthFill, staminaFill, reticle, toast, hammer;
+        Image healthFill, staminaFill, reticle, toast, hammer, hintPill;
         internal WorkshopMenu Menu { get; private set; }
         RectTransform safe;
         GameManager gm;
@@ -39,37 +43,43 @@ namespace SlimeRancher
             scaler.matchWidthOrHeight = 0.65f;
             safe = Rect(root.transform, "Safe area", Center, Vector2.zero, Vector2.zero);
 
-            Vector2 leftTop = new Vector2(0f, 1f);
-            var area = Box(safe, "Region card", leftTop, new Vector2(112, -49), new Vector2(176, 48), "Panel", true);
-            region = Label(area.rectTransform, "Region", Vector2.zero, new Vector2(146, 36), 20, Ink, true);
-            var wallet = Box(safe, "Wallet", Vector2.one, new Vector2(-126, -50), new Vector2(200, 54), "Panel", true);
-            Box(wallet.rectTransform, "Coin", Center, new Vector2(-65, 1), new Vector2(58, 58), "Coin");
-            money = Label(wallet.rectTransform, "Balance", new Vector2(19, 0), new Vector2(130, 40), 24, Ink, true);
+            // Same cream-and-teal look as the purchase panel: pills, round cells and soft shadows.
+            var area = Card(safe, "Region card", new Vector2(0f, 1f), new Vector2(116, -50), new Vector2(192, 50), UiPalette.Teal, 25);
+            region = Label(area.rectTransform, "Region", Vector2.zero, new Vector2(164, 38), 20, Color.white, true);
+            var wallet = Card(safe, "Wallet", Vector2.one, new Vector2(-126, -50), new Vector2(200, 54), UiPalette.Paper, 27);
+            Box(wallet.rectTransform, "Coin", Center, new Vector2(-66, 0), new Vector2(46, 46), "Coin");
+            money = Label(wallet.rectTransform, "Balance", new Vector2(18, 0), new Vector2(130, 40), 24, Ink, true);
 
-            var vitals = Box(safe, "Player vitals", Vector2.zero, new Vector2(136, 73), new Vector2(232, 102), "Panel", true);
-            (healthFill, health) = Gauge(vitals.rectTransform, "체력", "Heart", "HealthBar", 21f);
-            (staminaFill, stamina) = Gauge(vitals.rectTransform, "기력", "Energy", "StaminaBar", -21f);
+            var vitals = Card(safe, "Player vitals", Vector2.zero, new Vector2(152, 80), new Vector2(268, 112), UiPalette.Cream, 32);
+            (healthFill, health) = Gauge(vitals.rectTransform, "체력", "Heart", UiPalette.Pink, 23f);
+            (staminaFill, stamina) = Gauge(vitals.rectTransform, "기력", "Energy", UiPalette.Teal, -23f);
 
             reticle = Box(safe, "Reticle", Center, Vector2.zero, new Vector2(13, 13), "Reticle");
-            targetHint = Label(safe, "Target hint", new Vector2(0, -42), new Vector2(680, 55), 19, Color.white, true);
-            targetHint.outlineColor = new Color32(42, 62, 54, 255);
-            targetHint.outlineWidth = 0.21f;
+            hintPill = UiShapes.Rounded(safe, "Target hint", new Vector2(0, -50), new Vector2(200, 40), UiPalette.Paper, 20);
+            hintPill.color = new Color(1f, 0.992f, 0.97f, 0.93f);
+            targetHint = Label(hintPill.rectTransform, "Target hint text", Vector2.zero, new Vector2(660, 52), 18, Ink, true);
+            targetHint.enableAutoSizing = false;
+            hintPill.gameObject.SetActive(false);
 
-            var inventory = Box(safe, "Inventory tray", Bottom, new Vector2(0, 73), new Vector2(470, 100), "Panel", true);
+            var inventory = Card(safe, "Inventory tray", Bottom, new Vector2(0, 86), new Vector2(SlotPitch * slots.Length + 28, 140), UiPalette.Cream, 42);
             for (int i = 0; i < slots.Length; i++)
             {
-                slots[i] = Box(inventory.rectTransform, "Slot " + (i + 1), Center,
-                    new Vector2((i - (slots.Length - 1) * 0.5f) * 112, 0), new Vector2(104, 82), "Slot", true);
+                var at = new Vector2((i - (slots.Length - 1) * 0.5f) * SlotPitch, 14);
+                rings[i] = UiShapes.Shape(inventory.rectTransform, "Selection ring", at, Vector2.one * (SlotSize + 16), UiShapes.Ring, UiPalette.Teal);
+                slots[i] = UiShapes.Shape(inventory.rectTransform, "Slot " + (i + 1), at, Vector2.one * SlotSize, UiShapes.Disc, UiPalette.CellFill);
                 var parent = slots[i].rectTransform;
-                Label(parent, "Slot number", new Vector2(-34, 25), new Vector2(21, 20), 14, Soft).text = (i + 1).ToString();
-                icons[i] = Box(parent, "Item icon", Center, new Vector2(0, 8), new Vector2(45, 45));
-                names[i] = Label(parent, "Item name", new Vector2(0, -25), new Vector2(97, 24), 16, Ink);
-                quantities[i] = Label(parent, "Count", new Vector2(32, 25), new Vector2(35, 19), 13, Ink, true);
+                icons[i] = Box(parent, "Item icon", Center, Vector2.zero, new Vector2(54, 54));
+                var number = UiShapes.Shape(parent, "Slot number", new Vector2(-32, 32), new Vector2(26, 26), UiShapes.Disc, UiPalette.Paper);
+                Label(number.rectTransform, "Number", Vector2.zero, new Vector2(24, 22), 14, Soft, true).text = (i + 1).ToString();
+                counts[i] = UiShapes.Rounded(parent, "Count", new Vector2(30, -30), new Vector2(46, 24), UiPalette.Teal, 12);
+                quantities[i] = Label(counts[i].rectTransform, "Count text", Vector2.zero, new Vector2(42, 20), 14, Color.white, true);
+                names[i] = Label(inventory.rectTransform, "Item name", at + new Vector2(0, -68), new Vector2(110, 22), 15, Ink, true);
             }
 
-            toast = Box(safe, "Failure notice", Bottom, new Vector2(0, 156), new Vector2(450, 45), "Toast", true);
-            Box(toast.rectTransform, "Notice icon", Center, new Vector2(-199, 0), new Vector2(25, 25), "Notice");
-            message = Label(toast.rectTransform, "Notice", new Vector2(17, 0), new Vector2(387, 39), 18, Ink);
+            toast = Card(safe, "Failure notice", Bottom, new Vector2(0, 190), new Vector2(470, 50), UiPalette.Paper, 25);
+            var badge = UiShapes.Shape(toast.rectTransform, "Notice badge", new Vector2(-205, 0), new Vector2(36, 36), UiShapes.Disc, UiPalette.Pink);
+            Box(badge.rectTransform, "Notice icon", Center, Vector2.zero, new Vector2(24, 24), "Notice");
+            message = Label(toast.rectTransform, "Notice", new Vector2(18, 0), new Vector2(392, 40), 18, Ink, true);
             toast.gameObject.SetActive(false);
             hammer = Box(safe, "Work marker", Center, Vector2.zero, new Vector2(49, 49), "Hammer");
             hammer.gameObject.SetActive(false);
@@ -85,15 +95,35 @@ namespace SlimeRancher
             OnMoney(gm.Money);
         }
 
-        (Image, TMP_Text) Gauge(RectTransform parent, string name, string icon, string art, float y)
+        // A rounded card with a soft drop shadow. The returned root draws nothing itself; its first children
+        // are the shadow and the card body, so anything added to it later is drawn on top of both.
+        static Image Card(Transform parent, string name, Vector2 anchor, Vector2 offset, Vector2 size, Color color, float radius)
         {
-            Box(parent, name + " icon", Center, new Vector2(-85f, y), new Vector2(28, 28), icon);
-            Label(parent, name, new Vector2(-36f, y + 7f), new Vector2(49, 20), 14, Ink, true, false).text = name;
-            var number = Label(parent, name + " amount", new Vector2(58f, y + 7f), new Vector2(76, 20), 13, Soft);
-            var track = Box(parent, name + " track", Center, new Vector2(17f, y - 9f), new Vector2(151, 12), "GaugeTrack");
-            var fill = Box(track.rectTransform, name + " fill", Center, Vector2.zero, new Vector2(151, 12), art);
-            fill.type = Image.Type.Filled;
-            fill.fillMethod = Image.FillMethod.Horizontal;
+            var root = UiShapes.Shape(parent, name, Vector2.zero, size, null, Color.clear);
+            root.enabled = false;
+            root.rectTransform.anchorMin = root.rectTransform.anchorMax = anchor;
+            root.rectTransform.anchoredPosition = offset;
+            UiShapes.Rounded(root.transform, "Shadow", new Vector2(0, -4), size, UiPalette.Shadow, radius);
+            UiShapes.Rounded(root.transform, "Body", Vector2.zero, size, color, radius);
+            return root;
+        }
+
+        (Image, TMP_Text) Gauge(RectTransform parent, string name, string icon, Color tint, float y)
+        {
+            var disc = UiShapes.Shape(parent, name + " icon", new Vector2(-102f, y), new Vector2(42, 42), UiShapes.Disc, UiPalette.Paper);
+            Box(disc.rectTransform, "Icon", Center, Vector2.zero, new Vector2(28, 28), icon);
+            Label(parent, name, new Vector2(-46f, y + 10f), new Vector2(60, 20), 15, Ink, true, false).text = name;
+            var number = Label(parent, name + " amount", new Vector2(70f, y + 10f), new Vector2(90, 20), 13, Soft, true);
+            // 9-sliced pills: the fill gets shorter instead of being stretched or cropped, so the caps stay round.
+            var track = UiShapes.Rounded(parent, name + " track", new Vector2(22f, y - 9f), new Vector2(GaugeWidth, GaugeHeight),
+                UiPalette.CellFill, GaugeHeight * 0.5f);
+            var fill = UiShapes.Rounded(track.rectTransform, name + " fill", Vector2.zero, Vector2.zero, tint, GaugeHeight * 0.5f);
+            var rect = fill.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.up;
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(GaugeWidth, 0);
             return (fill, number);
         }
 
@@ -109,6 +139,18 @@ namespace SlimeRancher
             if (toast.gameObject.activeSelf && Time.unscaledTime >= messageUntil) toast.gameObject.SetActive(false);
             UpdateTarget();
             UpdateHammer();
+            AnimateSlots();
+        }
+
+        void AnimateSlots()
+        {
+            float blend = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
+            for (int i = 0; i < slots.Length; i++)
+            {
+                float target = i == player.Inventory.Selected ? 1.1f : 1f;
+                float scale = Mathf.Lerp(slots[i].rectTransform.localScale.x, target, blend);
+                slots[i].rectTransform.localScale = rings[i].rectTransform.localScale = Vector3.one * scale;
+            }
         }
 
         void RefreshSafeArea()
@@ -123,7 +165,13 @@ namespace SlimeRancher
 
         static void UpdateGauge(Image image, TMP_Text label, float value, float maximum)
         {
-            image.fillAmount = Mathf.Clamp01(value / maximum);
+            float ratio = maximum > 0f ? Mathf.Clamp01(value / maximum) : 0f;
+            var rect = image.rectTransform;
+            float full = ((RectTransform)rect.parent).rect.width;
+            float height = ((RectTransform)rect.parent).rect.height;
+            image.enabled = ratio > 0.001f;
+            // Never narrower than the two rounded caps, so the ends stay circular.
+            rect.sizeDelta = new Vector2(Mathf.Max(height, full * ratio), 0f);
             string valueText = $"{Mathf.CeilToInt(value)} / {Mathf.CeilToInt(maximum)}";
             if (label.text != valueText) label.text = valueText;
         }
@@ -172,7 +220,17 @@ namespace SlimeRancher
                 else if (target.GetComponentInParent<RegionGate>() is RegionGate gate) hint = gate.Hint;
                 else if (target.GetComponentInParent<IFieldItem>() is IFieldItem item) hint = ItemCatalog.DisplayName(item.GetItem());
             }
-            if (targetHint.text != hint) targetHint.text = hint;
+            if (targetHint.text != hint)
+            {
+                targetHint.text = hint;
+                hintPill.gameObject.SetActive(hint.Length > 0);
+                if (hint.Length > 0)
+                {
+                    Vector2 size = targetHint.GetPreferredValues(hint, 660f, 0f);
+                    hintPill.rectTransform.sizeDelta = new Vector2(Mathf.Min(size.x, 660f) + 40f, size.y + 16f);
+                    targetHint.rectTransform.sizeDelta = new Vector2(Mathf.Min(size.x, 660f) + 4f, size.y + 4f);
+                }
+            }
             reticle.enabled = !Menu.IsOpen;
         }
 
@@ -202,10 +260,13 @@ namespace SlimeRancher
             for (int i = 0; i < slots.Length; i++)
             {
                 var stack = player.Inventory[i];
-                slots[i].sprite = SpriteFor(player.Inventory.Selected == i ? "SelectedSlot" : "Slot");
+                bool on = player.Inventory.Selected == i;
+                slots[i].color = on ? UiPalette.CellSelected : UiPalette.CellFill;
+                rings[i].enabled = on;
                 icons[i].enabled = !stack.Empty;
                 if (!stack.Empty) icons[i].sprite = SpriteFor(ItemIcon(stack));
                 names[i].text = stack.Empty ? "" : ItemCatalog.DisplayName(stack);
+                counts[i].gameObject.SetActive(!stack.Empty);
                 quantities[i].text = stack.Empty ? "" : "×" + stack.count;
             }
         }
@@ -238,7 +299,12 @@ namespace SlimeRancher
             if (Sprites.TryGetValue(name, out var sprite)) return sprite;
             var texture = Resources.Load<Texture2D>("WorkshopUI/" + name);
             if (texture == null) return null;
-            Vector4 border = name is "Panel" or "Toast" or "Slot" or "SelectedSlot" ? Vector4.one * 26f : Vector4.zero;
+            Vector4 border = name switch
+            {
+                "Panel" or "Toast" or "Slot" or "SelectedSlot" => Vector4.one * 26f,
+                "GaugeTrack" or "HealthBar" or "StaminaBar" => Vector4.one * 32f,
+                _ => Vector4.zero
+            };
             sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), Center, 120f,
                 0, SpriteMeshType.FullRect, border);
             Sprites.Add(name, sprite);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -47,6 +48,48 @@ namespace SlimeRancher
         }
 
         Transform turnips;
+        readonly List<Transform> planted = new List<Transform>();
+        readonly HashSet<Transform> fitted = new HashSet<Transform>();
+
+        // The crops currently growing in the bed. The farm's seed slot is these plants themselves.
+        internal IReadOnlyList<Transform> PlantedCrops()
+        {
+            planted.Clear();
+            Transform group = sprouts.gameObject.activeSelf ? sprouts
+                : turnips != null && turnips.gameObject.activeSelf ? turnips : null;
+            if (group != null)
+                foreach (Transform plant in group) planted.Add(plant);
+            return planted;
+        }
+
+        // Give each plant its own hit box so suction can aim at any single crop.
+        void FitPlantColliders(Transform group)
+        {
+            if (group == null || !fitted.Add(group)) return;
+            foreach (Transform plant in group)
+            {
+                bool first = true;
+                var bounds = new Bounds();
+                Matrix4x4 toPlant = plant.worldToLocalMatrix;
+                foreach (var part in plant.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (part.sharedMesh == null) continue;
+                    var mesh = part.sharedMesh.bounds;
+                    Matrix4x4 placement = toPlant * part.transform.localToWorldMatrix;
+                    for (int corner = 0; corner < 8; corner++)
+                    {
+                        var point = placement.MultiplyPoint3x4(mesh.center + Vector3.Scale(mesh.extents,
+                            new Vector3((corner & 1) == 0 ? -1 : 1, (corner & 2) == 0 ? -1 : 1, (corner & 4) == 0 ? -1 : 1)));
+                        if (first) { bounds = new Bounds(point, Vector3.zero); first = false; }
+                        else bounds.Encapsulate(point);
+                    }
+                }
+                if (first) continue;
+                var box = plant.gameObject.AddComponent<BoxCollider>();
+                box.center = bounds.center;
+                box.size = Vector3.Max(bounds.size, Vector3.one * 0.12f);
+            }
+        }
 
         internal void SetCrop(ItemId crop)
         {
@@ -65,6 +108,8 @@ namespace SlimeRancher
             }
             sprouts.gameObject.SetActive(crop == ItemId.Carrot);
             if (turnips != null) turnips.gameObject.SetActive(crop == ItemId.Turnip);
+            if (crop == ItemId.Carrot) FitPlantColliders(sprouts);
+            else if (crop == ItemId.Turnip) FitPlantColliders(turnips);
         }
         internal void BeginConstruction() => construction.Begin();
 

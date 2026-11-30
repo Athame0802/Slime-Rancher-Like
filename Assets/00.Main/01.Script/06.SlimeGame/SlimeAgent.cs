@@ -24,8 +24,8 @@ namespace SlimeRancher
         [Header("Fullness")]
         [Range(0f, 100f)] public float hunger = 80f;
         [Min(1f)] public float feedAmount = 40f;
-        [Min(0f)] public float workHungerDrain = 100f / 90f;
-        [Min(0f)] public float wanderHungerDrain = 100f / 240f;
+        [Min(0f)] public float workHungerDrain = 100f / 135f;
+        [Min(0f)] public float wanderHungerDrain = 100f / 360f;
         [Min(0f)] public float foodSearchRadius = 3.4f;
         [Min(0.1f)] public float chewSeconds = 0.78f;
         [Min(0f)] public float fullRestSeconds = 4f;
@@ -63,7 +63,7 @@ namespace SlimeRancher
         SlimeAgent passingPartner;
         float replanAt, stuckTime, bestRemaining, routeTailDistance, passingUntil, passAdvanceAt;
         float clearFoodCacheAt, depotSwitchAt, gatheringRetryAt;
-        float groundTravelSpeed;
+        float groundTravelSpeed, nextCrowdCheck;
         int routeIndex;
         bool wantsMove, hasRouteGoal, moveAside, triedDetour, replanForStall, relocatedForWork;
         const float StuckSeconds = 3.6f;
@@ -572,6 +572,7 @@ namespace SlimeRancher
             if (cargoSource != null || cargoDestination != null || !cargo.Empty) ClearRoute();
 
             if (Time.time >= nextWanderAt) PickWanderTarget();
+            if (Time.time >= nextCrowdCheck) AvoidCrowd();
             return StepTowards(wanderTarget, dt, FreeRoaming ? 1.32f : 1f);
         }
 
@@ -831,6 +832,44 @@ namespace SlimeRancher
             Transform model = rig.transform;
             var facing = Quaternion.LookRotation(direction);
             model.rotation = instant ? facing : Quaternion.RotateTowards(model.rotation, facing, 285f * Time.deltaTime);
+        }
+
+        // Idle slimes that end up packed together drift a little apart instead of piling up in one spot.
+        void AvoidCrowd()
+        {
+            nextCrowdCheck = Time.time + Random.Range(0.55f, 0.9f);
+            int count = Physics.OverlapSphereNonAlloc(transform.position + Vector3.up * motor.height * 0.5f, 1.6f,
+                nearbySlimes, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            Vector3 away = Vector3.zero;
+            int crowd = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (!nearbySlimes[i].TryGetComponent(out SlimeAgent other) || other == this ||
+                    other.IsSucked || other.IsLaunched) continue;
+                Vector3 delta = SlimeNavigation.Flat(transform.position - other.transform.position);
+                float personal = motor.radius + other.motor.radius + 0.55f;
+                float distance = delta.magnitude;
+                if (distance >= personal) continue;
+                if (distance < 0.01f) delta = Quaternion.Euler(0f, (GetInstanceID() & 255) * 1.41f, 0f) * Vector3.forward;
+                away += delta.normalized * (1f - distance / personal + 0.2f);
+                crowd++;
+            }
+            if (crowd == 0) return;
+            if (away.sqrMagnitude < 0.0001f) away = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+            Vector3 direction = away.normalized;
+            float reach = 0.8f + 0.25f * Mathf.Min(crowd, 4);
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                Vector3 candidate = transform.position +
+                    Quaternion.Euler(0f, attempt == 0 ? 0f : (attempt == 1 ? 35f : -35f), 0f) * direction * reach;
+                if (!TryStandAt(candidate, out var stand)) continue;
+                wanderTarget = stand;
+                // Shift the home a bit as well so the next wander does not pull the group back together.
+                home = Vector3.Lerp(home, stand, 0.5f);
+                nextWanderAt = Time.time + Random.Range(2.5f, 4.5f);
+                ClearNavigation();
+                return;
+            }
         }
 
         void PickWanderTarget()
