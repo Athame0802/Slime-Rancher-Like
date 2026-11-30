@@ -2,7 +2,8 @@ fileFormatVersion: 2
 guid: a3e1d85290cc4b9eafc63ab987b183ee
 ShaderImporter:
   externalObjects: {}
-  defaultTextures: []
+  defaultTextures:
+  - _BrushMap: {fileID: 2800000, guid: 7638f69083fe4070a31c9c3640fe8e1d, type: 3}
   nonModifiableTextures: []
   userData:
   assetBundleName:

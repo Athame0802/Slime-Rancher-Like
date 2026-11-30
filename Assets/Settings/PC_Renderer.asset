@@ -35,7 +35,9 @@ MonoBehaviour:
       type: 3}
   m_RendererFeatures:
   - {fileID: 7833122117494664109}
-  m_RendererFeatureMap: ad6b866f10d7b46c
+  - {fileID: 6572863137727337751}
+  - {fileID: 7345182091693470221}
+  m_RendererFeatureMap: ad6b866f10d7b46c17557f013380375b0d32f3293254ef65
   m_UseNativeRenderPass: 1
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 2
@@ -93,3 +95,34 @@ MonoBehaviour:
   - {fileID: 2800000, guid: 3302065f671a8450b82c9ddf07426f3a, type: 3}
   - {fileID: 2800000, guid: 56a77a3e8d64f47b6afe9e3c95cb57d5, type: 3}
   m_Shader: {fileID: 4800000, guid: 0849e84e3d62649e8882e9d6f056a017, type: 3}
+--- !u!114 &6572863137727337751
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a44c6d3e32c43c9a9e33470de34a581, type: 3}
+  m_Name: Work Selection
+  m_EditorClassIdentifier:
+  m_Active: 1
+  outlineShader: {fileID: 4800000, guid: 6a12f7d55ab948fe8d195ef1c75435d4, type: 3}
+--- !u!114 &7345182091693470221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c6d040b163b143c7b5cb06d85d27ca5e, type: 3}
+  m_Name: Ranch Sunbeams
+  m_EditorClassIdentifier:
+  m_Active: 1
+  sunbeamShader: {fileID: 4800000, guid: af625e5e38aa46508657e9ca65ca3551, type: 3}
+  cloudMap: {fileID: 2800000, guid: 8cd438bdda4f4315b9842b743a3bacd6, type: 3}
+  samples: 16
+  downsample: 2

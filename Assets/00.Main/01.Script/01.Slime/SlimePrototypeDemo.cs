@@ -9,7 +9,7 @@ namespace SlimePrototype
         public bool autoCycle = true;
         [Tooltip("Change expressions with the demo motion. Leave off to test a chosen expression.")]
         public bool animateExpressions;
-        [Range(0.1f, 2f)] public float jumpHeight = 0.65f;
+        [Range(0.08f, 0.5f)] public float jumpHeight = 0.17f;
         enum Phase { Idle, Jump, Land, Pull, Release, Manual }
         Phase phase;
         float elapsed;
@@ -45,13 +45,12 @@ namespace SlimePrototype
                     break;
                 case Phase.Jump:
                     float t = Mathf.Clamp01(elapsed / 0.85f);
-                    transform.localPosition = origin + Vector3.up * (4 * jumpHeight * t * (1 - t));
-                    body.verticalScale = 1f + 0.4f * Mathf.Sin(Mathf.PI * t);
-                    body.lean = new Vector2(0.09f * Mathf.Sin(Mathf.PI * t), 0);
+                    transform.localPosition = origin + Vector3.up * (4 * Mathf.Clamp(jumpHeight, 0.08f, 0.5f) * t * (1 - t));
+                    body.verticalScale = 1f + 0.07f * Mathf.Sin(Mathf.PI * t);
                     if (t >= 1) Begin(Phase.Land);
                     break;
                 case Phase.Land:
-                    body.verticalScale = 1f - 0.45f * Mathf.Exp(-5f * elapsed) * Mathf.Cos(17f * elapsed);
+                    body.verticalScale = 1f - 0.13f * Mathf.Exp(-6f * elapsed) * Mathf.Cos(10f * elapsed);
                     if (elapsed > 1.3f) Begin(Phase.Idle);
                     break;
                 case Phase.Pull:
@@ -74,10 +73,10 @@ namespace SlimePrototype
                 switch (next)
                 {
                     case Phase.Idle: body.SetExpression(SlimeExpression.Neutral); break;
-                    case Phase.Jump: body.SetExpression(SlimeExpression.Happy); break;
-                    case Phase.Land: body.Blink(); break;
+                    case Phase.Jump: body.SetExpression(SlimeExpression.Excited); break;
+                    case Phase.Land: body.SetExpression(SlimeExpression.Dizzy); break;
                     case Phase.Pull: body.SetExpression(SlimeExpression.Surprised); break;
-                    case Phase.Release: body.SetExpression(SlimeExpression.Happy); break;
+                    case Phase.Release: body.SetExpression(SlimeExpression.Relieved); break;
                 }
             }
             transform.localPosition = origin;

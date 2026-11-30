@@ -143,6 +143,10 @@ x86/
 *.nuget.props
 *.nuget.targets
 
+# Unity package dependencies
+!/Packages/manifest.json
+!/Packages/packages-lock.json
+
 # Publish Web Output
 *.[Pp]ublish.xml
 

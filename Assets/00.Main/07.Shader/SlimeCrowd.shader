@@ -3,13 +3,28 @@ Shader "SlimePrototype/Crowd"
     Properties
     {
         [MainColor] _BaseColor("Body color", Color) = (1,0.24,0.07,1)
-        _SlimeShape("Width, bottom, top, normalization", Vector) = (0.58,0.24,0.72,1.7)
-        _SlimeScale("Radial and vertical scale", Vector) = (1,1,0,0)
-        _SlimeBend("Bend and pull", Vector) = (0,0,0,0)
-        _SlimeEyes("Eye center and half spacing", Vector) = (0,0.59,0.18,0)
-        _SlimeMouth("Mouth center", Vector) = (0,0.44,0,0)
-        _SlimeFaceEyes("Height, tilt, curve, highlight", Vector) = (0.065,0,0,1)
-        _SlimeFaceMouth("Width, upper, lower, tongue", Vector) = (0.155,-0.025,-0.18,1)
+        _SlimeShape("Width, foot, shoulder and taper", Vector) = (0.59,0.262,0.796,0.039)
+        _SlimeScale("Radial scale, height and lower bulge", Vector) = (1,0.95,0,0)
+        _SlimeBend("Upper bend", Vector) = (0,0,0,0)
+        _SlimePull("Lower body pull", Vector) = (0,0,0,0)
+        _SlimeEyes("Eye center and half spacing", Vector) = (0,0.44,0.22,0)
+        _SlimeMouth("Mouth center", Vector) = (0,0.344,0,0)
+        _SlimeExpression("Face, blink, chew and animation phase", Vector) = (1,1,0,0)
+        _SlimeSurface("Jelly finish, gloss, light detail and silhouette", Vector) = (0,0.85,1,1)
+        [Header(Pastel Jelly)]
+        [NoScaleOffset] _BrushMap("Brush Texture (R)", 2D) = "gray" {}
+        _BrushStrength("Brush Strength", Range(0,1)) = 0.15
+        _BrushScale("Brush Tiling", Float) = 1.6
+        _SkyTint("Sky Tint", Color) = (0.43,0.74,1,1)
+        _BlushTint("Blush Tint", Color) = (1,0.61,0.80,1)
+        _PaletteStrength("Pastel Blend", Range(0,1)) = 0.27
+        _TransmissionTint("Scatter Tint", Color) = (1,0.56,0.79,1)
+        _ScatterStrength("Subsurface Strength", Range(0,2)) = 1.15
+        _OpticalDepth("Optical Density", Range(0,4)) = 1.2
+        _TransparentShadowStrength("Transparent Shadow Strength", Range(0,1)) = 0.42
+        [HideInInspector] _SrcBlend("Source blend", Float) = 1
+        [HideInInspector] _DstBlend("Destination blend", Float) = 0
+        [HideInInspector] _ZWrite("Depth write", Float) = 1
     }
     SubShader
     {
@@ -17,6 +32,17 @@ Shader "SlimePrototype/Crowd"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+        #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
+        #include "PastelLighting.hlsl"
+
+        TEXTURE2D(_BrushMap);
+        SAMPLER(sampler_BrushMap);
+        CBUFFER_START(UnityPerMaterial)
+            half4 _SkyTint, _BlushTint, _TransmissionTint;
+            half _BrushStrength, _PaletteStrength, _ScatterStrength, _OpticalDepth;
+            float _BrushScale;
+            half _TransparentShadowStrength, _ZWrite;
+        CBUFFER_END
 
         // Deliberately use classic GPU instancing, not the SRP Batcher: all slimes share
         // one mesh per LOD and one material, with only these small per-instance values.
@@ -25,10 +51,11 @@ Shader "SlimePrototype/Crowd"
             UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeShape)
             UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeScale)
             UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeBend)
+            UNITY_DEFINE_INSTANCED_PROP(float4, _SlimePull)
             UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeEyes)
             UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeMouth)
-            UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeFaceEyes)
-            UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeFaceMouth)
+            UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeExpression)
+            UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeSurface)
         UNITY_INSTANCING_BUFFER_END(Slime)
         #define SLIME(prop) UNITY_ACCESS_INSTANCED_PROP(Slime, prop)
 
@@ -45,25 +72,28 @@ Shader "SlimePrototype/Crowd"
             float3 positionWS : TEXCOORD2;
             float4 shadowCoord : TEXCOORD3;
             half fog : TEXCOORD4;
+            half shadowThickness : TEXCOORD5;
             UNITY_VERTEX_INPUT_INSTANCE_ID
             UNITY_VERTEX_OUTPUT_STEREO
         };
 
+        #include "SlimeSilhouette.hlsl"
+
         void SlimeVertex(float3 parameter, out float3 rest, out float3 position, out float3 normal)
         {
             float4 shape = SLIME(_SlimeShape);
-            float2 scale = SLIME(_SlimeScale).xy;
+            float3 scale = SLIME(_SlimeScale).xyz;
             float3 bend = SLIME(_SlimeBend).xyz;
+            float3 pull = SLIME(_SlimePull).xyz;
+            int contour = (int)SLIME(_SlimeSurface).w;
             float y = saturate(parameter.y);
-            float radius = shape.x * pow(y, shape.y) * pow(1-y, shape.z) * shape.w;
-            rest = float3(parameter.x * radius, y, parameter.z * radius);
-            position = rest * float3(scale.x, scale.y, scale.x) + bend * y*y;
-            if (y > 0.9999) normal = float3(0,1,0);
-            else if (y < 0.0001) normal = float3(0,-1,0);
-            else normal = normalize(float3(parameter.x, -radius * (shape.y/y - shape.z/(1-y)), parameter.z));
-            // Inverse-transpose of the squash/stretch/bend Jacobian.
-            normal = normalize(float3(normal.x / scale.x,
-                (normal.y - 2*y*dot(bend.xz, normal.xz)/scale.x) / (scale.y + 2*y*bend.y), normal.z / scale.x));
+            float radius = SlimeRadius(y,shape);
+            float2 radial = parameter.xz;
+            rest = float3(radial.x * radius, y, radial.y * radius);
+            position = DeformSlime(ContourRest(y,radial,radius,contour),y,scale,bend,pull);
+            if (y > 0.9999) { normal = float3(0,1,0); return; }
+            if (y < 0.0001) { normal = float3(0,-1,0); return; }
+            normal = ContourNormal(y,radial,radius,contour,shape,scale,bend,pull);
         }
 
         Varyings Vert(Attributes input)
@@ -83,63 +113,38 @@ Shader "SlimePrototype/Crowd"
             return output;
         }
 
-        half Disc(float2 uv)
-        {
-            float edge = dot(uv, uv);
-            float aa = max(fwidth(edge), 0.001);
-            return 1 - smoothstep(1-aa, 1+aa, edge);
-        }
-
-        half3 FaceColor(float3 rest, half3 body)
-        {
-            // Paint the face on the front surface. No extra meshes/materials or texture memory.
-            float2 p = float2(rest.x * (0.58 / SLIME(_SlimeShape).x), rest.y);
-            float4 eyes = SLIME(_SlimeEyes), mouth = SLIME(_SlimeMouth);
-            float4 e = SLIME(_SlimeFaceEyes), m = SLIME(_SlimeFaceMouth);
-            if (rest.z <= 0 || p.y < min(eyes.y-0.10,mouth.y-0.20) || p.y > max(eyes.y+0.10,mouth.y+0.05)) return body;
-            half front = step(0.0001, rest.z);
-            half eyeMask = 0, highlightMask = 0;
-            [unroll] for (int i = 0; i < 2; i++)
-            {
-                float side = i == 0 ? -1 : 1;
-                float x = p.x - eyes.x - side * eyes.z;
-                float u = x / 0.041;
-                float y = p.y - eyes.y - e.z*(1-u*u) - side*e.y*x;
-                half eye = Disc(float2(u, y / max(e.x,0.004)));
-                eyeMask = max(eyeMask, eye);
-                float visible = max(e.w, 0.001);
-                half shine = Disc(float2((x+0.010)/(0.012*visible),
-                    (y - e.x*0.38) / max(e.x*0.22*visible,0.00001)));
-                highlightMask = max(highlightMask, shine * eye * e.w);
-            }
-            float mx = (p.x-mouth.x) / max(m.x,0.001);
-            float arc = sqrt(saturate(1-mx*mx));
-            float my = p.y-mouth.y;
-            float halfHeight = max((m.y-m.z)*0.5,0.001);
-            half mouthMask = Disc(float2(mx, (my-(m.y+m.z)*0.5*arc)/halfHeight));
-            float tongueVisibility = max(m.w,0.001);
-            float tongueY = (my/max(arc,0.001)-m.z) / max(m.y-m.z,0.001);
-            half tongue = Disc(float2(mx/(0.62*tongueVisibility),
-                (tongueY-0.22)/(0.16*tongueVisibility))) * mouthMask * m.w;
-            half3 ink = half3(0.11,0.015,0.035), tongueColor = half3(0.95,0.12,0.25);
-            #ifndef UNITY_COLORSPACE_GAMMA
-                ink = SRGBToLinear(ink);
-                tongueColor = SRGBToLinear(tongueColor);
-            #endif
-            half3 color = lerp(body, ink, max(eyeMask,mouthMask)*front);
-            color = lerp(color, tongueColor, tongue*front);
-            return lerp(color, half3(1,1,1), highlightMask*front);
-        }
+        #include "SlimeJellySurface.hlsl"
+        #include "SlimeFace.hlsl"
 
         half4 Frag(Varyings input) : SV_Target
         {
             UNITY_SETUP_INSTANCE_ID(input);
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
             half3 normal = normalize(input.normalWS);
-            Light light = GetMainLight(input.shadowCoord);
-            half3 illumination = SampleSH(normal) + light.color * saturate(dot(normal,light.direction)) * light.distanceAttenuation * light.shadowAttenuation;
-            half3 body = SLIME(_BaseColor).rgb * illumination;
-            return half4(MixFog(FaceColor(input.restOS,body),input.fog),1);
+            float2 uv = float2(input.restOS.x * (0.6 / SLIME(_SlimeShape).x), input.restOS.y);
+            float pixel = clamp(max(length(ddx(uv)),length(ddy(uv)))*0.57,0.0007,0.020);
+            half4 baseColor = SLIME(_BaseColor);
+            half4 surface = SLIME(_SlimeSurface);
+            InputData lighting = PastelInput(input.positionWS, input.positionCS, input.shadowCoord, normal, 0);
+            half facing = saturate(dot(normal, lighting.viewDirectionWS));
+            half3 restNormal = SafeNormalize(input.restOS - float3(0,0.50,0));
+            half brush = PastelBrush(TEXTURE2D_ARGS(_BrushMap, sampler_BrushMap), input.restOS * _BrushScale, restNormal);
+            half3 pigment = JellyPigment(input.restOS, baseColor.rgb) * (1 + (brush - 0.5h) * _BrushStrength);
+            half smoothness = saturate(lerp(0.30h, 0.88h, surface.y) + (brush - 0.5h) * _BrushStrength * 0.42h);
+
+            PastelScattering scatter;
+            scatter.tint = lerp(_TransmissionTint.rgb, baseColor.rgb, 0.33h);
+            scatter.strength = _ScatterStrength * (surface.x == 4 ? 0.30h : 1.0h);
+            scatter.opticalDepth = _OpticalDepth * lerp(0.20h, 1.0h, facing);
+            // The deformed body has an approximate chord length proportional to its world-space diameter.
+            float3 scaleOS = SLIME(_SlimeScale).xyz;
+            float diameterOS = max(SLIME(_SlimeShape).x * 2 * scaleOS.x, scaleOS.y);
+            scatter.shadowTravel = 1.13 * diameterOS * length(TransformObjectToWorldDir(float3(0,1,0), false));
+            half3 color = PastelPBR(lighting, pigment, 0, smoothness, scatter, surface.z > 0.5h);
+            half opacity;
+            PaintJelly(input.restOS,uv,pixel,facing,baseColor,surface.xy,(int)surface.w,color,opacity);
+            PaintFace(input.restOS,uv,pixel,color,opacity);
+            return half4(MixFog(color,input.fog),opacity);
         }
 
         float3 _LightDirection, _LightPosition;
@@ -151,10 +156,25 @@ Shader "SlimePrototype/Crowd"
             #else
                 float3 lightDirection = _LightDirection;
             #endif
+            output.shadowThickness = saturate(dot(output.normalWS, lightDirection));
             output.positionCS = ApplyShadowClamping(TransformWorldToHClip(
                 ApplyShadowBias(output.positionWS,output.normalWS,lightDirection)));
             return output;
         }
+
+        half4 ShadowFrag(Varyings input) : SV_Target
+        {
+            UNITY_SETUP_INSTANCE_ID(input);
+            // Spread partial opacity across shadow-map texels so soft filtering can average it.
+            [branch] if (_ZWrite < 0.5h)
+            {
+                half coverage = saturate(SLIME(_BaseColor).a * _TransparentShadowStrength)
+                    * lerp(0.35h, 1.0h, input.shadowThickness);
+                clip(coverage - max(InterleavedGradientNoise(input.positionCS.xy, 0), 0.0001));
+            }
+            return 0;
+        }
+
         half4 DepthFrag(Varyings input) : SV_Target { return 0; }
         half4 NormalsFrag(Varyings input) : SV_Target
         {
@@ -173,6 +193,8 @@ Shader "SlimePrototype/Crowd"
         {
             Name "Forward"
             Tags { "LightMode"="UniversalForwardOnly" }
+            Blend [_SrcBlend] [_DstBlend]
+            ZWrite [_ZWrite]
             HLSLPROGRAM
             #pragma target 3.5
             #pragma vertex Vert
@@ -180,8 +202,15 @@ Shader "SlimePrototype/Crowd"
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _LIGHT_LAYERS
             ENDHLSL
         }
         Pass
@@ -192,7 +221,7 @@ Shader "SlimePrototype/Crowd"
             HLSLPROGRAM
             #pragma target 3.5
             #pragma vertex ShadowVert
-            #pragma fragment DepthFrag
+            #pragma fragment ShadowFrag
             #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             ENDHLSL
@@ -219,6 +248,31 @@ Shader "SlimePrototype/Crowd"
             #pragma fragment NormalsFrag
             #pragma multi_compile_instancing
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "WorkSelectionMask"
+            Tags { "LightMode"="WorkSelectionMask" }
+            ZTest Always
+            ZWrite Off
+            ColorMask R
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment SelectionFragment
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+
+            half4 SelectionFragment(Varyings input) : SV_Target
+            {
+                float sceneDepth = SampleSceneDepth(GetNormalizedScreenSpaceUV(input.positionCS));
+                #if UNITY_REVERSED_Z
+                    clip(input.positionCS.z - sceneDepth + 0.000025);
+                #else
+                    clip(sceneDepth - input.positionCS.z + 0.000025);
+                #endif
+                return half4(1, 0, 0, 1);
+            }
             ENDHLSL
         }
     }

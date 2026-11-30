@@ -1,3 +1,4 @@
+using System;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -6,6 +7,8 @@ namespace SlimePrototype.Editor
 {
     public static class SlimePrototypeSceneMenu
     {
+        internal static readonly SlimeExpression[] Expressions = (SlimeExpression[])Enum.GetValues(typeof(SlimeExpression));
+
         [MenuItem("Tools/Slime Prototype/Create 400 Slime Test Scene")]
         static void CreateCrowdScene()
         {
@@ -31,7 +34,7 @@ namespace SlimePrototype.Editor
                 var body = visual.AddComponent<SlimePrototypeBody>();
                 body.viewCamera = camera;
                 body.bodyColor = Color.HSVToRGB((i * 0.618034f) % 1f, 0.65f, 0.95f);
-                body.expression = (SlimeExpression)(i % 5);
+                body.expression = Expressions[i % Expressions.Length];
                 slime.AddComponent<SlimePrototypeDemo>().body = body;
             }
             var light = new GameObject("Key Light", typeof(Light)).GetComponent<Light>();
@@ -112,13 +115,44 @@ namespace SlimePrototype.Editor
     [CustomEditor(typeof(SlimePrototypeBody))]
     public sealed class SlimePrototypeBodyInspector : UnityEditor.Editor
     {
+        static readonly string[] ExpressionLabels = Array.ConvertAll(SlimePrototypeSceneMenu.Expressions, ExpressionLabel);
+
+        internal static string ExpressionLabel(SlimeExpression expression) => expression switch
+        {
+            SlimeExpression.Neutral => "평온",
+            SlimeExpression.Happy => "기쁨",
+            SlimeExpression.Surprised => "깜짝 놀람",
+            SlimeExpression.Angry => "화남",
+            SlimeExpression.Sleepy => "졸림",
+            SlimeExpression.Focused => "집중",
+            SlimeExpression.Chewing => "냠냠",
+            SlimeExpression.Calling => "부르기",
+            SlimeExpression.Pleased => "만족",
+            SlimeExpression.Curious => "호기심",
+            SlimeExpression.Excited => "신남",
+            SlimeExpression.Hungry => "배고픔",
+            SlimeExpression.Eager => "기대",
+            SlimeExpression.Worried => "걱정",
+            SlimeExpression.Teary => "울먹임",
+            SlimeExpression.Bashful => "수줍음",
+            SlimeExpression.Determined => "으쌰",
+            SlimeExpression.Dizzy => "어질어질",
+            SlimeExpression.Relieved => "안도",
+            SlimeExpression.Playful => "장난기",
+            _ => expression.ToString()
+        };
+
+        void OnEnable() => ((SlimePrototypeBody)target).RefreshEditorPreview();
+
         public override void OnInspectorGUI()
         {
-            DrawDefaultInspector();
-            EditorGUILayout.Space();
-            EditorGUILayout.HelpBox("Body Width: 몸통 폭 / Top Taper: 높일수록 위가 뾰족 / Base Roundness: 낮출수록 밑이 넓고 평평해집니다. Play 모드에서 형태와 표정을 확인하세요. Play 중 변경한 값은 종료 시 되돌아갑니다.", MessageType.Info);
-            EditorGUILayout.HelpBox("Face layout에서 눈 간격, 눈 전체의 가로·세로 위치, 입의 가로·세로 위치를 조절합니다. 눈의 반짝임과 혀도 함께 이동하며, 몸통 가장자리에서는 간격과 가로 이동이 자동 제한됩니다.", MessageType.Info);
             var body = (SlimePrototypeBody)target;
+            EditorGUI.BeginChangeCheck();
+            DrawDefaultInspector();
+            if (EditorGUI.EndChangeCheck()) body.RefreshEditorPreview();
+            EditorGUILayout.Space();
+            EditorGUILayout.HelpBox("Body Width와 Rest Height로 폭과 높이를 조절합니다. Glide가 높으면 몸이 낮아지고 밑부분이 넓어집니다. Pull은 몸통 하단을 가장 많이 늘립니다.", MessageType.Info);
+            EditorGUILayout.HelpBox("Face layout에서 눈 간격과 눈·입 위치를 조절합니다. 몸통 가장자리에서는 가로 이동이 제한됩니다.", MessageType.Info);
             EditorGUILayout.LabelField("Accessories / 장신구 부착 지점", EditorStyles.boldLabel);
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -127,19 +161,12 @@ namespace SlimePrototype.Editor
             }
             EditorGUILayout.HelpBox("생성된 Socket 아래에 장신구 프리팹을 자식으로 넣으세요. 장신구는 형태를 유지하며 부착 위치와 방향을 따라갑니다.", MessageType.Info);
             EditorGUILayout.LabelField("Expression presets / 표정 선택", EditorStyles.boldLabel);
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                ExpressionButton(body, "기본", SlimeExpression.Neutral);
-                ExpressionButton(body, "기쁨", SlimeExpression.Happy);
-                ExpressionButton(body, "놀람", SlimeExpression.Surprised);
-            }
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                ExpressionButton(body, "화남", SlimeExpression.Angry);
-                ExpressionButton(body, "졸림", SlimeExpression.Sleepy);
-                using (new EditorGUI.DisabledScope(!Application.isPlaying))
-                    if (GUILayout.Button("깜빡임")) body.Blink();
-            }
+            var expressions = SlimePrototypeSceneMenu.Expressions;
+            int current = Array.IndexOf(expressions, body.expression);
+            int chosen = GUILayout.SelectionGrid(current, ExpressionLabels, 4);
+            if (chosen >= 0 && chosen != current) ApplyExpression(body, expressions[chosen]);
+            using (new EditorGUI.DisabledScope(!Application.isPlaying))
+                if (GUILayout.Button("깜빡임")) body.Blink();
         }
 
         static void AddSocket(SlimePrototypeBody body, SlimeAttachmentAnchor anchor)
@@ -154,11 +181,12 @@ namespace SlimePrototype.Editor
             Selection.activeGameObject = socket;
         }
 
-        static void ExpressionButton(SlimePrototypeBody body, string label, SlimeExpression expression)
+        static void ApplyExpression(SlimePrototypeBody body, SlimeExpression expression)
         {
-            if (!GUILayout.Button(label)) return;
             Undo.RecordObject(body, "Change slime expression");
             body.SetExpression(expression);
+            body.RefreshEditorPreview();
+            PrefabUtility.RecordPrefabInstancePropertyModifications(body);
             EditorUtility.SetDirty(body);
         }
     }

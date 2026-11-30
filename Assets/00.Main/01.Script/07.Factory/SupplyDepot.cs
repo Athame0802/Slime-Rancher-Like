@@ -1,0 +1,67 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SlimeRancher
+{
+    public sealed class SupplyDepot : StockPoint
+    {
+        const float MealTargetFullness = 90f;
+        static readonly List<SupplyDepot> Active = new List<SupplyDepot>();
+        public override string StockName => "배급소";
+        protected override float GatheringRadius => 3.05f;
+        protected override bool Accepts(ItemId id) => IsReady && ItemCatalog.IsFood(id);
+        internal override bool CanSend => false;
+        internal bool HasFood => IsReady && Count > 0;
+        internal Vector3 ThrowTarget => transform.TransformPoint(new Vector3(0f, 1.31f, 0.03f));
+
+        void OnEnable() => Active.Add(this);
+        void OnDisable() => Active.Remove(this);
+
+        void Start()
+        {
+            MakeCollider(new(4.72f, 0.89f, 2.31f), new(0f, 0.45f, 0f));
+            var intake = new GameObject("Ration bin intake", typeof(BoxCollider), typeof(SupplyIntake));
+            intake.transform.SetParent(transform, false);
+            var trigger = intake.GetComponent<BoxCollider>();
+            trigger.isTrigger = true;
+            trigger.center = new Vector3(0f, 1.25f, 0f);
+            trigger.size = new Vector3(1.66f, 0.62f, 1.34f);
+            WorkshopAssets.Place("RationStall", transform);
+            WorkshopAssets.Place("BowlSign", transform, new Vector3(0f, 3.24f, 1.31f));
+            DisplayStockAt(new(0f, 1.08f, 0f));
+            BuildingAssembly.ApplyIfRequested(this);
+        }
+
+        public bool TryServe(SlimeAgent slime)
+        {
+            ItemId meal = FirstStockItem;
+            if (!IsReady || slime == null || !slime.CanStartMeal ||
+                slime.hunger >= MealTargetFullness || meal == ItemId.None) return false;
+            Vector3 towardDepot = Vector3.ProjectOnPlane(transform.position - slime.transform.position, Vector3.up).normalized;
+            var food = FoodItem.Create(slime.transform.position + towardDepot * 0.53f + Vector3.up * 0.18f, meal);
+            if (food.TryFeed(slime, this)) return TryConsume(meal);
+            Destroy(food.gameObject);
+            return false;
+        }
+
+        public static SupplyDepot ClosestTo(Vector3 position, float range) =>
+            ClosestTo(position, range, false, null);
+
+        internal static SupplyDepot ClosestTo(Vector3 position, float range, bool insideFactory,
+            HashSet<SupplyDepot> excluded)
+        {
+            float distance = range * range;
+            SupplyDepot best = null;
+            foreach (var depot in Active)
+            {
+                if (!depot.HasFood || excluded != null && excluded.Contains(depot) ||
+                    insideFactory && !GameManager.IsInsideFactory(depot.transform.position + Vector3.up * 0.5f)) continue;
+                float next = (depot.Approach - position).sqrMagnitude;
+                if (next >= distance) continue;
+                best = depot;
+                distance = next;
+            }
+            return best;
+        }
+    }
+}

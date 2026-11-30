@@ -1,0 +1,143 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SlimeRancher
+{
+    internal static class SlimeNavigation
+    {
+        const float CellSize = 0.70f;
+        const float MaxStep = 0.34f;
+        const int CellBudget = 5000;
+        static readonly Vector2Int[] Neighbors =
+        {
+            Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down,
+            new(1, 1), new(-1, 1), new(-1, -1), new(1, -1)
+        };
+        static readonly Collider[] Overlaps = new Collider[32];
+        static readonly RaycastHit[] Hits = new RaycastHit[32];
+
+        internal static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
+        static Vector2Int Cell(Vector3 p) => new(Mathf.RoundToInt(p.x / CellSize), Mathf.RoundToInt(p.z / CellSize));
+        static bool Dynamic(Collider c) => c.attachedRigidbody != null ||
+            c.GetComponentInParent<SlimeAgent>() != null || c.GetComponentInParent<PlayerController>() != null;
+
+        static bool Obstructs(Collider collider, SlimeAgent traveler)
+        {
+            if (collider.attachedRigidbody != null) return false;
+            if (collider.TryGetComponent(out SlimeAgent slime))
+                return traveler != null && slime != traveler && slime.BlocksTravel;
+            return collider.GetComponentInParent<PlayerController>() == null;
+        }
+
+        internal static bool TryStand(Vector3 p, float radius, float height, out Vector3 point, bool avoidActors = false,
+            SlimeAgent self = null, SlimeAgent traveler = null)
+        {
+            point = p;
+            int hits = Physics.RaycastNonAlloc(p + Vector3.up * (MaxStep + 0.11f), Vector3.down, Hits, 1.05f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float highest = float.NegativeInfinity;
+            for (int i = 0; i < hits; i++)
+            {
+                var hit = Hits[i];
+                if (hit.normal.y < 0.72f || Dynamic(hit.collider) || hit.point.y <= highest) continue;
+                highest = hit.point.y;
+            }
+            if (float.IsNegativeInfinity(highest) || Mathf.Abs(highest - p.y) > MaxStep) return false;
+            point.y = highest;
+            int count = Physics.OverlapCapsuleNonAlloc(point + Vector3.up * (radius + 0.045f),
+                point + Vector3.up * Mathf.Max(radius + 0.045f, height - radius), radius, Overlaps,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (count == Overlaps.Length) return false;
+            for (int i = 0; i < count; i++)
+            {
+                var collider = Overlaps[i];
+                if (Obstructs(collider, traveler)) return false;
+                if (avoidActors && (self == null || collider.GetComponentInParent<SlimeAgent>() != self)) return false;
+            }
+            return true;
+        }
+
+        internal static bool ClearSegment(Vector3 a, Vector3 b, float radius, float height, bool checkGround = true,
+            SlimeAgent traveler = null)
+        {
+            Vector3 delta = Flat(b - a);
+            float distance = delta.magnitude;
+            if (distance < 0.035f) return true;
+            float lift = Mathf.Max(0f, b.y - a.y);
+            int count = Physics.CapsuleCastNonAlloc(a + Vector3.up * (radius + lift + 0.065f),
+                a + Vector3.up * (Mathf.Max(radius + 0.065f, height - radius) + lift), radius,
+                delta / distance, Hits, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (count == Hits.Length) return false;
+            for (int i = 0; i < count; i++)
+                if (Obstructs(Hits[i].collider, traveler)) return false;
+
+            if (!checkGround) return true;
+            int steps = Mathf.CeilToInt(distance / CellSize);
+            for (int i = 1; i <= steps; i++)
+                if (!TryStand(Vector3.Lerp(a, b, (float)i / steps), radius, height, out _, traveler: traveler)) return false;
+            return true;
+        }
+
+        internal static bool FindPath(Vector3 start, Vector3 target, float radius, float height, List<Vector3> path,
+            SlimeAgent traveler = null)
+        {
+            path.Clear();
+            if (!TryStand(target, radius, height, out var goal, traveler: traveler)) return false;
+            if (ClearSegment(start, goal, radius, height, traveler: traveler))
+            {
+                path.Add(goal);
+                return true;
+            }
+
+            var origin = Cell(start);
+            var end = Cell(target);
+            const int margin = 17;
+            var min = Vector2Int.Min(origin, end) - Vector2Int.one * margin;
+            var max = Vector2Int.Max(origin, end) + Vector2Int.one * margin;
+            var queue = new Queue<Vector2Int>();
+            var previous = new Dictionary<Vector2Int, Vector2Int> { [origin] = origin };
+            var floor = new Dictionary<Vector2Int, Vector3> { [origin] = start };
+            var blocked = new HashSet<Vector2Int>();
+            queue.Enqueue(origin);
+            while (queue.Count > 0 && previous.Count < CellBudget)
+            {
+                var current = queue.Dequeue();
+                Vector3 point = floor[current];
+                if (Flat(goal - point).sqrMagnitude < 1.3f * 1.3f && ClearSegment(point, goal, radius, height, traveler: traveler))
+                {
+                    path.Add(goal);
+                    while (current != origin)
+                    {
+                        path.Add(floor[current]);
+                        current = previous[current];
+                    }
+                    path.Reverse();
+                    return true;
+                }
+
+                foreach (var offset in Neighbors)
+                {
+                    var next = current + offset;
+                    if (next.x < min.x || next.y < min.y || next.x > max.x || next.y > max.y ||
+                        blocked.Contains(next) || previous.ContainsKey(next)) continue;
+                    if (!floor.TryGetValue(next, out var candidate))
+                    {
+                        if (!TryStand(new Vector3(next.x * CellSize, point.y, next.y * CellSize),
+                            radius, height, out candidate, traveler: traveler))
+                        {
+                            blocked.Add(next);
+                            continue;
+                        }
+                        floor[next] = candidate;
+                    }
+                    if (Mathf.Abs(candidate.y - point.y) > MaxStep ||
+                        !ClearSegment(point, candidate, radius, height, false, traveler)) continue;
+                    previous[next] = current;
+                    queue.Enqueue(next);
+                }
+            }
+            return false;
+        }
+
+    }
+}
