@@ -34,6 +34,13 @@ namespace SlimeRancher
 
         public void CancelPull() => pulling = false;
 
+        public void Reject(Vector3 velocity)
+        {
+            pulling = false;
+            IsLaunched = false;
+            motor.linearVelocity = velocity;
+        }
+
         void FixedUpdate()
         {
             if (pulling)

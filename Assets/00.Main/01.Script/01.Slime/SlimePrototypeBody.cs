@@ -65,7 +65,7 @@ namespace SlimePrototype
         [Range(0.08f, 0.4f)] public float blinkDuration = 0.16f;
 
         [Header("Crowd performance / 대량 배치")]
-        [Tooltip("플레이어 카메라. 비워 두면 MainCamera를 사용합니다.")]
+        [Tooltip("플레이어 카메라. 비워 두면 MainCamera를 사용한다.")]
         public Camera viewCamera;
         public bool cullOutsideCamera = true;
         [Min(0f)] public float offscreenGraceSeconds = 3f;

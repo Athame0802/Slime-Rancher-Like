@@ -157,6 +157,14 @@ namespace SlimeRancher
             tugTime = 0f;
         }
 
+        public void Reject(Vector3 velocity)
+        {
+            CancelPull();
+            if (IsPlanted || reserved || physicsBody.isKinematic) return;
+            IsLaunched = false;
+            physicsBody.linearVelocity = velocity;
+        }
+
         protected void LateUpdate()
         {
             if (!IsPlanted || visual == null) return;

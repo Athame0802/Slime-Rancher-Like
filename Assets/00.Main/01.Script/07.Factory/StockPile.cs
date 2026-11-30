@@ -58,10 +58,11 @@ namespace SlimeRancher
 
         readonly List<Unit> goods = new();
         readonly List<PlantPose> plantPoses = new();
+        readonly List<Vector3> plantFrom = new();
         Transform display;
         BoxCollider contents;
         Func<IReadOnlyList<Transform>> plants;
-        float pullTime, nextLaunch, lastTouched = float.NegativeInfinity;
+        float pullTime, nextLaunch, lastTouched = float.NegativeInfinity, spitUntil;
         bool dirty, streaming;
         int animatedFrame = -1;
         internal int Count => goods.Count;
@@ -154,17 +155,27 @@ namespace SlimeRancher
             return false;
         }
 
-        internal bool LoadFor(StockPoint target, out ItemStack cargo)
+        // Takes up to max units of one kind that the target will accept.
+        internal bool LoadFor(StockPoint target, int max, out ItemStack cargo)
         {
-            foreach (var unit in goods)
-            {
-                if (Reserved(unit) || !target.CanStore(unit.item)) continue;
-                cargo = unit.item;
-                Remove(unit);
-                return true;
-            }
             cargo = ItemStack.None;
-            return false;
+            Unit first = goods.Find(unit => !Reserved(unit) && target.CanStore(unit.item));
+            if (first == null) return false;
+            cargo = first.item;
+            cargo.count = 1;
+            Remove(first);
+            while (cargo.count < Mathf.Max(1, max))
+            {
+                var more = cargo;
+                more.count++;
+                if (!target.CanStore(more)) break;
+                ItemId id = cargo.id;
+                Unit next = goods.Find(unit => !Reserved(unit) && unit.item.id == id);
+                if (next == null) break;
+                Remove(next);
+                cargo.count++;
+            }
+            return true;
         }
 
         void Remove(Unit unit)
@@ -239,7 +250,7 @@ namespace SlimeRancher
             if (goods.Count == 0) return false;
             if (plants != null) return PullPlanted(inventory, hand, out full);
 
-            if (!streaming)
+            if (!streaming && Time.time >= spitUntil)
             {
                 Unit target = goods.Find(unit => unit.state == State.Tugging);
                 if (target == null)
@@ -255,7 +266,6 @@ namespace SlimeRancher
                         target = unit;
                     }
                     if (target == null) return false;
-                    if (!inventory.CanAdd(target.item)) { full = true; CancelPull(); return false; }
                     if (target.state == State.Resting)
                     {
                         target.state = State.Tugging;
@@ -320,7 +330,7 @@ namespace SlimeRancher
                 else
                 {
                     full = true;
-                    Drop(unit);
+                    Spit(unit, hand);
                 }
             }
             if (full) streaming = false;
@@ -334,6 +344,16 @@ namespace SlimeRancher
             unit.from = unit.model.position;
             unit.fromRotation = unit.model.rotation;
             unit.spin = Random.Range(-260f, 260f);
+        }
+
+        // No room in the inventory: the unit bounces off the nozzle back toward its shelf and lands nearby.
+        void Spit(Unit unit, Vector3 hand)
+        {
+            Drop(unit);
+            spitUntil = Time.time + 1f;
+            Vector3 back = SlimeNavigation.Flat(display.position - hand).normalized;
+            unit.velocity = back * Random.Range(2.6f, 3.6f) + Vector3.up * Random.Range(3.2f, 4.2f) +
+                Vector3.Cross(Vector3.up, back) * Random.Range(-1f, 1f);
         }
 
         // An interrupted pull: whatever left the shelf falls to the ground and waits there.
@@ -368,8 +388,13 @@ namespace SlimeRancher
 
         void Animate()
         {
-            if (plants != null || display == null || animatedFrame == Time.frameCount) return;
+            if (display == null || animatedFrame == Time.frameCount) return;
             animatedFrame = Time.frameCount;
+            if (plants != null)
+            {
+                AnimatePlantReturn(Time.deltaTime);
+                return;
+            }
             float dt = Time.deltaTime;
             bool idle = Time.time - lastTouched >= ReturnDelay;
             foreach (var unit in goods)
@@ -456,7 +481,7 @@ namespace SlimeRancher
         {
             full = false;
             var unit = goods[0];
-            if (!inventory.CanAdd(unit.item)) { full = true; CancelPull(); return false; }
+            if (unit.state == State.Returning) return false;
             if (unit.state == State.Resting)
             {
                 unit.state = State.Tugging;
@@ -485,10 +510,46 @@ namespace SlimeRancher
                 pose.plant.localScale = pose.scale * Mathf.Lerp(1f, 0.4f, eased);
             }
             if (flight < 1f) return false;
-            if (!inventory.Add(unit.item)) { full = true; CancelPull(); return false; }
+            if (!inventory.Add(unit.item))
+            {
+                full = true;
+                BounceBackIntoBed(unit);
+                return false;
+            }
             RestorePlants();
             Remove(unit);
             return true;
+        }
+
+        // No room: the uprooted crops spring back out of the nozzle and hop into their holes.
+        void BounceBackIntoBed(Unit unit)
+        {
+            unit.state = State.Returning;
+            unit.time = 0f;
+            plantFrom.Clear();
+            foreach (var pose in plantPoses) plantFrom.Add(pose.plant != null ? pose.plant.position : Vector3.zero);
+            pullTime = 0f;
+        }
+
+        void AnimatePlantReturn(float dt)
+        {
+            if (goods.Count == 0 || goods[0].state != State.Returning) return;
+            var unit = goods[0];
+            unit.time += dt / 0.55f;
+            float t = Mathf.Clamp01(unit.time);
+            float eased = 1f - (1f - t) * (1f - t);
+            for (int i = 0; i < plantPoses.Count; i++)
+            {
+                var pose = plantPoses[i];
+                if (pose.plant == null) continue;
+                Vector3 home = pose.plant.parent.TransformPoint(pose.position);
+                pose.plant.position = Vector3.Lerp(plantFrom[i], home, eased) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.7f);
+                pose.plant.localRotation = pose.rotation * Quaternion.Euler(0f, 360f * (1f - eased), 0f);
+                pose.plant.localScale = pose.scale * Mathf.Lerp(0.55f, 1f, eased);
+            }
+            if (t < 1f) return;
+            RestorePlants();
+            unit.state = State.Resting;
         }
 
         void CapturePlants()

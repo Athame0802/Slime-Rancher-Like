@@ -21,7 +21,7 @@ RenderSettings:
   m_LinearFogStart: 22
   m_LinearFogEnd: 108
   m_AmbientSkyColor: {r: 0.57, g: 0.75, b: 0.91, a: 1}
-  m_AmbientEquatorColor: {r: 0.60, g: 0.64, b: 0.81, a: 1}
+  m_AmbientEquatorColor: {r: 0.6, g: 0.64, b: 0.81, a: 1}
   m_AmbientGroundColor: {r: 0.45, g: 0.35, b: 0.49, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 1
@@ -1987,8 +1987,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_IsGlobal: 1
   priority: 0
   blendDistance: 0
@@ -3347,8 +3347,10 @@ Material:
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses: []
+  stringTagMap:
+    RenderType: Opaque
+  disabledShaderPasses:
+  - MOTIONVECTORS
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
@@ -3502,6 +3504,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 20553239e31f1b445b61c446acf87d2f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlimeRancher.CarrotItem
+  id: 1
 --- !u!4 &390328615
 Transform:
   m_ObjectHideFlags: 0
@@ -4363,6 +4366,7 @@ MonoBehaviour:
   suctionSpeed: 6
   aimRange: 15
   launchSpeed: 14
+  shotInterval: 0.24
 --- !u!143 &516089543
 CharacterController:
   m_ObjectHideFlags: 0
@@ -4464,6 +4468,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52256468b3ffa184aa799fff32d8723d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlimePrototype.SlimePrototypeBody
+  silhouette: 1
   bodyWidth: 0.58
   restHeight: 0.86
   topTaper: 0.72
@@ -6192,8 +6197,10 @@ Material:
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses: []
+  stringTagMap:
+    RenderType: Opaque
+  disabledShaderPasses:
+  - MOTIONVECTORS
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
@@ -6290,7 +6297,7 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.26, g: 0.62, b: 0.7, a: 1}
-    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Color: {r: 0.25999996, g: 0.62, b: 0.7, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
@@ -7277,8 +7284,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlimeRancher.CarrotFactory
   area: {fileID: 814621198}
-  maxCount: 20
-  interval: 5
+  maxCount: 32
+  interval: 10
+  growthSeconds: 30
 --- !u!1 &776457065
 GameObject:
   m_ObjectHideFlags: 0
@@ -7476,8 +7484,10 @@ Material:
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses: []
+  stringTagMap:
+    RenderType: Opaque
+  disabledShaderPasses:
+  - MOTIONVECTORS
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
@@ -7574,7 +7584,7 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.98, g: 0.78, b: 0.68, a: 1}
-    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Color: {r: 0.97999996, g: 0.78, b: 0.68, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
@@ -8610,12 +8620,20 @@ Material:
   m_CustomRenderQueue: -1
   stringTagMap: {}
   disabledShaderPasses: []
-  m_LockedProperties:
+  m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BrushMap:
         m_Texture: {fileID: 2800000, guid: 7638f69083fe4070a31c9c3640fe8e1d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ThicknessMap:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -8623,6 +8641,7 @@ Material:
     - _BrushScale: 7
     - _BrushStrength: 0.44
     - _Cull: 2
+    - _Metallic: 0
     - _OpticalDepth: 0.72
     - _PaletteStrength: 0.26
     - _ScatterStrength: 1.12
@@ -8630,8 +8649,11 @@ Material:
     - _TransmissionShadowOffset: 3.7
     m_Colors:
     - _BaseColor: {r: 0.32, g: 0.68, b: 0.52, a: 1}
+    - _BlushTint: {r: 1, g: 0.65, b: 0.82, a: 1}
+    - _SkyTint: {r: 0.43999997, g: 0.77, b: 1, a: 1}
     - _TransmissionTint: {r: 0.61, g: 0.92, b: 0.66, a: 1}
   m_BuildTextureStacks: []
+  m_AllowLocking: 1
 --- !u!1 &896716435
 GameObject:
   m_ObjectHideFlags: 0
@@ -8829,8 +8851,10 @@ Material:
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses: []
+  stringTagMap:
+    RenderType: Opaque
+  disabledShaderPasses:
+  - MOTIONVECTORS
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
@@ -8927,7 +8951,7 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.82, g: 0.71, b: 0.49, a: 1}
-    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Color: {r: 0.82, g: 0.71, b: 0.49, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
@@ -9656,8 +9680,10 @@ Material:
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses: []
+  stringTagMap:
+    RenderType: Opaque
+  disabledShaderPasses:
+  - MOTIONVECTORS
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
@@ -9754,7 +9780,7 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.63, g: 0.57, b: 0.46, a: 1}
-    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Color: {r: 0.63, g: 0.56999993, b: 0.45999992, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
@@ -11895,37 +11921,6 @@ Material:
     - _BaseColor: {r: 0.7137255, g: 0.4627451, b: 0.39215687, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!21 &1348485793
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: Workshop D1AE92 Clay
-  m_Shader: {fileID: 4800000, guid: f6dbc1fe0a8f4d84abe4481b6d71d5bc, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses: []
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs: []
-    m_Ints: []
-    m_Floats:
-    - _Glow: 0
-    - _Satin: 0.23
-    m_Colors:
-    - _BaseColor: {r: 0.81960785, g: 0.68235296, b: 0.57254905, a: 1}
-  m_BuildTextureStacks: []
-  m_AllowLocking: 1
 --- !u!1 &1350566624
 GameObject:
   m_ObjectHideFlags: 0
@@ -12450,128 +12445,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1423945807}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!21 &1429076305
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: Field 86_158_76
-  m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap:
-    RenderType: Opaque
-  disabledShaderPasses:
-  - MOTIONVECTORS
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs:
-    - _BaseMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _BumpMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailAlbedoMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailMask:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _DetailNormalMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _EmissionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MainTex:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MetallicGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _OcclusionMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _ParallaxMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _SpecGlossMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_Lightmaps:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_LightmapsInd:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - unity_ShadowMasks:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    m_Ints: []
-    m_Floats:
-    - _AddPrecomputedVelocity: 0
-    - _AlphaClip: 0
-    - _AlphaToMask: 0
-    - _Blend: 0
-    - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1
-    - _ClearCoatMask: 0
-    - _ClearCoatSmoothness: 0
-    - _Cull: 2
-    - _Cutoff: 0.5
-    - _DetailAlbedoMapScale: 1
-    - _DetailNormalMapScale: 1
-    - _DstBlend: 0
-    - _DstBlendAlpha: 0
-    - _EnvironmentReflections: 1
-    - _GlossMapScale: 0
-    - _Glossiness: 0
-    - _GlossyReflections: 0
-    - _Metallic: 0
-    - _OcclusionStrength: 1
-    - _Parallax: 0.005
-    - _QueueOffset: 0
-    - _ReceiveShadows: 1
-    - _Smoothness: 0.5
-    - _SmoothnessTextureChannel: 0
-    - _SpecularHighlights: 1
-    - _SrcBlend: 1
-    - _SrcBlendAlpha: 1
-    - _Surface: 0
-    - _WorkflowMode: 1
-    - _XRMotionVectorsPass: 1
-    - _ZWrite: 1
-    m_Colors:
-    - _BaseColor: {r: 0.34, g: 0.62, b: 0.3, a: 1}
-    - _Color: {r: 0.33999997, g: 0.62, b: 0.29999998, a: 1}
-    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-  m_BuildTextureStacks: []
-  m_AllowLocking: 1
 --- !u!1 &1434275387
 GameObject:
   m_ObjectHideFlags: 0
@@ -12947,6 +12820,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 20553239e31f1b445b61c446acf87d2f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlimeRancher.CarrotItem
+  id: 1
 --- !u!4 &1506013020
 Transform:
   m_ObjectHideFlags: 0
@@ -13804,6 +13678,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 20553239e31f1b445b61c446acf87d2f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlimeRancher.CarrotItem
+  id: 1
 --- !u!4 &1610704364
 Transform:
   m_ObjectHideFlags: 0
@@ -15169,37 +15044,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1771208999}
   m_Mesh: {fileID: 700870898}
---- !u!21 &1790722141
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: Workshop A77964 Clay
-  m_Shader: {fileID: 4800000, guid: f6dbc1fe0a8f4d84abe4481b6d71d5bc, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses: []
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs: []
-    m_Ints: []
-    m_Floats:
-    - _Glow: 0
-    - _Satin: 0.23
-    m_Colors:
-    - _BaseColor: {r: 0.654902, g: 0.4745098, b: 0.39215687, a: 1}
-  m_BuildTextureStacks: []
-  m_AllowLocking: 1
 --- !u!1 &1800384587
 GameObject:
   m_ObjectHideFlags: 0
@@ -16123,12 +15967,20 @@ Material:
   m_CustomRenderQueue: -1
   stringTagMap: {}
   disabledShaderPasses: []
-  m_LockedProperties:
+  m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BrushMap:
         m_Texture: {fileID: 2800000, guid: 7638f69083fe4070a31c9c3640fe8e1d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ThicknessMap:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -16136,15 +15988,19 @@ Material:
     - _BrushScale: 3
     - _BrushStrength: 0.32
     - _Cull: 2
+    - _Metallic: 0
     - _OpticalDepth: 0.39
     - _PaletteStrength: 0.18
     - _ScatterStrength: 1.15
     - _Smoothness: 0.44
     - _TransmissionShadowOffset: 0.075
     m_Colors:
-    - _BaseColor: {r: 0.40, g: 0.73, b: 0.34, a: 1}
+    - _BaseColor: {r: 0.4, g: 0.73, b: 0.34, a: 1}
+    - _BlushTint: {r: 1, g: 0.65, b: 0.82, a: 1}
+    - _SkyTint: {r: 0.43999997, g: 0.77, b: 1, a: 1}
     - _TransmissionTint: {r: 0.79, g: 1, b: 0.43, a: 1}
   m_BuildTextureStacks: []
+  m_AllowLocking: 1
 --- !u!1 &1889098150
 GameObject:
   m_ObjectHideFlags: 0
@@ -16287,6 +16143,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 20553239e31f1b445b61c446acf87d2f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlimeRancher.CarrotItem
+  id: 1
 --- !u!4 &1891080772
 Transform:
   m_ObjectHideFlags: 0
@@ -16701,6 +16558,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 20553239e31f1b445b61c446acf87d2f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlimeRancher.CarrotItem
+  id: 1
 --- !u!4 &1958903808
 Transform:
   m_ObjectHideFlags: 0

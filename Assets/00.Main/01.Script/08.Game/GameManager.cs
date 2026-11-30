@@ -92,7 +92,7 @@ namespace SlimeRancher
             if (Instance == null) return;
             if (!Instance.IsWorkMode && Instance.PlayerZone != ZoneType.Factory)
             {
-                ShowMessage("지시 모드는 공장 안에서 사용할 수 있습니다.");
+                ShowMessage("지시 모드는 공장 안에서 사용할 수 있다.");
                 return;
             }
             Instance.SetWorkMode(!Instance.IsWorkMode);
@@ -120,14 +120,14 @@ namespace SlimeRancher
         {
             if (Instance == null || !Instance.IsWorkMode || station == null) return;
             var slime = Instance.SelectedSlime;
-            if (slime == null) { ShowMessage("먼저 슬라임을 골라 주세요."); return; }
-            if (!station.IsReady) { ShowMessage(station.StockName + " 공사가 진행 중입니다."); return; }
+            if (slime == null) { ShowMessage("먼저 슬라임을 골라야 한다."); return; }
+            if (!station.IsReady) { ShowMessage(station.StockName + " 공사가 진행 중이다."); return; }
             if (!station.HasRequiredSkill(slime))
             {
-                ShowMessage(station.RequiredSkillName + " 스탯이 있는 슬라임만 " + station.StockName + "에 배정할 수 있습니다.");
+                ShowMessage(station.RequiredSkillName + " 스탯이 있는 슬라임만 " + station.StockName + "에 배정할 수 있다.");
                 return;
             }
-            if (!station.Assign(slime)) { ShowMessage("작업장에 빈 자리가 없습니다."); return; }
+            if (!station.Assign(slime)) { ShowMessage("작업장에 빈 자리가 없다."); return; }
             ClearSelection();
             Instance.OrderAccepted?.Invoke();
 
@@ -138,21 +138,21 @@ namespace SlimeRancher
             if (Instance == null || !Instance.IsWorkMode || point == null) return;
             if (point is WorkStation station && !station.IsReady || point is Shop shop && !shop.IsReady)
             {
-                ShowMessage(point.StockName + " 공사가 진행 중입니다.");
+                ShowMessage(point.StockName + " 공사가 진행 중이다.");
                 return;
             }
             var slime = Instance.SelectedSlime;
-            if (slime == null || slime.carrying <= 0) { ShowMessage("운반 스탯이 있는 슬라임을 고르세요."); return; }
+            if (slime == null || slime.carrying <= 0) { ShowMessage("운반 스탯이 있는 슬라임을 골라야 한다."); return; }
             if (Instance.TransportSource == null)
             {
-                if (!point.CanSend) { ShowMessage("물품을 내보낼 수 있는 출발지를 고르세요."); return; }
+                if (!point.CanSend) { ShowMessage("물품을 내보낼 수 있는 출발지를 골라야 한다."); return; }
                 Instance.TransportSource = point;
                 return;
             }
             var source = Instance.TransportSource;
             if (!slime.AssignRoute(source, point))
             {
-                ShowMessage("서로 다른 건축물 두 곳을 골라 주세요.");
+                ShowMessage("서로 다른 건축물 두 곳을 골라야 한다.");
                 return;
             }
             ClearSelection();

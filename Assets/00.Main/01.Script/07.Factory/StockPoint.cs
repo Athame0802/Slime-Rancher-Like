@@ -62,10 +62,12 @@ namespace SlimeRancher
 
         protected bool TryConsume(ItemId id) => (SeparateMaterials ? materials : stock).Take(id);
 
-        public bool TryLoadFor(StockPoint target, out ItemStack cargo)
+        public bool TryLoadFor(StockPoint target, out ItemStack cargo) => TryLoadFor(target, 1, out cargo);
+
+        public bool TryLoadFor(StockPoint target, int max, out ItemStack cargo)
         {
             cargo = ItemStack.None;
-            return IsReady && CanSend && stock.LoadFor(target, out cargo);
+            return IsReady && CanSend && stock.LoadFor(target, max, out cargo);
         }
 
         internal bool TryReceive(IFieldItem item)
@@ -90,9 +92,8 @@ namespace SlimeRancher
         {
             var pile = PileAt(surface, hit);
             if (pile == null) return $"재료 {materials.Count} · 수령 {stock.Count}";
-            string label = pile == materials ? (pile.IsPlanted ? "심은 작물" : "재료 칸") : "수령 칸";
-            if (pile.Count == 0) return label + (pile == materials ? " · 던져 넣기" : " · 비어 있음");
-            return $"{label} {pile.Count} · 길게 흡입";
+            string label = pile == materials ? (pile.IsPlanted ? "심은 작물" : "재료") : "수령";
+            return pile.Count == 0 ? label + " 비어 있음" : $"{label} {pile.Count}";
         }
 
         internal bool PileReachable(StockPile pile, Vector3 eye, float range) =>

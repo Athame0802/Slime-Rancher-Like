@@ -1,41 +1,50 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace SlimeRancher
 {
-    // Soft round UI shapes generated once at runtime: a disc (also used 9-sliced for pills and rounded
-    // panels) and a ring. White, so every use tints them with Image.color.
-    // Shared colours of the cream-and-teal UI style (purchase panel and HUD).
+    // Shared colours of the UI: near-white beige, bright mint and yellow, with pink and sky for emphasis.
     internal static class UiPalette
     {
-        internal static readonly Color Cream = new Color32(243, 233, 211, 255);
-        internal static readonly Color CellFill = new Color32(222, 203, 171, 255);
-        internal static readonly Color CellSelected = new Color32(203, 238, 241, 255);
-        internal static readonly Color Dot = new Color32(214, 195, 162, 255);
-        internal static readonly Color Teal = new Color32(36, 176, 192, 255);
-        internal static readonly Color Pink = new Color32(226, 96, 138, 255);
-        internal static readonly Color Paper = new Color32(255, 253, 247, 255);
-        internal static readonly Color Muted = new Color32(190, 182, 168, 255);
-        internal static readonly Color Short = new Color32(214, 84, 84, 255);
-        internal static readonly Color Shadow = new Color32(70, 52, 30, 45);
+        internal static readonly Color Ivory = new Color32(255, 252, 245, 255);     // cards and panels
+        internal static readonly Color Beige = new Color32(248, 240, 225, 255);     // cells, boxes
+        internal static readonly Color BeigeDeep = new Color32(236, 224, 202, 255); // tracks, dots, dividers
+        internal static readonly Color Mint = new Color32(118, 228, 206, 255);
+        internal static readonly Color MintDeep = new Color32(52, 190, 166, 255);
+        internal static readonly Color Yellow = new Color32(255, 214, 92, 255);
+        internal static readonly Color YellowSoft = new Color32(255, 245, 207, 255);
+        internal static readonly Color Pink = new Color32(255, 132, 178, 255);
+        internal static readonly Color Sky = new Color32(104, 194, 255, 255);
+        // Deeper ends for gradient headline text so it stays readable on the pale cards.
+        internal static readonly Color GradientPink = new Color32(238, 78, 150, 255);
+        internal static readonly Color GradientSky = new Color32(58, 150, 236, 255);
+        internal static readonly Color Ink = new Color32(92, 74, 64, 255);
+        internal static readonly Color InkSoft = new Color32(148, 128, 114, 255);
+        internal static readonly Color Short = new Color32(232, 92, 110, 255);
+        internal static readonly Color Shadow = new Color32(120, 86, 50, 70);
     }
 
+    // Soft round UI shapes generated once at runtime: a disc (also 9-sliced for pills and rounded rectangles),
+    // a ring (a rounded outline when 9-sliced) and a blurred disc for drop shadows. All white, tinted via color.
     internal static class UiShapes
     {
         const int Size = 128;
         const float Border = 63f;
-        static Sprite disc, ring;
+        static Sprite disc, ring, blur;
+        static Material emphasis;
 
-        internal static Sprite Disc => disc ??= Make(0f);
-        internal static Sprite Ring => ring ??= Make(13f);
+        internal static Sprite Disc => disc ??= Make(0f, 0f);
+        internal static Sprite Ring => ring ??= Make(13f, 0f);
+        internal static Sprite Blur => blur ??= Make(0f, 26f);
 
-        static Sprite Make(float thickness)
+        static Sprite Make(float thickness, float softness)
         {
             var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
             {
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear,
-                name = thickness > 0f ? "UI ring" : "UI disc"
+                name = softness > 0f ? "UI blur" : thickness > 0f ? "UI ring" : "UI disc"
             };
             var pixels = new Color32[Size * Size];
             float center = (Size - 1) * 0.5f, radius = Size * 0.5f;
@@ -43,8 +52,17 @@ namespace SlimeRancher
                 for (int x = 0; x < Size; x++)
                 {
                     float d = Mathf.Sqrt((x - center) * (x - center) + (y - center) * (y - center));
-                    float alpha = Mathf.Clamp01(radius - d);
-                    if (thickness > 0f) alpha *= Mathf.Clamp01(d - (radius - thickness));
+                    float alpha;
+                    if (softness > 0f)
+                    {
+                        float t = Mathf.Clamp01((radius - d) / softness);
+                        alpha = t * t * (3f - 2f * t);
+                    }
+                    else
+                    {
+                        alpha = Mathf.Clamp01(radius - d);
+                        if (thickness > 0f) alpha *= Mathf.Clamp01(d - (radius - thickness));
+                    }
                     pixels[y * Size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
                 }
             texture.SetPixels32(pixels);
@@ -54,9 +72,24 @@ namespace SlimeRancher
         }
 
         // A rectangle with fully rounded corners of the given radius (a pill when radius = height / 2).
-        internal static Image Rounded(Transform parent, string name, Vector2 offset, Vector2 size, Color color, float radius)
+        internal static Image Rounded(Transform parent, string name, Vector2 offset, Vector2 size, Color color, float radius) =>
+            Sliced(parent, name, offset, size, color, radius, Disc);
+
+        // A rounded outline; its stroke is about a fifth of the radius.
+        internal static Image Outline(Transform parent, string name, Vector2 offset, Vector2 size, Color color, float radius) =>
+            Sliced(parent, name, offset, size, color, radius, Ring);
+
+        // A soft drop shadow for a rounded shape of the given size, placed slightly below it.
+        internal static Image DropShadow(Transform parent, string name, Vector2 offset, Vector2 size, float radius, float depth = 6f)
         {
-            var image = Shape(parent, name, offset, size, Disc, color);
+            float spread = 10f + depth;
+            return Sliced(parent, name, offset + new Vector2(0, -depth), size + Vector2.one * spread,
+                UiPalette.Shadow, radius + spread * 0.5f, Blur);
+        }
+
+        static Image Sliced(Transform parent, string name, Vector2 offset, Vector2 size, Color color, float radius, Sprite sprite)
+        {
+            var image = Shape(parent, name, offset, size, sprite, color);
             image.type = Image.Type.Sliced;
             image.pixelsPerUnitMultiplier = Border / Mathf.Max(1f, radius);
             return image;
@@ -74,6 +107,26 @@ namespace SlimeRancher
             image.color = color;
             image.raycastTarget = false;
             return image;
+        }
+
+        // Headline text: a pink-to-sky gradient with a soft shadow underneath.
+        internal static TMP_Text Emphasize(TMP_Text label)
+        {
+            label.color = Color.white;
+            label.enableVertexGradient = true;
+            label.colorGradient = new VertexGradient(UiPalette.GradientPink, UiPalette.GradientSky,
+                UiPalette.GradientPink, UiPalette.GradientSky);
+            if (emphasis == null && label.font != null)
+            {
+                emphasis = new Material(label.font.material) { name = "UI emphasis" };
+                emphasis.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+                emphasis.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0.55f, 0.3f, 0.42f, 0.22f));
+                emphasis.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.9f);
+                emphasis.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.35f);
+                emphasis.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.1f);
+            }
+            if (emphasis != null) label.fontSharedMaterial = emphasis;
+            return label;
         }
     }
 }

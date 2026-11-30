@@ -39,7 +39,9 @@ namespace SlimeRancher
         Vector3 spawn, horizontalVelocity;
         SuctionVortex vortex;
         float pitch, fallSpeed, nextSuctionAt, nextShotAt;
-        bool blockedShot, reportedFull, usedAirJump, sprintExhausted;
+        bool blockedShot, usedAirJump, sprintExhausted;
+        IFieldItem rejected;
+        float rejectedUntil;
         // True while the game itself wants a locked cursor. The Editor and some platforms drop the lock
         // on the same Escape press that closes a menu, so the lock is re-applied every frame until the
         // player deliberately frees the cursor.
@@ -243,7 +245,6 @@ namespace SlimeRancher
             pulledCollider = null;
             if (suctionTarget is Component target && target != null) suctionTarget.CancelPull();
             suctionTarget = null;
-            reportedFull = false;
         }
 
         void Suction()
@@ -273,25 +274,16 @@ namespace SlimeRancher
                     pulledPile?.CancelPull();
                     pulledPile = pile;
                     pulledPoint = point;
-                    reportedFull = false;
                 }
                 if (pile != null && pile.Count > 0)
                 {
                     Vector3 hit = pile == pulledPile && AimTarget == null ? pile.Position : aimHit.point;
-                    point.PullStock(pile, Inventory, hit, hand, out bool full);
-                    if (full && !reportedFull) GameManager.ShowMessage("인벤토리가 가득 찼습니다.");
-                    reportedFull = full;
+                    // A full inventory doesn't block the pull: the shelf spits the item back out itself.
+                    point.PullStock(pile, Inventory, hit, hand, out _);
                     return;
                 }
                 var item = FindTarget();
                 if (item == null) return;
-                if (!Inventory.CanAdd(item.GetItem()))
-                {
-                    if (!reportedFull) GameManager.ShowMessage("인벤토리가 가득 찼습니다.");
-                    reportedFull = true;
-                    return;
-                }
-                reportedFull = false;
                 suctionTarget = item;
                 pulledCollider = ((Component)item).GetComponent<Collider>();
                 Physics.IgnoreCollision(controller, pulledCollider, true);
@@ -303,11 +295,25 @@ namespace SlimeRancher
             {
                 collected.gameObject.SetActive(false);
                 Destroy(collected.gameObject);
+                pulledCollider = null;
+                suctionTarget = null;
             }
-            else { ReleaseSuctionTarget(); return; }
-            pulledCollider = null;
-            suctionTarget = null;
+            else
+            {
+                // No room: it reaches the nozzle and gets spat back out instead of a warning.
+                var spat = suctionTarget;
+                ReleaseSuctionTarget();
+                spat.Reject(SpitVelocity());
+                rejected = spat;
+                rejectedUntil = Time.time + 1.1f;
+            }
             nextSuctionAt = Time.time + 0.14f;
+        }
+
+        Vector3 SpitVelocity()
+        {
+            Vector3 side = CameraTransform.right * Random.Range(-1.2f, 1.2f);
+            return CameraTransform.forward * 6.5f + Vector3.up * 3.2f + side;
         }
 
         bool CanReach(IFieldItem item)
@@ -321,10 +327,12 @@ namespace SlimeRancher
                 || hit.collider.GetComponentInParent<IFieldItem>() == item;
         }
 
+        bool JustSpat(IFieldItem item) => item == rejected && Time.time < rejectedUntil;
+
         IFieldItem FindTarget()
         {
             var direct = AimTarget != null ? AimTarget.GetComponentInParent<IFieldItem>() : null;
-            if (direct != null && CanReach(direct)) return direct;
+            if (direct != null && !JustSpat(direct) && CanReach(direct)) return direct;
             Vector3 origin = CameraTransform.position;
             int count;
             while ((count = Physics.OverlapSphereNonAlloc(origin, suctionRange, nearby,
@@ -336,7 +344,7 @@ namespace SlimeRancher
             for (int i = 0; i < count; i++)
             {
                 var item = nearby[i].GetComponentInParent<IFieldItem>();
-                if (item == null) continue;
+                if (item == null || JustSpat(item)) continue;
                 float distance = (item.PickupCenter - origin).sqrMagnitude;
                 if (distance >= closest || !CanReach(item)) continue;
                 closest = distance;
@@ -375,7 +383,7 @@ namespace SlimeRancher
             {
                 if (!recipient.CanStartMeal)
                 {
-                    ShotFailed(recipient.hunger >= 100f ? "슬라임이 배불러요." : "슬라임이 한 입씩 먹고 있어요.");
+                    ShotFailed(recipient.hunger >= 100f ? "슬라임이 배부르다." : "슬라임이 한 입씩 먹고 있다.");
                     return;
                 }
                 var food = FoodItem.Create(muzzle - Vector3.up * 0.25f, item.id);
@@ -389,7 +397,7 @@ namespace SlimeRancher
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
                 Physics.CheckSphere(muzzle, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                ShotFailed("앞쪽에 아이템을 내보낼 공간이 필요합니다.");
+                ShotFailed("앞쪽에 아이템을 내보낼 공간이 필요하다.");
                 return;
             }
 

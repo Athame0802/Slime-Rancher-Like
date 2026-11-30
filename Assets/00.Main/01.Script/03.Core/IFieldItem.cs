@@ -20,6 +20,9 @@ namespace SlimeRancher
 
         /// <summary>Called when suction stops without a collection; lets the object settle.</summary>
         void CancelPull();
+
+        /// <summary>The vacuum had no room for it: stop pulling and spit it back out with this velocity.</summary>
+        void Reject(Vector3 velocity);
     }
 
 }

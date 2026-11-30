@@ -9,9 +9,9 @@ namespace SlimeRancher
         const float SurfaceLift = 0.047f;
 
         public SpawnArea area;
-        public int maxCount = 24;
-        [Min(0.5f)] public float interval = 6f;
-        [Min(1f)] public float growthSeconds = 12f;
+        public int maxCount = 32;
+        [Min(0.5f)] public float interval = 10f;
+        [Min(1f)] public float growthSeconds = 30f;
 
         sealed class Crop
         {

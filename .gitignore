@@ -163,3 +163,6 @@ x86/
 
 # Built Visual Studio Code Extensions
 *.vsix
+
+# Local capture output
+/Screenshots/
