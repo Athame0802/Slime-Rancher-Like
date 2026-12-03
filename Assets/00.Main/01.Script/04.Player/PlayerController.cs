@@ -41,6 +41,7 @@ namespace SlimeRancher
         float pitch, fallSpeed, nextSuctionAt, nextShotAt;
         bool blockedShot, usedAirJump, sprintExhausted;
         IFieldItem rejected;
+        int sellStreak;
         float rejectedUntil;
         // True while the game itself wants a locked cursor. The Editor and some platforms drop the lock
         // on the same Escape press that closes a menu, so the lock is re-applied every frame until the
@@ -355,9 +356,14 @@ namespace SlimeRancher
 
         void UpdateEjection()
         {
-            if (!Input.GetMouseButton(0)) { blockedShot = false; return; }
+            if (!Input.GetMouseButton(0)) { blockedShot = false; sellStreak = 0; return; }
             if (!Input.GetMouseButtonDown(0) && Time.time < nextShotAt) return;
-            nextShotAt = Time.time + shotInterval;
+            // Holding the button into the sales chute speeds selling up: each throw comes a little sooner.
+            var intake = AimTarget != null ? AimTarget.GetComponentInParent<ShopIntake>() : null;
+            bool selling = intake != null && intake.IsAimingIntoOpening(AimTarget);
+            sellStreak = selling ? sellStreak + 1 : 0;
+            float interval = selling ? Mathf.Lerp(shotInterval, 0.06f, Mathf.Clamp01(sellStreak / 14f)) : shotInterval;
+            nextShotAt = Time.time + interval;
             Eject();
         }
 
@@ -383,7 +389,7 @@ namespace SlimeRancher
             {
                 if (!recipient.CanStartMeal)
                 {
-                    ShotFailed(recipient.hunger >= 100f ? "슬라임이 배부르다." : "슬라임이 한 입씩 먹고 있다.");
+                    ShotFailed(recipient.hunger >= 100f ? "슬라임이 배가 부릅니다." : "슬라임이 한 입씩 먹고 있습니다.");
                     return;
                 }
                 var food = FoodItem.Create(muzzle - Vector3.up * 0.25f, item.id);
@@ -397,7 +403,7 @@ namespace SlimeRancher
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
                 Physics.CheckSphere(muzzle, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                ShotFailed("앞쪽에 아이템을 내보낼 공간이 필요하다.");
+                ShotFailed("앞쪽에 아이템을 내보낼 공간이 필요합니다.");
                 return;
             }
 

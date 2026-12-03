@@ -46,16 +46,16 @@ namespace SlimeRancher
                 shopPrefab = Shop.Prefab;
                 if (shopPrefab == null)
                 {
-                    GameManager.ShowMessage("상점 모델을 불러올 수 없다.");
+                    GameManager.ShowMessage("상점 모델을 불러올 수 없습니다.");
                     return false;
                 }
             }
             if (selection == BuildKind.Farm && MagicFarmVisuals.Prefab == null)
             {
-                GameManager.ShowMessage("마법 농장 모델을 불러올 수 없다.");
+                GameManager.ShowMessage("마법 농장 모델을 불러올 수 없습니다.");
                 return false;
             }
-            if (!GameManager.TrySpend(CostOf(selection))) { GameManager.ShowMessage("건축 비용이 부족하다."); return false; }
+            if (!GameManager.TrySpend(CostOf(selection))) { GameManager.ShowMessage("건축 비용이 부족합니다."); return false; }
             built = true;
             marker.SetActive(false);
             Destroy(marker);

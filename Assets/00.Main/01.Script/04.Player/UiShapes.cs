@@ -16,9 +16,11 @@ namespace SlimeRancher
         internal static readonly Color YellowSoft = new Color32(255, 245, 207, 255);
         internal static readonly Color Pink = new Color32(255, 132, 178, 255);
         internal static readonly Color Sky = new Color32(104, 194, 255, 255);
-        // Deeper ends for gradient headline text so it stays readable on the pale cards.
-        internal static readonly Color GradientPink = new Color32(238, 78, 150, 255);
-        internal static readonly Color GradientSky = new Color32(58, 150, 236, 255);
+        internal static readonly Color Headline = new Color32(232, 84, 142, 255);
+        // Failure notices: pastel red card, deep red text.
+        internal static readonly Color AlertFill = new Color32(255, 214, 214, 255);
+        internal static readonly Color AlertBadge = new Color32(238, 104, 112, 255);
+        internal static readonly Color AlertInk = new Color32(150, 44, 52, 255);
         internal static readonly Color Ink = new Color32(92, 74, 64, 255);
         internal static readonly Color InkSoft = new Color32(148, 128, 114, 255);
         internal static readonly Color Short = new Color32(232, 92, 110, 255);
@@ -109,13 +111,11 @@ namespace SlimeRancher
             return image;
         }
 
-        // Headline text: a pink-to-sky gradient with a soft shadow underneath.
+        // Headline text: a solid accent colour with a soft shadow underneath.
         internal static TMP_Text Emphasize(TMP_Text label)
         {
-            label.color = Color.white;
-            label.enableVertexGradient = true;
-            label.colorGradient = new VertexGradient(UiPalette.GradientPink, UiPalette.GradientSky,
-                UiPalette.GradientPink, UiPalette.GradientSky);
+            label.enableVertexGradient = false;
+            label.color = UiPalette.Headline;
             if (emphasis == null && label.font != null)
             {
                 emphasis = new Material(label.font.material) { name = "UI emphasis" };

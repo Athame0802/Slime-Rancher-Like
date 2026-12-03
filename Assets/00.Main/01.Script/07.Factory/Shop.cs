@@ -21,8 +21,14 @@ namespace SlimeRancher
         public override bool IsReady => base.IsReady && (construction == null || !construction.IsBuilding);
 
         ShopConstruction construction;
+        ShopIntake intake;
+        internal ShopIntake Intake => intake != null ? intake : intake = GetComponentInChildren<ShopIntake>();
 
-        void Awake() => construction = GetComponent<ShopConstruction>();
+        void Awake()
+        {
+            construction = GetComponent<ShopConstruction>();
+            if (GetComponent<ShopSaleMarker>() == null) gameObject.AddComponent<ShopSaleMarker>();
+        }
 
         internal void StartConstruction() => construction.Begin();
 
@@ -37,14 +43,14 @@ namespace SlimeRancher
         public void Buy(PlayerController player, int selected)
         {
             if (!IsReady || selected < 0 || selected >= ProductCount) return;
-            if (Owned(player, selected)) { GameManager.ShowMessage("이미 구매한 상품이다."); return; }
+            if (Owned(player, selected)) { GameManager.ShowMessage("이미 구매한 상품입니다."); return; }
             var laundry = new ItemStack(ItemId.Laundry, 3);
             if (selected == 5 && !player.Inventory.CanAdd(laundry))
             {
-                GameManager.ShowMessage("인벤토리에 빈 슬롯이 필요하다.");
+                GameManager.ShowMessage("인벤토리에 빈 슬롯이 필요합니다.");
                 return;
             }
-            if (!GameManager.TrySpend(Prices[selected])) { GameManager.ShowMessage("보유금이 부족하다."); return; }
+            if (!GameManager.TrySpend(Prices[selected])) { GameManager.ShowMessage("보유금이 부족합니다."); return; }
             switch (selected)
             {
                 case 0: player.IncreaseHealth(); break;

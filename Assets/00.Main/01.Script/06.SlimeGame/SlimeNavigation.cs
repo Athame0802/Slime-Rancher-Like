@@ -29,23 +29,44 @@ namespace SlimeRancher
             return collider.GetComponentInParent<PlayerController>() == null;
         }
 
+        // Ground within this height of a destination still counts as that destination (a raised floor, a ramp).
+        internal const float GoalHeightRange = 1.6f;
+
         internal static bool TryStand(Vector3 p, float radius, float height, out Vector3 point, bool avoidActors = false,
-            SlimeAgent self = null, SlimeAgent traveler = null)
+            SlimeAgent self = null, SlimeAgent traveler = null, float vertical = MaxStep)
         {
             point = p;
+            if (vertical > MaxStep)
+            {
+                // Try the walkable surfaces in this column, nearest the requested height first.
+                int found = Physics.RaycastNonAlloc(p + Vector3.up * (vertical + 0.11f), Vector3.down, Hits, vertical * 2f + 0.2f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                var heights = new List<float>(found);
+                for (int i = 0; i < found; i++)
+                    if (Hits[i].normal.y >= 0.72f && !Dynamic(Hits[i].collider)) heights.Add(Hits[i].point.y);
+                heights.Sort((a, b) => Mathf.Abs(a - p.y).CompareTo(Mathf.Abs(b - p.y)));
+                foreach (float y in heights)
+                    if (TryStand(new Vector3(p.x, y, p.z), radius, height, out point, avoidActors, self, traveler)) return true;
+                point = p;
+                return false;
+            }
             int hits = Physics.RaycastNonAlloc(p + Vector3.up * (MaxStep + 0.11f), Vector3.down, Hits, 1.05f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float highest = float.NegativeInfinity;
+            float highest = float.NegativeInfinity, upright = 1f;
             for (int i = 0; i < hits; i++)
             {
                 var hit = Hits[i];
                 if (hit.normal.y < 0.72f || Dynamic(hit.collider) || hit.point.y <= highest) continue;
                 highest = hit.point.y;
+                upright = hit.normal.y;
             }
             if (float.IsNegativeInfinity(highest) || Mathf.Abs(highest - p.y) > MaxStep) return false;
             point.y = highest;
-            int count = Physics.OverlapCapsuleNonAlloc(point + Vector3.up * (radius + 0.045f),
-                point + Vector3.up * Mathf.Max(radius + 0.045f, height - radius), radius, Overlaps,
+            // On a slope the ground rises within the body's radius; lift the clearance check by that much so
+            // the slope itself doesn't count as an obstacle.
+            float clearance = 0.045f + radius * Mathf.Sqrt(Mathf.Max(0f, 1f - upright * upright)) / Mathf.Max(0.72f, upright);
+            int count = Physics.OverlapCapsuleNonAlloc(point + Vector3.up * (radius + clearance),
+                point + Vector3.up * Mathf.Max(radius + clearance, height - radius), radius, Overlaps,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             if (count == Overlaps.Length) return false;
             for (int i = 0; i < count; i++)
@@ -72,9 +93,16 @@ namespace SlimeRancher
                 if (Obstructs(Hits[i].collider, traveler)) return false;
 
             if (!checkGround) return true;
-            int steps = Mathf.CeilToInt(distance / CellSize);
+            // Walk the ground along the line: every sample must be standable and no rise between neighbours
+            // may be taller than a step, so a ledge between two samples cannot slip through.
+            int steps = Mathf.CeilToInt(distance / (CellSize * 0.5f));
+            float previous = a.y;
             for (int i = 1; i <= steps; i++)
-                if (!TryStand(Vector3.Lerp(a, b, (float)i / steps), radius, height, out _, traveler: traveler)) return false;
+            {
+                if (!TryStand(Vector3.Lerp(a, b, (float)i / steps), radius, height, out var ground, traveler: traveler)) return false;
+                if (Mathf.Abs(ground.y - previous) > MaxStep) return false;
+                previous = ground.y;
+            }
             return true;
         }
 
@@ -82,7 +110,7 @@ namespace SlimeRancher
             SlimeAgent traveler = null)
         {
             path.Clear();
-            if (!TryStand(target, radius, height, out var goal, traveler: traveler)) return false;
+            if (!TryStand(target, radius, height, out var goal, traveler: traveler, vertical: GoalHeightRange)) return false;
             if (ClearSegment(start, goal, radius, height, traveler: traveler))
             {
                 path.Add(goal);

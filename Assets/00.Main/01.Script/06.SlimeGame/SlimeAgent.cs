@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using SlimePrototype;
 
@@ -66,7 +66,8 @@ namespace SlimeRancher
         float groundTravelSpeed, nextCrowdCheck;
         // Jelly: a damped spring that makes the body lag, overshoot and wobble, plus a splat on impacts.
         Vector3 wobble, wobbleVelocity, lastSlide, splatNormal = Vector3.up, contactNormal = Vector3.up;
-        float splatStrength, splatTime = -10f, stuckFor;
+        float splatStrength, splatTime = -10f, stuckFor, slipUntil;
+        Vector3 slipDirection;
         int bounces;
         int routeIndex;
         bool wantsMove, hasRouteGoal, moveAside, triedDetour, replanForStall, relocatedForWork;
@@ -80,6 +81,17 @@ namespace SlimeRancher
             _ => 0.25f
         });
         bool selected, airborneLaunch, hasGatheringPosition, fullnessDepleted;
+
+        // Set while leaving Play Mode or quitting, so OnDisable never spawns objects into a closing scene.
+        static bool Quitting;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetQuitting()
+        {
+            Quitting = false;
+            Application.quitting -= MarkQuitting;
+            Application.quitting += MarkQuitting;
+        }
+        static void MarkQuitting() => Quitting = true;
 
         public WorkStation Station { get; private set; }
         public bool IsWorking => Station != null;
@@ -221,6 +233,11 @@ namespace SlimeRancher
         }
 
         // The load sits in front of the slime, stacked up when it carries several.
+        static Material bundleTie;
+
+        // Box-shaped goods stack neatly; everything else is held as a bunch.
+        static bool Stacks(ItemId id) => id is ItemId.CopperIngot or ItemId.IronIngot or ItemId.Laundry or ItemId.CleanLaundry;
+
         void ShowCargo()
         {
             if (cargoVisual != null) Destroy(cargoVisual);
@@ -229,13 +246,91 @@ namespace SlimeRancher
             cargoVisual.transform.localPosition = new Vector3(0f, 0.52f, body.bodyWidth + 0.08f);
             var unit = cargo;
             unit.count = 1;
-            for (int i = 0; i < cargo.count; i++)
+            int count = cargo.count;
+            if (count <= 1 || Stacks(cargo.id) || cargo.id == ItemId.Slime)
             {
-                var piece = FieldPickup.MakeVisual(unit, cargoVisual.transform).transform;
-                float jitter = (i % 2 == 0 ? 1f : -1f) * 0.05f * Mathf.Min(i, 1);
-                piece.localPosition = new Vector3(jitter, i * 0.15f, -0.03f * i);
-                piece.localRotation = Quaternion.Euler(0f, i * 37f, 0f);
+                for (int i = 0; i < count; i++)
+                {
+                    var piece = FieldPickup.MakeVisual(unit, cargoVisual.transform).transform;
+                    piece.localPosition = new Vector3(0f, i * 0.15f, 0f);
+                    piece.localRotation = Quaternion.Euler(0f, (i % 2) * 8f - 4f, 0f);
+                }
+                return;
             }
+
+            // A bunch: each piece leans out from a shared base, spread around it so none overlap.
+            bool food = ItemCatalog.IsFood(cargo.id);
+            float radius = (food ? 0.055f : 0.085f) + 0.018f * count;
+            float lean = food ? 17f : 8f;
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * (360f / count) + 20f;
+                Vector3 radial = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+                var piece = FieldPickup.MakeVisual(unit, cargoVisual.transform).transform;
+                piece.localPosition = radial * radius + Vector3.up * (food ? 0f : 0.02f * (i % 2));
+                piece.localRotation = Quaternion.AngleAxis(lean, Vector3.Cross(Vector3.up, radial)) *
+                    Quaternion.Euler(0f, angle * 1.7f, 0f);
+                piece.localScale *= 0.88f;
+            }
+            if (!food) return;
+            // A little band tying the stems together.
+            var tie = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            tie.name = "Bundle tie";
+            Destroy(tie.GetComponent<Collider>());
+            tie.transform.SetParent(cargoVisual.transform, false);
+            tie.transform.localPosition = Vector3.up * 0.06f;
+            tie.transform.localScale = new Vector3(radius * 2f + 0.07f, 0.025f, radius * 2f + 0.07f);
+            if (bundleTie == null)
+            {
+                bundleTie = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Bundle tie" };
+                bundleTie.SetColor("_BaseColor", new Color(0.86f, 0.36f, 0.42f));
+                bundleTie.SetFloat("_Smoothness", 0.2f);
+            }
+            tie.GetComponent<MeshRenderer>().sharedMaterial = bundleTie;
+        }
+
+        float nextSaleThrow;
+
+        // Stand in front of the shop's chute and lob the load into the middle of it, one piece at a time.
+        Vector3 DeliverToShop(Shop shop, float dt)
+        {
+            ReleaseGathering();
+            Vector3 aim = shop.Intake.Target;
+            Vector3 spot = aim + shop.transform.forward * 2.3f +
+                shop.transform.right * ((Mathf.Abs(GetInstanceID()) % 3 - 1) * 0.75f);
+            spot.y = transform.position.y;
+            if (TryStandAt(spot, out var stand)) spot = stand;
+            if (SlimeNavigation.Flat(spot - transform.position).sqrMagnitude > 0.3f * 0.3f)
+                return StepTowards(spot, dt, 1f + 0.2f * (carrying - 1));
+
+            FaceDirection(aim - transform.position);
+            if (Time.time < nextSaleThrow) return Vector3.zero;
+            nextSaleThrow = Time.time + 0.45f;
+            Vector3 facing = SlimeNavigation.Flat(aim - transform.position).normalized;
+            Vector3 from = PickupCenter + facing * (motor.radius + 0.32f) + Vector3.up * 0.45f;
+            var unit = cargo;
+            unit.count = 1;
+            FieldPickup.Drop(unit, from, Lob(from, aim, 5.6f));
+            // The throw: a quick squash and a lean toward the chute.
+            wobbleVelocity += Vector3.down * 1.5f + facing * 1.1f;
+            cargo.count--;
+            if (cargo.count > 0)
+            {
+                ShowCargo();
+                return Vector3.zero;
+            }
+            cargo = ItemStack.None;
+            if (cargoVisual != null) Destroy(cargoVisual);
+            cargoVisual = null;
+            deliverySmileUntil = Time.time + 0.85f;
+            return Vector3.zero;
+        }
+
+        static Vector3 Lob(Vector3 from, Vector3 to, float speed)
+        {
+            Vector3 delta = to - from;
+            float time = Mathf.Max(0.05f, delta.magnitude / speed);
+            return delta / time - 0.5f * Physics.gravity * time;
         }
 
         public void Reject(Vector3 velocity)
@@ -400,7 +495,7 @@ namespace SlimeRancher
         {
             ClearNavigation();
             // Material already picked up is returned to the source or dropped into the world.
-            if (!cargo.Empty && (cargoSource == null || !cargoSource.TryReturn(cargo)))
+            if (!cargo.Empty && !Quitting && (cargoSource == null || !cargoSource.TryReturn(cargo)))
                 FieldPickup.Drop(cargo, PickupCenter + Vector3.up * 0.2f, Vector3.zero);
             cargo = ItemStack.None;
             cargoSource = cargoDestination = null;
@@ -554,7 +649,9 @@ namespace SlimeRancher
             if (motor.isGrounded && velocity.y < 0f) velocity.y = -1f;
             velocity += Physics.gravity * dt;
             Vector3 previousPosition = transform.position;
-            motor.Move((slideVelocity + Vector3.up * velocity.y) * dt);
+            // Jelly on jelly doesn't hold: slide straight off another slime instead of stacking up.
+            Vector3 slip = Time.time < slipUntil ? slipDirection * 4.2f : Vector3.zero;
+            motor.Move((slideVelocity + slip + Vector3.up * velocity.y) * dt);
             float travelled = motor.isGrounded
                 ? Vector3.ProjectOnPlane(transform.position - previousPosition, Vector3.up).magnitude : 0f;
             groundTravelSpeed = travelled / dt;
@@ -608,6 +705,8 @@ namespace SlimeRancher
             }
             if (cargoSource != null && cargoDestination != null)
             {
+                if (!cargo.Empty && cargoDestination is Shop market && market.IsReady && market.Intake != null)
+                    return DeliverToShop(market, dt);
                 var target = cargo.Empty ? cargoSource : cargoDestination;
                 if (!TryGetGatheringPoint(target)) return Vector3.zero;
                 if (CloseToGatheringPoint())
@@ -893,6 +992,11 @@ namespace SlimeRancher
             }
             if ((contact & CollisionFlags.Above) != 0) velocity.y = Mathf.Min(0f, velocity.y);
             if ((contact & CollisionFlags.Below) == 0) return;
+            if (Time.time < slipUntil)
+            {
+                velocity = slipDirection * 3.6f + Vector3.up * 1.2f;
+                return;
+            }
             float fall = -before.y;
             Splat(Vector3.up, fall);
             if (fall > 4.2f && bounces < 2)
@@ -990,11 +1094,22 @@ namespace SlimeRancher
         void UpdateJelly(float dt)
         {
             if (dt <= 0f) return;
-            const float stiffness = 150f, damping = 9f;
-            wobbleVelocity += (-stiffness * wobble - damping * wobbleVelocity) * dt;
-            wobble += wobbleVelocity * dt;
+            const float stiffness = 150f, damping = 9f, step = 1f / 120f;
+            // Small fixed sub-steps keep the spring stable through long frames (a hitch, leaving Play Mode).
+            dt = Mathf.Min(dt, 0.1f);
+            while (dt > 0f)
+            {
+                float h = Mathf.Min(step, dt);
+                dt -= h;
+                wobbleVelocity += (-stiffness * wobble - damping * wobbleVelocity) * h;
+                wobbleVelocity = Vector3.ClampMagnitude(wobbleVelocity, 8f);
+                wobble += wobbleVelocity * h;
+            }
             if (wobble.sqrMagnitude > 0.25f) wobble = wobble.normalized * 0.5f;
+            if (!IsFinite(wobble) || !IsFinite(wobbleVelocity)) wobble = wobbleVelocity = Vector3.zero;
         }
+
+        static bool IsFinite(Vector3 v) => float.IsFinite(v.x) && float.IsFinite(v.y) && float.IsFinite(v.z);
 
         void Splat(Vector3 normal, float speed)
         {
@@ -1009,25 +1124,32 @@ namespace SlimeRancher
             wobbleVelocity += -normal * (0.6f * strength);
         }
 
-        // Wedged against something: hop to the nearest free spot.
+        // Wedged against something: teleport to the nearest safe spot (ground underneath, room to stand,
+        // no other slime there), preferring the way it was trying to go.
         void Unstick()
         {
             stuckFor = 0f;
             Vector3 start = transform.position;
             Vector3 heading = desiredHeading.sqrMagnitude > 0.01f ? desiredHeading : transform.forward;
-            float[] rings = { 0.9f, 1.5f, 2.3f };
+            float[] rings = { 0.9f, 1.4f, 2.0f, 2.8f, 3.6f };
             foreach (float ring in rings)
-                for (int i = 0; i < 12; i++)
+                for (int i = 0; i < 16; i++)
                 {
-                    // Prefer roughly the direction it wanted to go, then fan out.
-                    float angle = ((i + 1) / 2) * (i % 2 == 0 ? 30f : -30f);
+                    float angle = ((i + 1) / 2) * (i % 2 == 0 ? 22.5f : -22.5f);
                     Vector3 candidate = start + Quaternion.Euler(0f, angle, 0f) * heading * ring;
-                    if (!TryStandAt(candidate, out var stand)) continue;
-                    ClearNavigation();
-                    Launch(SlimeNavigation.Flat(stand - start) / 0.8f + Vector3.up * 4.2f);
+                    if (!SlimeNavigation.TryStand(candidate, Radius + 0.06f, motor.height, out var safe, true, this,
+                        vertical: 0.9f)) continue;
+                    if (GameManager.IsInsideFactory(start + Vector3.up * 0.5f) != GameManager.IsInsideFactory(safe + Vector3.up * 0.5f))
+                        continue;
+                    Teleport(safe + Vector3.up * 0.02f);
+                    wobbleVelocity += Vector3.up * 2.2f;
+                    if (!IsWorking && !IsCarrying)
+                    {
+                        home = safe;
+                        PickWanderTarget();
+                    }
                     return;
                 }
-            Launch(Vector3.up * 5f - heading * 1.5f);
         }
 
 
@@ -1133,7 +1255,8 @@ namespace SlimeRancher
             }
             else body.lean = Vector2.zero;
 
-            model.localScale = Vector3.Max(new Vector3(width * squash.x, height * squash.y, width * squash.z), Vector3.one * 0.2f);
+            Vector3 finalScale = new Vector3(width * squash.x, height * squash.y, width * squash.z);
+            model.localScale = IsFinite(finalScale) ? Vector3.Max(finalScale, Vector3.one * 0.2f) : Vector3.one;
         }
 
         SlimeExpression ChooseExpression(float now, bool moving, bool cheering, bool waitingForFood, bool producing)
@@ -1167,6 +1290,13 @@ namespace SlimeRancher
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
             contactNormal = hit.normal;
+            if (hit.normal.y > 0.3f && hit.collider.TryGetComponent(out SlimeAgent below) && below != this)
+            {
+                Vector3 off = SlimeNavigation.Flat(transform.position - below.transform.position);
+                if (off.sqrMagnitude < 0.0001f) off = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+                slipDirection = off.normalized;
+                slipUntil = Time.time + 0.3f;
+            }
             if (IsLaunched && hit.collider.GetComponentInParent<StockPoint>() is StorageChest chest && chest.TryReceive(this)) return;
             if (hit.collider.TryGetComponent(out FoodItem carrot)) carrot.TryFeed(this);
         }
