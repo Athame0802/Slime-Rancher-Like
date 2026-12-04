@@ -16,7 +16,7 @@ namespace SlimeRancher
         internal static readonly Color YellowSoft = new Color32(255, 245, 207, 255);
         internal static readonly Color Pink = new Color32(255, 132, 178, 255);
         internal static readonly Color Sky = new Color32(104, 194, 255, 255);
-        internal static readonly Color Headline = new Color32(232, 84, 142, 255);
+        internal static readonly Color Headline = new Color32(84, 56, 40, 255);   // dark brown: region, panel title, item names
         // Failure notices: pastel red card, deep red text.
         internal static readonly Color AlertFill = new Color32(255, 214, 214, 255);
         internal static readonly Color AlertBadge = new Color32(238, 104, 112, 255);
