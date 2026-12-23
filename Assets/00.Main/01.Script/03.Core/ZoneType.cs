@@ -6,5 +6,8 @@ namespace SlimeRancher
         Factory = 1,
         Beach,
         Ember,
+        Echolime,
+        Dewwind,
+        Wetland,
     }
 }

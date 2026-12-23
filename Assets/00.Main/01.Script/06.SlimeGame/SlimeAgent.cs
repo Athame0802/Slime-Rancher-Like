@@ -1,29 +1,31 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using SlimePrototype;
 
 namespace SlimeRancher
 {
-    public enum WorkSkill { Magic, Fire, Water, Mining, Carrying }
+    public enum WorkSkill { Magic, Fire, Water, Mining, Carrying, Crafting }
 
     [RequireComponent(typeof(CharacterController))]
-    public sealed class SlimeAgent : MonoBehaviour, IFieldItem
+    public sealed partial class SlimeAgent : MonoBehaviour, IFieldItem
     {
         const float DepletionPauseSeconds = 0.60f;
 
         [SerializeField] SlimeKind kind;
         public SlimeKind Kind => kind;
+        public FoodCategory PreferredFood => ItemCatalog.PreferredFoodOf(kind);
 
         [Header("Work skills")]
-        [Min(0)] public int magic;
-        [Min(0)] public int fire;
-        [Min(0)] public int water;
-        [Min(0)] public int mining;
-        [Min(0)] public int carrying;
+        [Range(0, 5)] public int magic;
+        [Range(0, 5)] public int fire;
+        [Range(0, 5)] public int water;
+        [Range(0, 5)] public int mining;
+        [Range(0, 5)] public int carrying;
+        [Range(0, 5)] public int crafting;
 
         [Header("Fullness")]
         [Range(0f, 100f)] public float hunger = 80f;
-        [Min(1f)] public float feedAmount = 40f;
+        [Min(1f)] public float feedAmount = ItemCatalog.StandardFoodFullness;
         [Min(0f)] public float workHungerDrain = 100f / 135f;
         [Min(0f)] public float wanderHungerDrain = 100f / 360f;
         [Min(0f)] public float foodSearchRadius = 3.4f;
@@ -80,7 +82,7 @@ namespace SlimeRancher
             SlimeKind.Water => 0.42f,
             _ => 0.25f
         });
-        bool selected, airborneLaunch, hasGatheringPosition, fullnessDepleted;
+        bool selected, airborneLaunch, hasGatheringPosition, fullnessDepleted, leftForMeal;
 
         // Set while leaving Play Mode or quitting, so OnDisable never spawns objects into a closing scene.
         static bool Quitting;
@@ -94,29 +96,53 @@ namespace SlimeRancher
         static void MarkQuitting() => Quitting = true;
 
         public WorkStation Station { get; private set; }
+        internal WorkStation EchoStation { get; private set; }
+        internal float NextStrawEffigy { get; set; }
+        internal float NextWindEcho { get; set; }
+        internal float NextFoamCargo { get; set; }
+        bool ashWaiting;
+        SlimeSkillFlash skillFlash;
+        float mealSeconds;
+
+        internal void FlashSkill()
+        {
+            if (isActiveAndEnabled) SlimeSkillFlash.Emit(body, transform, ref skillFlash);
+        }
         public bool IsWorking => Station != null;
         public bool IsCarrying => cargoSource != null && cargoDestination != null;
         internal StockPoint CargoSource => cargoSource;
         internal StockPoint CargoDestination => cargoDestination;
+        internal ItemId AppearanceItem => Station != null ? Station.Output : cargo.id;
         public bool IsSucked { get; private set; }
         public bool IsEating => meal != null;
         public bool IsLaunched => airborneLaunch;
         internal bool IsMovingOnGround => groundTravelSpeed > 0.20f;
         internal bool BlocksTravel => isActiveAndEnabled && !IsSucked && !airborneLaunch &&
             (IsEating || Station != null && depot == null && nearbyFood == null && Station.AtWorkPosition(this));
-        public bool CanCollect => isActiveAndEnabled && !IsEating;
+        public bool CanCollect => kind != SlimeKind.MistLantern && isActiveAndEnabled && !IsEating;
         public bool CanStartMeal => isActiveAndEnabled && !IsSucked && !IsEating && hunger < 100f;
         public bool CanPerformWork => isActiveAndEnabled && hunger > 0f && !IsEating && depot == null && nearbyFood == null && !IsSucked && !airborneLaunch;
+        internal bool CanProduceNow => CanPerformWork && Time.time >= fullUntil;
+        internal double WorkSeconds(float seconds) => workHungerDrain > 0f
+            ? System.Math.Min(seconds, hunger / (double)workHungerDrain) : seconds;
+
+        internal void SpendWorkSeconds(double seconds)
+        {
+            hunger = Mathf.Max(0f, hunger - (float)(seconds * workHungerDrain));
+        }
         public Vector3 PickupCenter => transform.TransformPoint(motor.center);
         public float SpawnRadius => GetComponent<CharacterController>().radius;
 
-        public int Skill(WorkSkill skill) => skill switch
+        public int Skill(WorkSkill skill) => Mathf.Max(BaseSkill(skill), DawnSkillBonus(skill));
+
+        internal int BaseSkill(WorkSkill skill) => skill switch
         {
             WorkSkill.Magic => magic,
             WorkSkill.Fire => fire,
             WorkSkill.Water => water,
             WorkSkill.Mining => mining,
             WorkSkill.Carrying => carrying,
+            WorkSkill.Crafting => crafting,
             _ => 0
         };
 
@@ -134,6 +160,8 @@ namespace SlimeRancher
 
         void OnDisable()
         {
+            skillFlash?.Stop();
+            DisableMoonmistSkills();
             CancelDepletionPause();
             ClearFarmSquash();
             if (meal != null) meal.ReturnToField();
@@ -214,12 +242,32 @@ namespace SlimeRancher
         // Hands over as much of the load as the destination takes. True once it is all delivered.
         bool Deliver()
         {
+            if (!cargoDestination.IsReady) return false;
+            int before = cargo.count;
+            cargoDestination.ReleaseIncoming(this);
+            TryPassCargo();
+            if (cargo.Empty)
+            {
+                cargo = ItemStack.None;
+                if (cargoVisual != null) Destroy(cargoVisual);
+                cargoVisual = null;
+                return true;
+            }
             if (cargoDestination.TryStore(cargo)) cargo.count = 0;
             else
             {
                 var unit = cargo;
                 unit.count = 1;
                 while (cargo.count > 0 && cargoDestination.TryStore(unit)) cargo.count--;
+            }
+            if (cargo.count < before && cargoDestination is WorkStation station)
+                station.NoteRouteDelivery(cargo.id);
+            if (cargo.count > 0 && cargoDestination is WorkStation { Kind: StationKind.Crafting } crafting &&
+                !crafting.UsesCraftMaterial(cargo.id))
+            {
+                if (cargoSource == null || !cargoSource.TryReturn(cargo))
+                    FieldPickup.DropLoose(cargo, PickupCenter + transform.forward * (motor.radius + .45f), Vector3.down);
+                cargo = ItemStack.None;
             }
             if (cargo.count > 0)
             {
@@ -291,7 +339,7 @@ namespace SlimeRancher
 
         float nextSaleThrow;
 
-        // Stand in front of the shop's chute and lob the load into the middle of it, one piece at a time.
+        // Stand in front of the shop's chute and lob units into the middle of it.
         Vector3 DeliverToShop(Shop shop, float dt)
         {
             ReleaseGathering();
@@ -309,11 +357,17 @@ namespace SlimeRancher
             Vector3 facing = SlimeNavigation.Flat(aim - transform.position).normalized;
             Vector3 from = PickupCenter + facing * (motor.radius + 0.32f) + Vector3.up * 0.45f;
             var unit = cargo;
-            unit.count = 1;
-            FieldPickup.Drop(unit, from, Lob(from, aim, 5.6f));
+            unit.count = kind == SlimeKind.CoinBox ? Mathf.Min(2, cargo.count) : 1;
+            Vector3 velocity = Lob(from, aim, 5.6f);
+            if (unit.count == 2)
+            {
+                FieldPickup.DropSaleBundle(unit, from, velocity);
+                FlashSkill();
+            }
+            else FieldPickup.Drop(unit, from, velocity);
             // The throw: a quick squash and a lean toward the chute.
             wobbleVelocity += Vector3.down * 1.5f + facing * 1.1f;
-            cargo.count--;
+            cargo.count -= unit.count;
             if (cargo.count > 0)
             {
                 ShowCargo();
@@ -396,7 +450,10 @@ namespace SlimeRancher
             Station?.InterruptMiningWalk(this);
             meal = food;
             mealSource = source;
-            chewEnd = Time.time + chewSeconds;
+            RememberMealDepot(source);
+            mealSeconds = chewSeconds * (kind == SlimeKind.PebbleTowel ? .7f : 1f);
+            chewEnd = Time.time + mealSeconds;
+            if (kind == SlimeKind.PebbleTowel) FlashSkill();
             SetFoodTarget(null);
             if (!airborneLaunch) FaceDirection(food.PickupCenter - PickupCenter, true);
             rig.Play(SlimeMotion.Eat, true);
@@ -408,12 +465,21 @@ namespace SlimeRancher
         {
             if (Time.time >= chewEnd)
             {
+                ItemId food = meal.GetItem().id;
+                FoodCategory category = ItemCatalog.CategoryOf(food);
+                float recovered = ItemCatalog.FoodFullness(food) * (feedAmount / ItemCatalog.StandardFoodFullness);
+                if (category != FoodCategory.None && category == PreferredFood) recovered *= 1.5f;
+                if (kind == SlimeKind.ApplePeel)
+                {
+                    if (hunger + recovered < 100f) FlashSkill();
+                    recovered += 15f;
+                }
                 meal.FinishMeal();
                 meal = null;
                 var source = mealSource;
                 mealSource = null;
                 body.SetChew(0f);
-                hunger = Mathf.Min(100f, hunger + feedAmount);
+                hunger = Mathf.Min(100f, hunger + recovered);
                 if (hunger >= 100f) fullUntil = Time.time + fullRestSeconds;
                 if (source != null && source == depot && !airborneLaunch &&
                     CloseToGatheringPoint() && source.TryServe(this)) return;
@@ -425,23 +491,26 @@ namespace SlimeRancher
                 return;
             }
 
-            float progress = 1f - (chewEnd - Time.time) / chewSeconds;
+            float progress = 1f - (chewEnd - Time.time) / mealSeconds;
             body.SetChew(0.5f - 0.5f * Mathf.Cos(progress * 8f * Mathf.PI));
         }
 
         void LateUpdate()
         {
+            skillFlash?.FollowBody();
             if (!IsEating) return;
-            float progress = Mathf.Clamp01(1f - (chewEnd - Time.time) / chewSeconds);
+            float progress = Mathf.Clamp01(1f - (chewEnd - Time.time) / mealSeconds);
             Vector3 mouth = body.transform.TransformPoint(body.GetMouthPosition());
             meal.ShowBite(mouth, body.transform.rotation, progress);
         }
 
         public void BeginWork(WorkStation station, Vector3 seat)
         {
+            SlimeSpawner.ReleaseFromWildPopulation(this);
             CancelPull();
             ClearRoute();
             Station = station;
+            assignmentVersion++;
             relocatedForWork = false;
             ClearNavigation();
             depot = null;
@@ -466,6 +535,8 @@ namespace SlimeRancher
 
         public void EndWork()
         {
+            EndMoonmistAssignment();
+            SetEchoStation(null);
             Station = null;
             body.SetWorkshopLighting(false, 1f);
             rig.transform.localPosition = Vector3.zero;
@@ -477,15 +548,37 @@ namespace SlimeRancher
             PickWanderTarget();
         }
 
+        internal void SetEchoStation(WorkStation station)
+        {
+            if (EchoStation == station) return;
+            if (EchoStation != null) EchoStation.EndEcho(this);
+            EchoStation = station;
+            Station?.ResetEchoWork(this);
+        }
+
+        internal GameObject CreateWorkProjection(Transform parent, string projectionName, float opacity)
+        {
+            var copy = Instantiate(body, parent);
+            copy.name = projectionName;
+            copy.verticalScale = 1f;
+            copy.lean = Vector2.zero;
+            copy.glide = 0f;
+            copy.SetWorkshopLighting(false, opacity);
+            return copy.gameObject;
+        }
+
         public bool AssignRoute(StockPoint source, StockPoint destination)
         {
             if (carrying <= 0 || source == null || destination == null || !source.CanSend || source == destination || IsSucked)
                 return false;
+            SlimeSpawner.ReleaseFromWildPopulation(this);
             if (Station != null) Station.Release(this);
             ClearRoute();
             ClearNavigation();
             cargoSource = source;
             cargoDestination = destination;
+            assignmentVersion++;
+            Transporters.Add(this);
             cheerEnd = Time.time + 0.65f;
             cheerExpression = SlimeExpression.Excited;
             return true;
@@ -493,7 +586,11 @@ namespace SlimeRancher
 
         void ClearRoute()
         {
+            if (IsCarrying) EndMoonmistAssignment();
+            Transporters.Remove(this);
+            knotRefilling = false;
             ClearNavigation();
+            if (cargoDestination != null) cargoDestination.ReleaseIncoming(this);
             // Material already picked up is returned to the source or dropped into the world.
             if (!cargo.Empty && !Quitting && (cargoSource == null || !cargoSource.TryReturn(cargo)))
                 FieldPickup.Drop(cargo, PickupCenter + Vector3.up * 0.2f, Vector3.zero);
@@ -530,8 +627,15 @@ namespace SlimeRancher
             body.pull = Mathf.MoveTowards(body.pull, 0f, 5f * dt);
             if (!IsEating && now >= fullUntil)
             {
-                bool working = (IsWorking || IsCarrying) && CanPerformWork;
-                hunger = Mathf.Clamp(hunger - dt * (working ? workHungerDrain : wanderHungerDrain), 0f, 100f);
+                bool carryingWork = IsCarrying && CanPerformWork;
+                // The station charges the work it actually accepts. A seated worker with nothing to do can wait.
+                bool waitingAtStation = Station != null && Station.AtWorkPosition(this) && CanPerformWork;
+                bool conserving = !waitingAtStation && kind == SlimeKind.AshInsulator && Station != null && Station.WaitingForProduction(this);
+                if (conserving && !ashWaiting) FlashSkill();
+                ashWaiting = conserving;
+                if (!waitingAtStation)
+                    hunger = Mathf.Max(0f, hunger - dt * (carryingWork ? workHungerDrain : wanderHungerDrain) *
+                        (conserving ? .7f : 1f));
             }
             if (IsEating) UpdateMeal();
             else UpdateFoodTarget();
@@ -543,6 +647,7 @@ namespace SlimeRancher
             if (!isActiveAndEnabled) return;
             UpdateJelly(dt);
             if (!IsEating) UpdatePose();
+            UpdateSignalLeaves();
             if (transform.position.y < -20f) Destroy(gameObject);
         }
 
@@ -568,6 +673,7 @@ namespace SlimeRancher
 
         void UpdateFoodTarget()
         {
+            if (BeforeMealSearch(Time.time)) return;
             if (hunger >= 100f || airborneLaunch)
             {
                 SetFoodTarget(null);
@@ -583,9 +689,10 @@ namespace SlimeRancher
                     unreachableDepots.Clear();
                 }
                 if (depot != null && !depot.HasFood) ClearDepot();
-                bool hungry = hunger <= 35f;
+                bool hungry = hunger <= MealThreshold;
                 bool inFactory = GameManager.IsInsideFactory(PickupCenter);
-                if (depot == null && hungry && inFactory) FindFoodDepot(true);
+                if (hungry && inFactory && (depot == null || Time.time >= depotSwitchAt &&
+                    (IsWorking || IsCarrying) && !depot.HasFoodIn(PreferredFood))) FindFoodDepot(true);
                 if (depot == null && (hungry || !IsWorking && !IsCarrying))
                 {
                     if (nearbyFood == null || !nearbyFood.IsAvailableTo(this))
@@ -616,9 +723,14 @@ namespace SlimeRancher
 
         void FindFoodDepot(bool inFactory)
         {
-            depot = SupplyDepot.ClosestTo(transform.position, inFactory ? float.PositiveInfinity : 19f,
-                inFactory, unreachableDepots);
-            if (depot == null) return;
+            FoodCategory preference = inFactory && (IsWorking || IsCarrying) ? PreferredFood : FoodCategory.None;
+            var candidate = SupplyDepot.ClosestTo(transform.position, inFactory ? float.PositiveInfinity : 19f,
+                inFactory, unreachableDepots, preference);
+            if (candidate == null || candidate == depot) return;
+            // Keep the current walking route unless the new stop can serve the preferred food.
+            if (depot != null && !candidate.HasFoodIn(preference)) return;
+            depot = candidate;
+            leftForMeal = false;
             depotSwitchAt = Time.time + 1.8f;
             Station?.InterruptMiningWalk(this);
             ReleaseGathering();
@@ -687,7 +799,16 @@ namespace SlimeRancher
             {
                 if (TryGetGatheringPoint(depot))
                 {
-                    if (!CloseToGatheringPoint()) return StepTowards(gatheringPosition, dt, hunger <= 35f ? 1.7f : 1f);
+                    if (!CloseToGatheringPoint())
+                    {
+                        Vector3 step = StepTowards(gatheringPosition, dt, hunger <= 35f ? 1.7f : 1f);
+                        if (!leftForMeal && step.sqrMagnitude > 0.00001f)
+                        {
+                            leftForMeal = true;
+                            Station?.WorkerLeftForMeal(this, Time.time);
+                        }
+                        return step;
+                    }
                     FaceDirection(depot.transform.position - transform.position);
                     depot.TryServe(this);
                     return Vector3.zero;
@@ -714,7 +835,7 @@ namespace SlimeRancher
                     FaceDirection(target.transform.position - transform.position);
                     if (cargo.Empty)
                     {
-                        if (cargoSource.TryLoadFor(cargoDestination, CarryCapacity, out cargo))
+                        if (cargoSource.TryLoadFor(cargoDestination, CarryCapacity, this, out cargo))
                         {
                             ShowCargo();
                             ReleaseGathering();
@@ -1202,11 +1323,7 @@ namespace SlimeRancher
             var model = rig.transform;
             if (work == StationKind.Laundry)
             {
-                Station.WasherPose(this, out var center, out var rotation);
-                const float scale = 0.34f;
-                // Rotate about the middle of the jelly so its base never swings through the pane.
-                model.SetPositionAndRotation(center - rotation * Vector3.up * (0.45f * scale), rotation);
-                model.localScale = Vector3.one * scale;
+                Station.PlaceWasherModel(this, model);
                 body.SetWorkshopLighting(true, 1f);
                 return;
             }

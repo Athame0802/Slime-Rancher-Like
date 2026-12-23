@@ -8,10 +8,10 @@ namespace SlimeRancher
         Rigidbody motor;
         ItemStack stack;
         Vector3 hand;
-        float pullSpeed;
+        float pullSpeed, collectAfter;
         bool pulling;
         public Vector3 PickupCenter => transform.position;
-        public bool CanCollect => isActiveAndEnabled;
+        public bool CanCollect => isActiveAndEnabled && Time.time >= collectAfter;
         public bool IsLaunched { get; private set; }
         public ItemStack GetItem() => stack;
 
@@ -69,16 +69,42 @@ namespace SlimeRancher
         {
             if (ItemCatalog.IsFood(item.id))
             {
-                FoodItem.Create(position, item.id).Launch(velocity);
+                FoodItem.Create(position, item).Launch(velocity);
                 return;
             }
+            DropSaleBundle(item, position, velocity);
+        }
+
+        internal static void DropLoose(ItemStack item, Vector3 position, Vector3 velocity)
+        {
+            if (ItemCatalog.IsFood(item.id) && item.count == 1)
+            {
+                FoodItem.Create(position, item).Reject(velocity);
+                return;
+            }
+            var pickup = DropSaleBundle(item, position, velocity);
+            pickup.IsLaunched = false;
+            pickup.collectAfter = Time.time + .35f;
+        }
+
+        internal static FieldPickup DropSaleBundle(ItemStack item, Vector3 position, Vector3 velocity)
+        {
             var go = new GameObject(ItemCatalog.DisplayName(item));
             go.transform.position = position;
             var pickup = go.AddComponent<FieldPickup>();
             pickup.stack = item;
             pickup.IsLaunched = velocity.sqrMagnitude > 0.01f;
-            MakeVisual(item.id, go.transform);
+            var model = MakeVisual(item, go.transform);
+            if (item.count > 1)
+            {
+                model.transform.localScale *= .72f;
+                model.transform.localPosition += new Vector3(-.085f, .028f, 0f);
+                var second = MakeVisual(item, go.transform).transform;
+                second.localScale *= .72f;
+                second.localPosition += new Vector3(.090f, -.019f, .035f);
+            }
             pickup.motor.linearVelocity = velocity;
+            return pickup;
         }
 
         public static GameObject MakeVisual(ItemId id, Transform parent)
@@ -99,9 +125,22 @@ namespace SlimeRancher
             {
                 ItemId.Laundry => "LaundryCloth",
                 ItemId.CleanLaundry => "CleanLaundryCloth",
+                ItemId.LiveFieldRabbit => "LeafEarRabbit",
                 _ => id.ToString()
             };
-            return WorkshopAssets.Place(model, parent).gameObject;
+            var visual = WorkshopAssets.Place(model, parent);
+            if (id == ItemId.LiveFieldRabbit && visual != null)
+            {
+                visual.localPosition = Vector3.down * .22f;
+                visual.localScale = Vector3.one * .64f;
+            }
+            if (visual != null) return visual.gameObject;
+            var fallback = new GameObject(model, typeof(SpriteRenderer));
+            fallback.transform.SetParent(parent, false);
+            var sprite = fallback.GetComponent<SpriteRenderer>();
+            sprite.sprite = HudController.SpriteFor(HudController.ItemIcon(item));
+            fallback.transform.localScale = Vector3.one * .25f;
+            return fallback;
         }
     }
 }

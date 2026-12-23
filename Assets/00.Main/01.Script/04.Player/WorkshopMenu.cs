@@ -17,31 +17,27 @@ namespace SlimeRancher
         static readonly Vector2 GridOrigin = new Vector2(-344, 172);
         const float DetailX = 232f;
 
-        static readonly string[] BuildingIcons = { "BuildFarm", "BuildQuarry", "BuildSmelter", "BuildLaundry", "BuildSupply", "BuildStorage", "BuildShop" };
+        static readonly string[] BuildingIcons =
+            { "BuildFarm", "BuildQuarry", "BuildSmelter", "BuildLaundry", "BuildSupply", "BuildStorage", "BuildShop", "BuildRanch", "BuildCrafting" };
         static readonly string[] BuildingInfo =
         {
-            "마법 슬라임이 밭을 돌아다니며 마력을 뿌려 작물을 기른다. 당근이나 순무를 던져 심으면 계속 수확할 수 있다.",
-            "채광 슬라임이 바닥을 파서 광석을 캐낸다. 캘 광석은 채석장 앞에서 E로 고를 수 있다.",
-            "불 슬라임이 불 자리에 들어가 위에 얹은 광석을 녹여 주괴로 만든다. 광석을 던져 넣으면 된다.",
+            "과일, 채소, 생선, 버섯을 던져 심으면 마법 슬라임이 기른다.",
+            "채광 슬라임이 광석과 재료를 캔다. E로 캘 품목을 바꾼다.",
+            "불 슬라임이 광석을 주괴로 제련하고 모래와 점토를 가공한다.",
             "물 슬라임이 세탁기 안에 들어가 빨랫감과 함께 빙글빙글 돌며 빨래를 한다.",
             "배고픈 슬라임이 찾아와 밥을 먹는 곳이다. 음식을 던져 채워 두면 된다.",
             "아이템을 던져 넣어 보관한다. 길게 흡입하면 다시 꺼낼 수 있다.",
-            "업그레이드를 사고 농작물이나 제련한 광물을 팔 수 있다."
-        };
-        static readonly string[] ProductIcons = { "Heart", "Energy", "Jump", "Shell", "Flame", "Laundry" };
-        static readonly string[] ProductInfo =
-        {
-            "최대 체력이 25 늘어난다.",
-            "최대 기력이 25 늘어나 더 오래 달릴 수 있다.",
-            "공중에서 한 번 더 뛸 수 있다.",
-            "해변 지역으로 가는 길이 열린다.",
-            "뜨거운 화염 지대로 가는 길이 열린다.",
-            "세탁소에 넣을 빨랫감 3개를 받는다."
+            "업그레이드를 사고 농작물이나 제련한 광물을 팔 수 있다.",
+            "풀귀토끼와 채소를 넣으면 마법 슬라임이 토끼를 돌보고 고기를 생산한다.",
+            "선택한 레시피의 재료를 넣으면 제작 스탯이 있는 슬라임이 제품을 만든다."
         };
         static readonly string[] OreInfo =
         {
-            "가장 기본적인 광석이다. 빠르게 캘 수 있다.",
-            "캐는 데 노동력이 더 들지만 단단한 철 주괴의 재료가 된다."
+            "구리 주괴를 제련한다.",
+            "철 주괴를 제련한다.",
+            "제련소에서 유리로 가공한다.",
+            "제련소에서 구운 점토로 가공한다.",
+            "버섯 절임병과 말린 고기를 만들 때 쓴다."
         };
 
         readonly RectTransform safe;
@@ -50,10 +46,12 @@ namespace SlimeRancher
         readonly TMP_Text heading, balance, title, description, costText, actionText;
         readonly Image previewIcon, costCoin, submitFill;
         readonly Button submit;
+        readonly Button previousPage, nextPage;
+        readonly TMP_Text pageText;
         readonly Image[] cellFills, rings, icons, dots, badges;
         readonly Button[] choices;
         Component subject;
-        int selected, count;
+        int selected, count, page;
         float openedAt;
         internal bool IsOpen => overlay.gameObject.activeSelf;
 
@@ -108,11 +106,16 @@ namespace SlimeRancher
                 choices[i] = cellFills[i].gameObject.AddComponent<Button>();
                 choices[i].targetGraphic = cellFills[i];
                 choices[i].colors = Tint();
-                choices[i].onClick.AddListener(() => Select(index));
+                choices[i].onClick.AddListener(() => Select(page * choices.Length + index));
                 icons[i] = Box(cellFills[i].transform, "Icon", Vector2.one * 0.5f, Vector2.zero, new Vector2(70, 70));
                 badges[i] = UiShapes.Rounded(cellFills[i].transform, "Owned", new Vector2(0, -46), new Vector2(54, 22), UiPalette.MintDeep, 11);
                 Label(badges[i].transform, "Owned text", Vector2.zero, new Vector2(50, 18), 13, Color.white, true).text = "보유";
             }
+            previousPage = MakeButton(root, "Previous recipes", new Vector2(-315, -237), new Vector2(72, 40), UiPalette.Beige, 20, () => ChangePage(-1));
+            nextPage = MakeButton(root, "Next recipes", new Vector2(-121, -237), new Vector2(72, 40), UiPalette.Beige, 20, () => ChangePage(1));
+            Label(previousPage.transform, "Previous", Vector2.zero, new Vector2(60, 32), 16, Ink, true).text = "이전";
+            Label(nextPage.transform, "Next", Vector2.zero, new Vector2(60, 32), 16, Ink, true).text = "다음";
+            pageText = Label(root, "Page", new Vector2(-218, -237), new Vector2(106, 36), 16, Ink, true);
 
             UiShapes.Rounded(root, "Divider", new Vector2(-14, -10), new Vector2(5, 470), UiPalette.BeigeDeep, 2.5f);
 
@@ -121,6 +124,8 @@ namespace SlimeRancher
             UiShapes.Shape(preview.transform, "Preview rim", Vector2.zero, new Vector2(160, 160), UiShapes.Ring, UiPalette.Yellow);
             previewIcon = Box(preview.transform, "Preview icon", Vector2.one * 0.5f, Vector2.zero, new Vector2(118, 118));
             title = UiShapes.Emphasize(Label(root, "Name", new Vector2(DetailX, 46), new Vector2(380, 50), 32, Ink, true));
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 21;
             var sheet = UiShapes.Rounded(root, "Description", new Vector2(DetailX, -58), new Vector2(420, 118), UiPalette.Beige, 30);
             description = Label(sheet.transform, "Description text", Vector2.zero, new Vector2(372, 96), 17, Ink);
             description.enableAutoSizing = true;
@@ -166,7 +171,7 @@ namespace SlimeRancher
         {
             var plot = target.GetComponentInParent<BuildSite>();
             var shop = target.GetComponentInParent<Shop>();
-            var quarry = target.GetComponentInParent<WorkStation>();
+            var station = target.GetComponentInParent<WorkStation>();
             if (plot != null)
             {
                 subject = plot;
@@ -181,22 +186,23 @@ namespace SlimeRancher
                 count = Shop.ProductCount;
                 selected = 0;
             }
-            else if (quarry != null && quarry.IsReady && quarry.Kind == StationKind.Quarry)
+            else if (station != null && station.IsReady)
             {
-                subject = quarry;
-                heading.text = "채석장 광종";
-                count = 2;
-                selected = quarry.Output == ItemId.IronOre ? 1 : 0;
+                subject = station;
+                heading.text = station.StockName;
+                (count, selected) = station.Kind switch
+                {
+                    StationKind.Quarry => (WorkStation.QuarryMaterials.Length + 1,
+                        System.Array.IndexOf(WorkStation.QuarryMaterials, station.Output)),
+                    StationKind.Smelter => (WorkStation.SmelterMaterials.Length + 1, station.SmelterMode),
+                    StationKind.Crafting => (CraftingRecipe.Count + 1, station.RecipeIndex),
+                    _ => (1, 0)
+                };
             }
             else return false;
 
-            for (int i = 0; i < choices.Length; i++)
-            {
-                bool used = i < count;
-                cellFills[i].gameObject.SetActive(used);
-                dots[i].gameObject.SetActive(!used);
-                if (used) icons[i].sprite = SpriteFor(IconOf(i));
-            }
+            page = Mathf.Max(0, selected) / choices.Length;
+            DrawPage();
             overlay.gameObject.SetActive(true);
             openedAt = Time.unscaledTime;
             // The world (slimes, physics, production) waits while the player is in a panel.
@@ -206,38 +212,89 @@ namespace SlimeRancher
             return true;
         }
 
-        string IconOf(int index) => subject switch
+        bool IsShelfUpgrade(int index) => subject is WorkStation && index == count - 1;
+        bool IsLocked(int index) => subject is WorkStation { Kind: StationKind.Quarry } && !IsShelfUpgrade(index) &&
+            WorkStation.QuarryMaterials[index] == ItemId.RockSalt && !GameManager.HasVisited(ZoneType.Beach);
+
+        void ChangePage(int delta)
+        {
+            int next = Mathf.Clamp(page + delta, 0, (count - 1) / choices.Length);
+            if (page == next) return;
+            page = next;
+            DrawPage();
+            Select(page * choices.Length);
+        }
+
+        void DrawPage()
+        {
+            int pages = (count - 1) / choices.Length + 1;
+            previousPage.gameObject.SetActive(pages > 1);
+            nextPage.gameObject.SetActive(pages > 1);
+            pageText.gameObject.SetActive(pages > 1);
+            previousPage.interactable = page > 0;
+            nextPage.interactable = page + 1 < pages;
+            pageText.text = $"{page + 1} / {pages}";
+            for (int i = 0; i < choices.Length; i++)
+            {
+                int index = page * choices.Length + i;
+                bool used = index < count;
+                cellFills[i].gameObject.SetActive(used);
+                dots[i].gameObject.SetActive(!used);
+                if (used) icons[i].sprite = SpriteFor(IconOf(index));
+            }
+        }
+
+        string IconOf(int index) => IsShelfUpgrade(index) ? "Crate" : subject switch
         {
             BuildSite => BuildingIcons[index],
-            Shop => ProductIcons[index],
-            _ => index == 0 ? "Ore" : "IronOre"
+            Shop => Shop.ProductIcon(index),
+            WorkStation { Kind: StationKind.Crafting } => ItemIcon(CraftingRecipe.At(index).Output),
+            WorkStation { Kind: StationKind.Smelter } => index == 0 ? "BuildSmelter" :
+                ItemIcon(new ItemStack(WorkStation.RefinedProduct(WorkStation.SmelterMaterials[index]), 1)),
+            _ => ItemIcon(new ItemStack(WorkStation.QuarryMaterials[index], 1))
         };
 
-        string NameOf(int index) => subject switch
+        string NameOf(int index) => IsShelfUpgrade(index) ? "수령함 확장" : subject switch
         {
             BuildSite => BuildSite.NameOf((BuildKind)index),
-            Shop => Shop.ProductName(index),
-            _ => ItemCatalog.DisplayName(index == 0 ? ItemId.CopperOre : ItemId.IronOre)
+            Shop => Shop.ProductName(player, index),
+            WorkStation { Kind: StationKind.Crafting } => CraftingRecipe.At(index).Name,
+            WorkStation { Kind: StationKind.Smelter } => index == 0 ? "자동 제련" :
+                ItemCatalog.DisplayName(WorkStation.RefinedProduct(WorkStation.SmelterMaterials[index])),
+            _ => ItemCatalog.DisplayName(WorkStation.QuarryMaterials[index])
         };
 
-        string InfoOf(int index) => subject switch
+        string InfoOf(int index) => IsShelfUpgrade(index) ? "수령함 30 → 45개\n조립 키트 ×1 필요" : subject switch
         {
             BuildSite => BuildingInfo[index],
-            Shop => ProductInfo[index],
+            Shop => Shop.ProductInfo(index),
+            WorkStation { Kind: StationKind.Crafting } => CraftingRecipe.At(index).Description(),
+            WorkStation { Kind: StationKind.Smelter } => index switch
+            {
+                0 => "사용할 수 있는 재료를 자동으로 가공한다.",
+                3 => "모래 3개를 녹여 유리 2개를 만든다.",
+                4 => "점토 2개를 구워 구운 점토 2개를 만든다.",
+                _ => ItemCatalog.DisplayName(WorkStation.SmelterMaterials[index]) + " 1개를 제련한다."
+            },
+            _ when IsLocked(index) => "조개물길 해안에 처음 방문하면 캘 수 있다.",
             _ => OreInfo[index]
         };
 
         int PriceOf(int index) => subject switch
         {
             BuildSite => BuildSite.CostOf((BuildKind)index),
-            Shop => Shop.Price(index),
+            Shop => Shop.Price(player, index),
+            _ when IsShelfUpgrade(index) => WorkStation.ShelfUpgradePrice,
             _ => 0
         };
 
         bool Owned(int index) => subject switch
         {
             Shop shop => shop.Owned(player, index),
-            WorkStation quarry => quarry.Output == (index == 0 ? ItemId.CopperOre : ItemId.IronOre),
+            WorkStation station when IsShelfUpgrade(index) => station.ShelfExpanded,
+            WorkStation { Kind: StationKind.Crafting } station => station.RecipeIndex == index,
+            WorkStation { Kind: StationKind.Smelter } station => station.SmelterMode == index,
+            WorkStation quarry => quarry.Output == WorkStation.QuarryMaterials[index],
             _ => false
         };
 
@@ -249,9 +306,9 @@ namespace SlimeRancher
             float t = Mathf.Clamp01((Time.unscaledTime - openedAt) / 0.22f);
             float pop = 1f + Mathf.Sin(t * Mathf.PI) * 0.035f - (1f - t) * 0.08f;
             panel.rectTransform.localScale = Vector3.one * (scale * pop);
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < choices.Length && page * choices.Length + i < count; i++)
             {
-                float target = i == selected ? 1.08f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.015f : 1f;
+                float target = page * choices.Length + i == selected ? 1.08f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.015f : 1f;
                 var cell = cellFills[i].rectTransform;
                 float current = Mathf.Lerp(cell.localScale.x, target, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
                 cell.localScale = Vector3.one * current;
@@ -264,12 +321,13 @@ namespace SlimeRancher
             selected = index;
             for (int i = 0; i < choices.Length; i++)
             {
-                bool on = i == selected && i < count;
+                int option = page * choices.Length + i;
+                bool on = option == selected && option < count;
                 rings[i].gameObject.SetActive(on);
-                if (i < count)
+                if (option < count)
                 {
                     cellFills[i].color = on ? UiPalette.YellowSoft : UiPalette.Beige;
-                    badges[i].gameObject.SetActive(Owned(i));
+                    badges[i].gameObject.SetActive(Owned(option));
                 }
             }
             previewIcon.sprite = SpriteFor(IconOf(selected));
@@ -285,7 +343,8 @@ namespace SlimeRancher
             balance.text = $"{money:N0}";
             bool owned = Owned(selected);
             int price = PriceOf(selected);
-            bool free = subject is WorkStation;
+            bool expansion = IsShelfUpgrade(selected);
+            bool free = subject is WorkStation && !expansion;
             costCoin.gameObject.SetActive(!free);
             costText.gameObject.SetActive(!free);
             string have = money < price ? $"<color=#{ColorUtility.ToHtmlStringRGB(UiPalette.Short)}>{money:N0}</color>" : $"{money:N0}";
@@ -294,11 +353,14 @@ namespace SlimeRancher
             float width = costText.GetPreferredValues(costText.text).x;
             costCoin.rectTransform.anchoredPosition = new Vector2(DetailX + 20 - width * 0.5f - 24f, -148);
             bool affordable = free || money >= price;
-            submit.interactable = !owned && affordable;
+            bool kitMissing = expansion && !player.Inventory.Has(ItemId.AssemblyKit);
+            bool locked = IsLocked(selected);
+            submit.interactable = !owned && affordable && !kitMissing && !locked;
             submitFill.color = submit.interactable ? UiPalette.Yellow : UiPalette.BeigeDeep;
             actionText.color = submit.interactable ? Ink : Soft;
-            actionText.text = owned ? (free ? "선택됨" : "보유 중") : !affordable ? "코인 부족" :
-                subject is BuildSite ? "건축" : free ? "광종 적용" : "구매";
+            actionText.text = owned ? (free ? "선택됨" : expansion ? "확장 완료" : "보유 중") :
+                locked ? "잠김" : !affordable ? "코인 부족" : kitMissing ? "조립 키트 부족" :
+                expansion ? "확장" : subject is BuildSite ? "건축" : free ? "적용" : "구매";
         }
 
         void Confirm()
@@ -312,9 +374,16 @@ namespace SlimeRancher
                 shop.Buy(player, selected);
                 Select(selected);
             }
-            else if (subject is WorkStation quarry)
+            else if (subject is WorkStation station)
             {
-                quarry.SetOre(selected == 0 ? ItemId.CopperOre : ItemId.IronOre);
+                if (IsShelfUpgrade(selected))
+                {
+                    if (station.ExpandShelf(player)) Select(selected);
+                    return;
+                }
+                if (station.Kind == StationKind.Crafting) station.SetCraftRecipe(selected);
+                else if (station.Kind == StationKind.Smelter) station.SetSmelterMode(selected);
+                else station.SetOre(WorkStation.QuarryMaterials[selected]);
                 Close();
             }
         }

@@ -2,7 +2,7 @@
 #define SLIME_SILHOUETTE_INCLUDED
 
 // ContourRest in SlimePrototypeBody uses these same profiles for CPU surface anchors.
-static const int Classic = 0, Pudding = 1, Eared = 2, Droplet = 3, Flame = 4, Boulder = 5;
+static const int Classic = 0, Pudding = 1, Eared = 2, Droplet = 3, Flame = 4, Boulder = 5, RoundedParcel = 6;
 
 float SlimeCap(float t)
 {
@@ -58,6 +58,14 @@ float3 ContourRest(float y, float2 radial, float radius, int contour)
             float corners = radial.x*radial.y;
             radius *= (0.985+0.24*corners*corners) * (1+0.025*(1-ContourBlend(0.63,0.97,y)));
             return float3(radial.x*radius,y,radial.y*radius*0.95);
+        }
+
+        case RoundedParcel:
+        {
+            radius *= 1 + .23 * ContourBlend(.38,.79,y) * (1-ContourBlend(.86,1,y));
+            float2 squared = radial * radial;
+            radius *= rsqrt(sqrt(max(.0001,dot(squared,squared))));
+            return float3(radial.x*radius,y,radial.y*radius*.91);
         }
         default:
             return rest;

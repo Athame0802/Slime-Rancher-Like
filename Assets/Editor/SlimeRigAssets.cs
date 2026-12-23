@@ -42,6 +42,42 @@ namespace SlimeRancher.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        [MenuItem("Tools/Slime Workshop/Generate Shellway Slimes")]
+        public static void GenerateShellway() => GenerateRegional(ShellwaySlimeVisuals.IsShellway);
+
+        [MenuItem("Tools/Slime Workshop/Generate Emberglass Slimes")]
+        public static void GenerateEmberglass()
+        {
+            EmberglassWildlifeAssets.GenerateSlimeAccessories();
+            GenerateRegional(EmberglassSlimeVisuals.Contains);
+        }
+
+        [MenuItem("Tools/Slime Workshop/Generate Echolime Slimes")]
+        public static void GenerateEcholime()
+        {
+            EcholimeSlimeVisuals.BakeMaterials();
+            GenerateRegional(EcholimeSlimeVisuals.Contains);
+        }
+
+        [MenuItem("Tools/Slime Workshop/Generate Moonmist Slimes")]
+        public static void GenerateMoonmist()
+        {
+            MoonmistSlimeVisuals.BakeMaterials();
+            GenerateRegional(MoonmistSlimeVisuals.Contains);
+        }
+
+        static void GenerateRegional(Func<SlimeKind, bool> includes)
+        {
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Assets + "/Jelly Mesh.asset");
+            var avatar = AssetDatabase.LoadAssetAtPath<Avatar>(Assets + "/Slime Generic Avatar.asset");
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(Assets + "/Slime Motion.controller");
+            if (mesh == null || avatar == null || controller == null)
+                throw new InvalidOperationException("The shared slime rig assets are missing.");
+            foreach (SlimeKind kind in Enum.GetValues(typeof(SlimeKind)))
+                if (includes(kind)) SaveFieldPrefab(kind, mesh, avatar, controller);
+            AssetDatabase.SaveAssets();
+        }
+
         static T StoreAsset<T>(T baked, string path) where T : Object
         {
             var stored = AssetDatabase.LoadAssetAtPath<T>(path);
@@ -84,8 +120,30 @@ namespace SlimeRancher.EditorTools
                     agent.fire = kind == SlimeKind.Fire ? 1 : 0;
                     agent.water = kind == SlimeKind.Water ? 1 : 0;
                     agent.mining = kind == SlimeKind.Rock ? 1 : 0;
-                    agent.carrying = kind == SlimeKind.Fire ? 0 : kind == SlimeKind.Water ? 2 : 1;
+                    agent.carrying = kind == SlimeKind.Fire ? 0 : 1;
                     agent.moveSpeed = kind == SlimeKind.Rock ? 1.18f : kind == SlimeKind.Water ? 1.52f : 1.38f;
+                    if (kind == SlimeKind.RainbowPod)
+                    {
+                        agent.magic = 2;
+                        agent.water = 2;
+                        agent.wanderRadius = 1.2f;
+                    }
+                    if (kind is >= SlimeKind.Dewseed and <= SlimeKind.Windseed)
+                    {
+                        (agent.magic, agent.water, agent.carrying, agent.crafting) = kind switch
+                        {
+                            SlimeKind.Dewseed => (1, 1, 0, 0),
+                            SlimeKind.LeafParasol => (1, 0, 1, 1),
+                            SlimeKind.FurrowPencil => (1, 0, 0, 1),
+                            SlimeKind.ApplePeel => (1, 0, 1, 1),
+                            SlimeKind.FlowerClock => (2, 0, 1, 0),
+                            SlimeKind.StrawPillow => (1, 1, 0, 1),
+                            SlimeKind.SeedMirror => (1, 1, 1, 0),
+                            _ => (4, 1, 2, 0)
+                        };
+                        if (kind == SlimeKind.Windseed) agent.wanderRadius = 1.15f;
+                    }
+                    if (ShellwaySlimeVisuals.IsShellway(kind)) ShellwaySlimeVisuals.ApplyStats(agent, kind);
                     motor.height = 1f;
                     motor.radius = 0.44f;
                     motor.center = new Vector3(0f, 0.5f, 0f);
@@ -96,16 +154,18 @@ namespace SlimeRancher.EditorTools
                     PrefabUtility.RecordPrefabInstancePropertyModifications(motor);
                 }
 
+                if (EmberglassSlimeVisuals.Contains(kind)) EmberglassSlimeVisuals.ApplyStats(agent, kind);
                 MakeBones(model);
                 SetAnimator(model, avatar, controller);
                 if (body == null) body = Child(model.Find(Gel), "Body").gameObject.AddComponent<SlimePrototypeBody>();
                 body.transform.SetParent(model.Find(Gel), false);
                 StyleBody(body, kind);
                 FitBody(body, model.Find(Crown), kind);
+                if (ShellwaySlimeVisuals.IsShellway(kind)) ShellwaySlimeVisuals.Style(body, kind);
                 RemoveSideFins(model);
-                MakeDetails(model, kind);
+                MakeDetails(model, agent, body, kind);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(body);
-                SetupBody(name, body, mesh, kind == SlimeKind.Clear);
+                SetupBody(name, body, mesh, kind is SlimeKind.Clear or SlimeKind.RainbowPod or SlimeKind.WaterClock or SlimeKind.GlassFilm or SlimeKind.MistLantern);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally
@@ -167,6 +227,15 @@ namespace SlimeRancher.EditorTools
             (body.bodyColor, body.finish, body.silhouette) = kind switch
             {
                 SlimeKind.Clear => (new Color(0.39f, 0.74f, 0.98f, 0.60f), SlimeFinish.Clear, SlimeSilhouette.Pudding),
+                SlimeKind.RainbowPod => (new Color(.714f, .541f, .906f, .47f), SlimeFinish.Clear, SlimeSilhouette.Pudding),
+                SlimeKind.Dewseed => (new Color(.345f, .804f, .722f), SlimeFinish.Water, SlimeSilhouette.Classic),
+                SlimeKind.LeafParasol => (new Color(.651f, .839f, .420f), SlimeFinish.Jelly, SlimeSilhouette.Pudding),
+                SlimeKind.FurrowPencil => (new Color(.678f, .561f, .769f), SlimeFinish.Jelly, SlimeSilhouette.Pudding),
+                SlimeKind.ApplePeel => (new Color(.980f, .773f, .486f), SlimeFinish.Jelly, SlimeSilhouette.Classic),
+                SlimeKind.FlowerClock => (new Color(1f, .816f, .522f), SlimeFinish.Jelly, SlimeSilhouette.Classic),
+                SlimeKind.StrawPillow => (new Color(.933f, .694f, .459f), SlimeFinish.Jelly, SlimeSilhouette.Pudding),
+                SlimeKind.SeedMirror => (new Color(.580f, .718f, .808f), SlimeFinish.Jelly, SlimeSilhouette.Pudding),
+                SlimeKind.Windseed => (new Color(.569f, .784f, .675f), SlimeFinish.Jelly, SlimeSilhouette.Classic),
                 SlimeKind.Rock => (new Color(0.65f, 0.46f, 0.87f), SlimeFinish.Stone, SlimeSilhouette.Boulder),
                 SlimeKind.Fire => (new Color(1f, 0.45f, 0.22f), SlimeFinish.Ember, SlimeSilhouette.Flame),
                 SlimeKind.Water => (new Color(0.21f, 0.82f, 0.88f), SlimeFinish.Water, SlimeSilhouette.Droplet),
@@ -184,6 +253,14 @@ namespace SlimeRancher.EditorTools
                 SlimeKind.Rock => (0.60f, 0.94f, 0.57f),
                 SlimeKind.Water => (0.59f, 0.96f, 0.60f),
                 SlimeKind.Clear => (0.59f, 0.92f, 0.58f),
+                SlimeKind.Dewseed => (.57f, .99f, .64f),
+                SlimeKind.LeafParasol => (.62f, .87f, .59f),
+                SlimeKind.FurrowPencil => (.60f, .91f, .60f),
+                SlimeKind.FlowerClock => (.56f, .94f, .62f),
+                SlimeKind.StrawPillow => (.67f, .80f, .56f),
+                SlimeKind.SeedMirror => (.57f, .98f, .66f),
+                SlimeKind.RainbowPod => (.59f, 1.02f, .63f),
+                SlimeKind.Windseed => (.56f, 1f, .66f),
                 null => (0.56f, 0.90f, 0.58f),
                 _ => (0.59f, 0.95f, 0.59f)
             };
@@ -262,8 +339,33 @@ namespace SlimeRancher.EditorTools
             }
         }
 
-        static void MakeDetails(Transform model, SlimeKind kind)
+        static void MakeDetails(Transform model, SlimeAgent agent, SlimePrototypeBody body, SlimeKind kind)
         {
+            if (MoonmistSlimeVisuals.Contains(kind))
+            {
+                MoonmistSlimeVisuals.Configure(agent, body, model.Find(Gel), kind);
+                return;
+            }
+            if (EcholimeSlimeVisuals.Contains(kind))
+            {
+                EcholimeSlimeVisuals.Configure(agent, body, model.Find(Gel), kind);
+                return;
+            }
+            if (EmberglassSlimeVisuals.Contains(kind))
+            {
+                EmberglassSlimeVisuals.Attach(body, model.Find(Gel), kind);
+                return;
+            }
+            if (ShellwaySlimeVisuals.IsShellway(kind))
+            {
+                ShellwaySlimeVisuals.Attach(body, model.Find(Gel), kind);
+                return;
+            }
+            if (kind >= SlimeKind.RainbowPod && kind <= SlimeKind.Windseed)
+            {
+                DewwindSlimeMeshes.Attach(agent, body, model.Find(Gel), kind);
+                return;
+            }
             Transform crown = model.Find(Crown);
             if (kind == SlimeKind.Rock)
             {

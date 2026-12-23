@@ -1,0 +1,231 @@
+fileFormatVersion: 2
+guid: ac95cfa0e320b114aae2d853a0dce064
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_Amethyst
+    second: {fileID: -7482444704395127885, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_AmethystDark
+    second: {fileID: 3960334525105957991, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_AmethystLight
+    second: {fileID: -9108097172682301225, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_Bronze
+    second: {fileID: -5719677878453121009, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_Calcite
+    second: {fileID: 2466007982698552227, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_CalciteShade
+    second: {fileID: -2197326114211271873, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_Cord
+    second: {fileID: -3669016943329283825, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_Cotton
+    second: {fileID: 1020136927400461896, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_CottonShade
+    second: {fileID: -4908666320328466136, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_MagnetBlue
+    second: {fileID: -2084925256461060873, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_MagnetIron
+    second: {fileID: -2955347319582571095, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_MagnetRed
+    second: {fileID: 8270105792198342678, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_Pearl
+    second: {fileID: 1218937232013781817, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_Petal
+    second: {fileID: 6097069500477976288, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_PetalLight
+    second: {fileID: -3923973511760375016, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_PetalPurple
+    second: {fileID: -7864092997146543995, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_Rubber
+    second: {fileID: -5573395778154116673, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_RubberEdge
+    second: {fileID: 5335025559328915181, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_SlabDark
+    second: {fileID: 2100000, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_SlabEdge
+    second: {fileID: 1432122053389544374, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_SlabTop
+    second: {fileID: -5219119100620748455, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_Topaz
+    second: {fileID: 9010088896671616180, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_TopazDark
+    second: {fileID: 2790277518474852235, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EcholimeSlime_TopazLight
+    second: {fileID: -711085997858828331, guid: 13222e943c31a8c438ffe12c12b251d2, type: 2}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 1
+    importLights: 1
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  referencedClips: []
+  importAnimation: 0
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 2
+  humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SlimePrototype;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -34,7 +35,7 @@ namespace SlimeRancher
         MaterialPropertyBlock coreProperties;
         float[] streamBudget;
         int streamCount, sparkleCount;
-        float soilBudget, cropBudget, charge;
+        float soilBudget, cropBudget, echoStreamBudget, charge;
 
         internal static MagicFarmVisuals Prefab => Resources.Load<GameObject>("Buildings/MagicFarm")?.GetComponent<MagicFarmVisuals>();
         internal bool IsBuilding => construction.IsBuilding;
@@ -47,25 +48,23 @@ namespace SlimeRancher
             coreProperties = new MaterialPropertyBlock();
         }
 
-        Transform turnips;
+        Transform plantedBed, generatedBed;
+        ItemId generatedCrop;
+        bool carrotCollidersFitted;
         readonly List<Transform> planted = new List<Transform>();
-        readonly HashSet<Transform> fitted = new HashSet<Transform>();
 
         // The crops currently growing in the bed. The farm's seed slot is these plants themselves.
         internal IReadOnlyList<Transform> PlantedCrops()
         {
             planted.Clear();
-            Transform group = sprouts.gameObject.activeSelf ? sprouts
-                : turnips != null && turnips.gameObject.activeSelf ? turnips : null;
-            if (group != null)
-                foreach (Transform plant in group) planted.Add(plant);
+            if (plantedBed != null)
+                foreach (Transform plant in plantedBed) planted.Add(plant);
             return planted;
         }
 
         // Give each plant its own hit box so suction can aim at any single crop.
         void FitPlantColliders(Transform group)
         {
-            if (group == null || !fitted.Add(group)) return;
             foreach (Transform plant in group)
             {
                 bool first = true;
@@ -93,29 +92,48 @@ namespace SlimeRancher
 
         internal void SetCrop(ItemId crop)
         {
-            if (crop == ItemId.Turnip && turnips == null)
+            sprouts.gameObject.SetActive(crop == ItemId.Carrot);
+            if (generatedBed != null) generatedBed.gameObject.SetActive(false);
+            plantedBed = null;
+            if (!ItemCatalog.IsFarmCrop(crop)) return;
+            if (crop == ItemId.Carrot)
             {
-                turnips = new GameObject("Planted turnips").transform;
-                turnips.SetParent(sprouts.parent, false);
+                if (!carrotCollidersFitted)
+                {
+                    FitPlantColliders(sprouts);
+                    carrotCollidersFitted = true;
+                }
+                plantedBed = sprouts;
+                return;
+            }
+            if (generatedBed == null || generatedCrop != crop)
+            {
+                if (generatedBed != null) Destroy(generatedBed.gameObject);
+                generatedBed = new GameObject(ItemCatalog.DisplayName(crop)).transform;
+                generatedBed.SetParent(sprouts.parent, false);
+                generatedCrop = crop;
+                float soilOffset = ItemCatalog.CategoryOf(crop) == FoodCategory.Fish ? .12f : -FoodItem.PlantDepth(crop);
                 for (int i = 0; i < crops.Length; i++)
                 {
-                    var plant = FoodItem.MakeVisual(turnips, ItemId.Turnip);
+                    var plant = FoodItem.MakeVisual(generatedBed, crop);
+                    if (plant == null) continue;
                     Vector3 position = crops[i].position;
-                    position.y = soilCenter.position.y - FoodItem.PlantDepth(ItemId.Turnip);
+                    position.y = soilCenter.position.y + soilOffset;
                     plant.SetPositionAndRotation(position, transform.rotation * Quaternion.Euler(0f, i * 47f, 0f));
-                    plant.localScale = Vector3.one * 0.83f;
+                    plant.localScale *= 0.83f;
                 }
+                FitPlantColliders(generatedBed);
             }
-            sprouts.gameObject.SetActive(crop == ItemId.Carrot);
-            if (turnips != null) turnips.gameObject.SetActive(crop == ItemId.Turnip);
-            if (crop == ItemId.Carrot) FitPlantColliders(sprouts);
-            else if (crop == ItemId.Turnip) FitPlantColliders(turnips);
+            generatedBed.gameObject.SetActive(true);
+            plantedBed = generatedBed;
         }
         internal void BeginConstruction() => construction.Begin();
 
-        internal void UpdateMagic(SlimeAgent[] workers, int[] skill, int total, float dt)
+        internal void UpdateMagic(SlimeAgent[] workers, int[] skill, int workerPower,
+            SlimePrototypeBody echo, float echoPower, float dt)
         {
             if (!isActiveAndEnabled || IsBuilding || dt <= 0f) return;
+            float total = workerPower + echoPower;
             if (streamSystem == null)
             {
                 if (total == 0) return;
@@ -132,18 +150,13 @@ namespace SlimeRancher
                     streamBudget[i] = 0f;
                     continue;
                 }
-                float rate = 25f * skill[i] / (skill[i] + 3f);
-                streamBudget[i] += rate * dt;
-                while (streamBudget[i] >= 1f)
-                {
-                    streamBudget[i] -= 1f;
-                    if (streamCount >= streams.Length) continue;
-                    Vector3 start = workers[i].PickupCenter;
-                    start.y = Mathf.Lerp(workers[i].transform.position.y, start.y, 0.76f);
-                    start += (LanternPosition - start).normalized * 0.20f;
-                    streams[streamCount++] = NewMote(start, 1.65f, 2.45f, 0.13f, 0.25f);
-                }
+                Vector3 start = workers[i].PickupCenter;
+                start.y = Mathf.Lerp(workers[i].transform.position.y, start.y, 0.76f);
+                AddStreams(ref streamBudget[i], start, skill[i], dt);
             }
+            if (echo != null && echoPower > 0f)
+                AddStreams(ref echoStreamBudget, echo.transform.position + Vector3.up * .36f, echoPower, dt);
+            else echoStreamBudget = 0f;
 
             float strength = total / (total + 5f);
             charge = Mathf.MoveTowards(charge, strength, dt * (total > 0 ? 0.56f : 1.1f));
@@ -162,6 +175,18 @@ namespace SlimeRancher
             DrawStreams(dt);
             DrawSparkles(dt);
             DrawLantern();
+        }
+
+        void AddStreams(ref float budget, Vector3 start, float power, float dt)
+        {
+            budget += 25f * power / (power + 3f) * dt;
+            start += (LanternPosition - start).normalized * 0.20f;
+            while (budget >= 1f)
+            {
+                budget -= 1f;
+                if (streamCount >= streams.Length) continue;
+                streams[streamCount++] = NewMote(start, 1.65f, 2.45f, 0.13f, 0.25f);
+            }
         }
 
         void AddSparkles(ref float budget, bool onCrop)
@@ -307,7 +332,7 @@ namespace SlimeRancher
         {
             if (streamSystem == null) return;
             streamCount = sparkleCount = 0;
-            soilBudget = cropBudget = charge = 0f;
+            soilBudget = cropBudget = echoStreamBudget = charge = 0f;
             System.Array.Clear(streamBudget, 0, streamBudget.Length);
             streamSystem.Clear();
             sparkleSystem.Clear();

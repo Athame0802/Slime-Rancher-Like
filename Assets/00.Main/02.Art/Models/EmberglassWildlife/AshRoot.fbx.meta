@@ -1,0 +1,341 @@
+fileFormatVersion: 2
+guid: d8afe2736e999874eabee21c01684287
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_AmberGlass
+    second: {fileID: -1821929649902872790, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Ash
+    second: {fileID: 673109586492440198, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_AshCore
+    second: {fileID: -3645868731098392440, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_AshDark
+    second: {fileID: -8201856642398928170, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_AshLight
+    second: {fileID: -5164138825352539530, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Char
+    second: {fileID: 5279470256277902740, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_CobaltGlass
+    second: {fileID: 5170981962175636874, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Copper
+    second: {fileID: 2145941944872160552, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_CoreGold
+    second: {fileID: 2950389024430053983, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_CoreOrange
+    second: {fileID: 9146116534318719193, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_DialIvory
+    second: {fileID: 2274507435638278287, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_DialMarks
+    second: {fileID: -7516100013496879758, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Eye
+    second: {fileID: -4928824606223505092, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Fat
+    second: {fileID: -264522633147426375, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Flesh
+    second: {fileID: -502653079918917723, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_FleshShade
+    second: {fileID: 780220702639876511, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Flush
+    second: {fileID: 7964279682110050341, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Gills
+    second: {fileID: -3652708602146584402, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Glint
+    second: {fileID: 8799551360672791736, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Gold
+    second: {fileID: 2327787836563628376, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_GoldLight
+    second: {fileID: -6501686078082282603, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_GoldShade
+    second: {fileID: -1048171581483541462, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Jelly
+    second: {fileID: 2100000, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_LeafVein
+    second: {fileID: 2615580212002463418, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Mouth
+    second: {fileID: 5379752276731891062, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_MushroomRim
+    second: {fileID: -6994956932545396735, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_MushroomShade
+    second: {fileID: -431321510169944727, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_MushroomSpot
+    second: {fileID: -6185213848143854106, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_MushroomTop
+    second: {fileID: 5581011624786704185, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Needle
+    second: {fileID: -3412693717399129987, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_PaleGlass
+    second: {fileID: 782218659414409282, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_QuailSkin
+    second: {fileID: 7440352224942193038, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_RootFacet
+    second: {fileID: 2258930621287956948, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_RootKnot
+    second: {fileID: -3617678765360622264, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_RootLeaf
+    second: {fileID: -2604401776334643690, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_RootSkin
+    second: {fileID: -5193770675020887187, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_RootStripe
+    second: {fileID: 2369212649580804855, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_SkinFacet
+    second: {fileID: 8847616812965990885, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Soot
+    second: {fileID: 5427896496438052431, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Stem
+    second: {fileID: 4964591401858951196, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_StemShade
+    second: {fileID: -3738306099463177313, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_StoneJelly
+    second: {fileID: -290662986184553390, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_StonePink
+    second: {fileID: -7109641152403763981, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Terra
+    second: {fileID: -3113448447228501157, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_TerraLight
+    second: {fileID: -7334730790608474738, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EmberglassWildlife_Wick
+    second: {fileID: -2427861565643966588, guid: 665801ad80dea514c9a95cdceefb0e58, type: 2}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 1
+    importLights: 1
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  referencedClips: []
+  importAnimation: 0
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 2
+  humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

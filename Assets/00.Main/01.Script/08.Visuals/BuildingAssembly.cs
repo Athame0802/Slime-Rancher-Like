@@ -8,7 +8,7 @@ namespace SlimeRancher
         sealed class Part
         {
             internal Transform Transform;
-            internal Vector3 Position, Scale, Foot, Approach;
+            internal Vector3 Position, Scale, Foot, Approach, Rebound;
             internal Quaternion Rotation;
             internal float Start, Travel, Tilt, Width;
             internal int SortOrder;
@@ -28,13 +28,13 @@ namespace SlimeRancher
             return animation != null && !animation.complete;
         }
 
-        internal static void ApplyIfRequested(Component building)
+        internal static void ApplyIfRequested(Component building, Transform[] order = null)
         {
             var assembly = building.GetComponent<BuildingAssembly>();
-            if (assembly != null) assembly.Collect();
+            if (assembly != null) assembly.Collect(order);
         }
 
-        void Collect()
+        void Collect(Transform[] sequence)
         {
             foreach (var renderer in GetComponentsInChildren<MeshRenderer>())
             {
@@ -47,6 +47,11 @@ namespace SlimeRancher
                 if (name.Contains("foundation") || name.Contains("plinth") || name.Contains("footing")) order -= 180;
                 if (name.Contains("fabric") || name.Contains("canopy panel") || name.Contains("sign") ||
                     name.Contains("towel") || name.Contains("lid slat")) order += 150;
+                if (sequence != null)
+                {
+                    int index = System.Array.IndexOf(sequence, part);
+                    order = index >= 0 ? index : sequence.Length + 1024 + order;
+                }
                 parts.Add(new Part
                 {
                     Transform = part,
@@ -75,9 +80,10 @@ namespace SlimeRancher
                 part.Tilt = Mathf.Cos(seed) * Mathf.Lerp(18f, 6f, weight);
                 Vector3 offset = new Vector3(Mathf.Sin(seed) * (0.40f - weight * 0.18f),
                     Mathf.Lerp(1.44f, 2.80f, weight), Mathf.Cos(seed) * 0.39f);
-                part.Approach = part.Transform.parent.InverseTransformVector(transform.TransformVector(offset));
-                part.Transform.SetLocalPositionAndRotation(part.Position + part.Approach,
-                    part.Rotation * Quaternion.Euler(6f, part.Tilt * 0.65f, part.Tilt));
+                var toParent = part.Transform.parent.worldToLocalMatrix * transform.localToWorldMatrix;
+                part.Approach = toParent.MultiplyVector(offset);
+                // The rebound distance is in building units even when the mesh parent has an FBX scale.
+                part.Rebound = toParent.MultiplyVector(offset.normalized * 0.16f);
             }
             // Capture every pose before removing any of the renderers from view.
             foreach (var part in parts) part.Transform.gameObject.SetActive(false);
@@ -107,37 +113,43 @@ namespace SlimeRancher
                 if (age >= part.Travel + Settle)
                 {
                     Restore(part);
+                    Land(part);
                     part.Settled = true;
                     continue;
                 }
 
                 complete = false;
                 if (age < 0f) continue;
-                if (!part.Transform.gameObject.activeSelf) part.Transform.gameObject.SetActive(true);
                 if (age < part.Travel)
                 {
                     float t = age / part.Travel;
                     float remaining = 1f - t * t;
-                    part.Transform.SetLocalPositionAndRotation(part.Position + part.Approach * remaining, part.Rotation *
-                        Quaternion.Euler(8f * remaining, part.Tilt * 0.65f * remaining, part.Tilt * remaining));
+                    Quaternion rotation = part.Rotation *
+                        Quaternion.Euler(8f * remaining, part.Tilt * 0.65f * remaining, part.Tilt * remaining);
+                    part.Transform.SetLocalPositionAndRotation(part.Position + part.Approach * remaining, rotation);
+                    if (!part.Transform.gameObject.activeSelf) part.Transform.gameObject.SetActive(true);
                     continue;
                 }
 
-                if (!part.Landed)
-                {
-                    part.Landed = true;
-                    if (part.Width > 0.28f)
-                        ConstructionDust.Emit(dust, transform.TransformPoint(part.Foot), Mathf.Min(1.45f, part.Width * 0.42f));
-                }
+                Land(part);
 
                 float settle = (age - part.Travel) / Settle;
                 float rebound = Mathf.Sin(settle * Mathf.PI * 2.3f) * (1f - settle) * (1f - settle);
-                part.Transform.SetLocalPositionAndRotation(part.Position + part.Approach.normalized * Mathf.Max(0f, rebound) * 0.16f,
+                part.Transform.SetLocalPositionAndRotation(part.Position + part.Rebound * Mathf.Max(0f, rebound),
                     part.Rotation * Quaternion.Euler(0f, 0f, rebound * part.Tilt * 0.26f));
                 part.Transform.localScale = Vector3.Scale(part.Scale,
                     new Vector3(1f + (1f - settle) * 0.028f, 1f - (1f - settle) * 0.065f, 1f + (1f - settle) * 0.028f));
+                if (!part.Transform.gameObject.activeSelf) part.Transform.gameObject.SetActive(true);
             }
             if (complete) Destroy(this);
+        }
+
+        void Land(Part part)
+        {
+            if (part.Landed) return;
+            part.Landed = true;
+            if (part.Width > 0.28f)
+                ConstructionDust.Emit(dust, transform.TransformPoint(part.Foot), Mathf.Min(1.45f, part.Width * 0.42f));
         }
 
         static void Restore(Part part)

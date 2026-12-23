@@ -1,0 +1,124 @@
+{
+  "colors": [
+    {
+      "name": "EcholimeSlime_SlabDark",
+      "hex": "#595665",
+      "roughness": 0.91
+    },
+    {
+      "name": "EcholimeSlime_SlabEdge",
+      "hex": "#887B87",
+      "roughness": 0.8
+    },
+    {
+      "name": "EcholimeSlime_SlabTop",
+      "hex": "#B7A8A1",
+      "roughness": 0.76
+    },
+    {
+      "name": "EcholimeSlime_Rubber",
+      "hex": "#713A3B",
+      "roughness": 0.92
+    },
+    {
+      "name": "EcholimeSlime_RubberEdge",
+      "hex": "#9B5350",
+      "roughness": 0.84
+    },
+    {
+      "name": "EcholimeSlime_Bronze",
+      "hex": "#D49A65",
+      "roughness": 0.52
+    },
+    {
+      "name": "EcholimeSlime_Amethyst",
+      "hex": "#8562B9",
+      "roughness": 0.38
+    },
+    {
+      "name": "EcholimeSlime_AmethystLight",
+      "hex": "#C69CEC",
+      "roughness": 0.32
+    },
+    {
+      "name": "EcholimeSlime_AmethystDark",
+      "hex": "#59417C",
+      "roughness": 0.57
+    },
+    {
+      "name": "EcholimeSlime_MagnetRed",
+      "hex": "#C27469",
+      "roughness": 0.41
+    },
+    {
+      "name": "EcholimeSlime_MagnetBlue",
+      "hex": "#6D87AB",
+      "roughness": 0.4
+    },
+    {
+      "name": "EcholimeSlime_MagnetIron",
+      "hex": "#BFB5AB",
+      "roughness": 0.45
+    },
+    {
+      "name": "EcholimeSlime_Cord",
+      "hex": "#6F566B",
+      "roughness": 0.84
+    },
+    {
+      "name": "EcholimeSlime_Cotton",
+      "hex": "#D9F4DF",
+      "roughness": 0.96
+    },
+    {
+      "name": "EcholimeSlime_CottonShade",
+      "hex": "#A5D5C0",
+      "roughness": 0.89
+    },
+    {
+      "name": "EcholimeSlime_Topaz",
+      "hex": "#E5A359",
+      "roughness": 0.36
+    },
+    {
+      "name": "EcholimeSlime_TopazLight",
+      "hex": "#FFE09A",
+      "roughness": 0.28
+    },
+    {
+      "name": "EcholimeSlime_TopazDark",
+      "hex": "#AD6948",
+      "roughness": 0.48
+    },
+    {
+      "name": "EcholimeSlime_Calcite",
+      "hex": "#EFE2DB",
+      "roughness": 0.44
+    },
+    {
+      "name": "EcholimeSlime_CalciteShade",
+      "hex": "#A896AC",
+      "roughness": 0.64
+    },
+    {
+      "name": "EcholimeSlime_Pearl",
+      "hex": "#FFF8E8",
+      "roughness": 0.32
+    },
+    {
+      "name": "EcholimeSlime_Petal",
+      "hex": "#70B6BB",
+      "roughness": 0.55
+    },
+    {
+      "name": "EcholimeSlime_PetalLight",
+      "hex": "#B7E5D9",
+      "roughness": 0.45
+    },
+    {
+      "name": "EcholimeSlime_PetalPurple",
+      "hex": "#AC94CE",
+      "roughness": 0.48
+    }
+  ]
+}

@@ -1,9 +1,10 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SlimeRancher
 {
     [RequireComponent(typeof(CharacterController), typeof(PlayerRigBuilder))]
-    public sealed class PlayerController : MonoBehaviour
+    public sealed partial class PlayerController : MonoBehaviour
     {
         public float walkSpeed = 4.6f;
         public float runSpeed = 8.2f;
@@ -14,6 +15,7 @@ namespace SlimeRancher
         public float aimRange = 15f;
         public float launchSpeed = 14f;
         [Min(0.08f)] public float shotInterval = 0.24f;
+        [SerializeField] DewwindWindCourse windCourse;
 
         public Inventory Inventory { get; } = new Inventory();
         public Camera ViewCamera { get; private set; }
@@ -24,9 +26,16 @@ namespace SlimeRancher
         public float MaxStamina { get; private set; } = 100f;
         public float Stamina { get; private set; } = 100f;
         public bool HasDoubleJump { get; private set; }
+        public bool HasWindGlide { get; private set; }
+        internal TutorialQueue Tutorials { get; } = new();
+        internal bool InDewwind { get; private set; }
+        internal Vector3 FeetPosition => new Vector3(transform.position.x, controller.bounds.min.y, transform.position.z);
+        internal bool IsGrounded => controller.isGrounded;
+        internal event System.Action<SlimeKind> SlimeDiscovered;
 
         internal Vector3 AimPoint => aimHit.point;
         internal bool InInteractionRange => AimTarget != null && aimHit.distance <= 6f;
+        readonly HashSet<SlimeKind> discoveredSlimes = new();
         HudController hud;
         StockPile pulledPile;
         StockPoint pulledPoint;
@@ -36,10 +45,19 @@ namespace SlimeRancher
         Collider pulledCollider;
         IFieldItem suctionTarget;
         RaycastHit aimHit;
-        Vector3 spawn, horizontalVelocity;
+        Vector3 spawn, ranchSpawn, horizontalVelocity;
         SuctionVortex vortex;
+        readonly WindGlideVfx windGlideVfx = new();
+        ShellwayTide shellway;
+        InkFootprintTrail inkTrail;
+        internal bool HasRockEarBrace { get; private set; }
+        float lastDamageAt = float.NegativeInfinity;
+        Vector3 canyonPush;
+        SlimeSkillFlash rockEarFlash;
+        bool showingWindGlide;
         float pitch, fallSpeed, nextSuctionAt, nextShotAt;
-        bool blockedShot, usedAirJump, sprintExhausted;
+        const float WindGlideFallSpeed = 1.65f;
+        bool blockedShot, usedAirJump, sprintExhausted, dewwindSliding;
         IFieldItem rejected;
         int sellStreak;
         float rejectedUntil;
@@ -48,14 +66,28 @@ namespace SlimeRancher
         // player deliberately frees the cursor.
         bool cursorWanted;
 
+        void Awake() => Inventory.ItemAdded += DiscoverSlime;
+
+        internal bool HasDiscoveredSlime(SlimeKind kind) => discoveredSlimes.Contains(kind);
+
+        void DiscoverSlime(ItemStack item)
+        {
+            if (item.id == ItemId.Slime && SlimeGuide.Entries.ContainsKey(item.slimeKind) && discoveredSlimes.Add(item.slimeKind))
+                SlimeDiscovered?.Invoke(item.slimeKind);
+        }
+
         void Start()
         {
             controller = GetComponent<CharacterController>();
             hud = GetComponent<HudController>();
             ViewCamera = GetComponent<PlayerRigBuilder>().ViewCamera;
+            WorldWaterSurface.RequestDepth(ViewCamera);
             CameraTransform = ViewCamera.transform;
-            spawn = transform.position;
+            ranchSpawn = spawn = transform.position;
+            InDewwind = windCourse != null;
+            windCourse?.Terrain?.ObserveWindFrom(this);
             vortex = new SuctionVortex(ViewCamera);
+            shellway = FindFirstObjectByType<ShellwayTide>();
             gameObject.AddComponent<WorkOrderPath>();
             pitch = 9f;
             CameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
@@ -79,8 +111,18 @@ namespace SlimeRancher
         void OnDisable()
         {
             if (hud != null && hud.Menu != null && hud.Menu.IsOpen) hud.Menu.Close();
+            if (hud != null && hud.Codex != null && hud.Codex.IsOpen) hud.Codex.Close();
             StopSuction();
+            windGlideVfx.Reset();
             FreeCursor();
+        }
+
+        void OnDestroy()
+        {
+            RemoveMistBeacon();
+            Inventory.ItemAdded -= DiscoverSlime;
+            windGlideVfx.Dispose();
+            inkTrail?.Dispose();
         }
 
         internal void ResumeWorldInput()
@@ -96,13 +138,31 @@ namespace SlimeRancher
 
         void Update()
         {
+            showingWindGlide = false;
+            TickMistBeacon();
             if (hud != null && hud.Menu != null && hud.Menu.IsOpen)
             {
                 if (Input.GetKeyDown(KeyCode.Escape)) hud.Menu.Close();
                 return;
             }
+            if (hud != null && hud.Codex != null)
+            {
+                bool toggleCodex = Input.GetKeyDown(SlimeCodex.ToggleKey);
+                if (hud.Codex.IsOpen)
+                {
+                    if (toggleCodex || Input.GetKeyDown(KeyCode.Escape)) hud.Codex.Close();
+                    return;
+                }
+                if (toggleCodex)
+                {
+                    StopSuction();
+                    hud.Codex.Open();
+                    return;
+                }
+            }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
+                if (EditingDawnLink) { CloseDawnDraft(); return; }
                 FreeCursor();
                 StopSuction();
                 return;
@@ -124,8 +184,9 @@ namespace SlimeRancher
             var gm = GameManager.Instance;
             if (gm == null) return;
             gm.UpdatePlayerZone(transform.position);
-            SelectSlot();
+            if (!EditingDawnLink) SelectSlot();
             if (Input.GetKeyDown(KeyCode.G)) GameManager.TryToggleWorkMode();
+            if (!gm.IsWorkMode) CloseDawnDraft();
 
             AimTarget = Physics.Raycast(CameraTransform.position, CameraTransform.forward, out aimHit,
                 aimRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? aimHit.collider.transform : null;
@@ -134,7 +195,9 @@ namespace SlimeRancher
                 if (Input.GetMouseButton(0) || Input.GetMouseButton(1)) return;
                 waitForRelease = false;
             }
-            if (InInteractionRange && Input.GetKeyDown(KeyCode.E) && hud != null && hud.Menu.Open(AimTarget))
+            if (!EditingDawnLink && InInteractionRange && Input.GetKeyDown(KeyCode.E) &&
+                (TryMeadowInteraction() || AimTarget.GetComponentInParent<FactoryExpansion>() is FactoryExpansion expansion &&
+                    expansion.TryExpand(this) || hud != null && hud.Menu.Open(AimTarget)))
             {
                 StopSuction();
                 return;
@@ -143,6 +206,7 @@ namespace SlimeRancher
             if (gm.IsWorkMode)
             {
                 StopSuction();
+                if (EditingDawnLink) { ReadDawnDraft(); return; }
                 if (Input.GetMouseButtonDown(0)) GiveOrder();
                 if (Input.GetMouseButtonDown(1))
                 {
@@ -152,43 +216,214 @@ namespace SlimeRancher
                 }
                 return;
             }
+            if (AimTarget != null && Input.GetKeyDown(KeyCode.Q)) TryPlaceMistBeacon(aimHit, Time.time);
             UpdateEjection();
             if (Input.GetMouseButton(1)) Suction();
             else StopSuction();
+        }
+
+        void LateUpdate()
+        {
+            windGlideVfx.Tick(ViewCamera, showingWindGlide, Time.deltaTime);
+            inkTrail?.Draw(Time.time);
         }
 
         void Move()
         {
             bool sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             Vector3 input = transform.forward * Input.GetAxisRaw("Vertical") + transform.right * Input.GetAxisRaw("Horizontal");
+            Move(input, sprint, Input.GetKeyDown(KeyCode.Space), Input.GetKey(KeyCode.Space), Time.deltaTime, Time.time);
+        }
+
+        void Move(Vector3 input, bool sprint, bool jump, bool holdJump, float deltaTime, float now)
+        {
             if (!sprint) sprintExhausted = false;
             sprint = sprint && input.sqrMagnitude > 0.01f && !sprintExhausted;
-            Stamina = Mathf.Clamp(Stamina + (sprint ? -25f : 19f) * Time.deltaTime, 0f, MaxStamina);
+            Stamina = Mathf.Clamp(Stamina + (sprint ? -25f : 19f) * deltaTime, 0f, MaxStamina);
             if (Stamina <= 0f) sprintExhausted = true;
             Vector3 movement = Vector3.ClampMagnitude(input, 1f) * (sprint ? runSpeed : walkSpeed);
-            if (controller.isGrounded)
+            bool grounded = controller.isGrounded;
+            Vector3 feet = FeetPosition;
+            if (grounded)
             {
                 usedAirJump = false;
                 if (fallSpeed < 0f) fallSpeed = -1f;
             }
-            if (Input.GetKeyDown(KeyCode.Space) && (controller.isGrounded || (HasDoubleJump && !usedAirJump)))
+            if (jump && (grounded || (HasDoubleJump && !usedAirJump)))
             {
-                usedAirJump = !controller.isGrounded;
+                usedAirJump = !grounded;
                 fallSpeed = usedAirJump ? 5.55f : 5.10f;
+                if (usedAirJump) Tutorials.Advance(TutorialId.DoubleJump, 1f);
             }
-            fallSpeed += Physics.gravity.y * Time.deltaTime;
-            float acceleration = controller.isGrounded ? 34f : 18f;
-            horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, movement, acceleration * Time.deltaTime);
-            controller.Move((horizontalVelocity + Vector3.up * fallSpeed) * Time.deltaTime);
-            if (transform.position.y < -10f) Respawn();
+            fallSpeed += Physics.gravity.y * deltaTime;
+            var terrain = windCourse != null ? windCourse.Terrain : null;
+            bool wasSliding = dewwindSliding;
+            dewwindSliding = false;
+            if (terrain != null)
+            {
+                if (!jump && (grounded || wasSliding) && terrain.TrySlide(feet, input, wasSliding, out var slide))
+                {
+                    dewwindSliding = true;
+                    movement = slide;
+                    fallSpeed = Mathf.Min(fallSpeed, -3.7f);
+                }
+                movement += terrain.WindAt(feet, !grounded || jump, now);
+            }
+            if (shellway != null) movement += shellway.CurrentAt(feet, now);
+            bool gliding = HasWindGlide && !grounded && !dewwindSliding && holdJump && fallSpeed < -WindGlideFallSpeed;
+            if (gliding) fallSpeed = -WindGlideFallSpeed;
+            float acceleration = grounded ? 34f : 18f;
+            horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, movement, acceleration * deltaTime);
+            controller.Move((horizontalVelocity + canyonPush + Vector3.up * fallSpeed) * deltaTime);
+            canyonPush = Vector3.MoveTowards(canyonPush, Vector3.zero, deltaTime * 16f);
+            float feetHeight = controller.bounds.min.y;
+            if (shellway != null && shellway.TryGetFloodRestart(FeetPosition, now, out var dryGround))
+            {
+                if (dryGround.HasValue) MoveToFeet(dryGround.Value);
+                else Respawn();
+                return;
+            }
+            if (GameManager.Instance != null &&
+                GameManager.Instance.CheckFrontierCrossing(FeetPosition, controller.isGrounded, out var routeLanding))
+            {
+                MoveToFeet(routeLanding);
+                return;
+            }
+            if (shellway != null) shellway.ObserveFeet(FeetPosition);
+            if (controller.isGrounded)
+            {
+                if (HasDoubleJump) windCourse?.CheckSummit(FeetPosition, now);
+                inkTrail?.Record(FeetPosition, transform.forward, now);
+            }
+            showingWindGlide = gliding && !controller.isGrounded && feetHeight < feet.y;
+            if (gliding)
+            {
+                // Only count descent that happened, including the partial frame before landing.
+                float glideSeconds = Mathf.Clamp((feet.y - feetHeight) / WindGlideFallSpeed, 0f, deltaTime);
+                Tutorials.Advance(TutorialId.WindGlide, glideSeconds);
+            }
+            if (windCourse != null && windCourse.BelowSea(feetHeight))
+            {
+                if (windCourse.TryGetCoastRestart(transform.position, out var restartFeet))
+                {
+                    MoveToFeet(restartFeet);
+                }
+                else Respawn();
+            }
+            else if (transform.position.y < -10f) Respawn();
         }
 
-        public void IncreaseHealth() => Health = MaxHealth += 25f;
-        public void IncreaseStamina() => Stamina = MaxStamina += 25f;
-        public void EnableDoubleJump() => HasDoubleJump = true;
+        internal int HealthUpgradeLevel { get; private set; }
+        internal int StaminaUpgradeLevel { get; private set; }
+        public void IncreaseHealth()
+        {
+            if (HealthUpgradeLevel >= 3) return;
+            HealthUpgradeLevel++;
+            Health = MaxHealth += 25f;
+        }
+
+        public void IncreaseStamina()
+        {
+            if (StaminaUpgradeLevel >= 3) return;
+            StaminaUpgradeLevel++;
+            Stamina = MaxStamina += 25f;
+        }
+        public void EnableDoubleJump()
+        {
+            HasDoubleJump = true;
+            Tutorials.Begin(TutorialId.DoubleJump, "더블 점프", "SPACE → SPACE",
+                "공중에서 SPACE를 다시 눌러 점프하세요.", 1f);
+        }
+
+        internal bool MeetAirPouch()
+        {
+            if (HasWindGlide) return false;
+            HasWindGlide = true;
+            Tutorials.Begin(TutorialId.WindGlide, "바람 타기", "SPACE",
+                "공중에서 길게 누르면\n천천히 내려와요.", 2f);
+            return true;
+        }
+
+        bool TryMeadowInteraction()
+        {
+            if (AimTarget.GetComponentInParent<MoonmistLandmark>() is MoonmistLandmark landmark)
+            {
+                landmark.Use(this);
+                return true;
+            }
+            if (AimTarget.GetComponentInParent<EmberglassControl>() is EmberglassControl canyon)
+            {
+                canyon.Use(this);
+                return true;
+            }
+            if (AimTarget.GetComponentInParent<ShellwayControl>() is ShellwayControl coast)
+            {
+                coast.Use(this);
+                return true;
+            }
+            var interaction = AimTarget.GetComponentInParent<DewwindInteraction>();
+            if (interaction == null) return false;
+            interaction.Use(this);
+            return true;
+        }
+
+        internal void EnableInkTrail()
+        {
+            if (inkTrail != null) return;
+            inkTrail = new InkFootprintTrail();
+            DiscoverSlime(new ItemStack(ItemId.Slime, 1) { slimeKind = SlimeKind.FootprintInk });
+        }
+
+        internal bool LearnRockEarBrace()
+        {
+            if (HasRockEarBrace) return false;
+            HasRockEarBrace = true;
+            DiscoverSlime(new ItemStack(ItemId.Slime, 1) { slimeKind = SlimeKind.RockEar });
+            return true;
+        }
+
+        internal void TakeCanyonBlast(Vector3 away)
+        {
+            canyonPush = Vector3.ProjectOnPlane(away, Vector3.up).normalized * 7f;
+            TakeDamage(14f);
+        }
+
+        internal void SetMeadowCourse(DewwindWindCourse course, Transform arrival)
+        {
+            windCourse?.Terrain?.ObserveWindFrom(null);
+            windCourse = course;
+            InDewwind = course != null;
+            windCourse?.Terrain?.ObserveWindFrom(this);
+            spawn = InDewwind ? arrival.position : ranchSpawn;
+        }
+
+        void MoveTo(Vector3 position, Quaternion rotation)
+        {
+            controller.enabled = false;
+            transform.SetPositionAndRotation(position, rotation);
+            controller.enabled = true;
+            fallSpeed = 0f;
+            dewwindSliding = false;
+            usedAirJump = false;
+            horizontalVelocity = Vector3.zero;
+            canyonPush = Vector3.zero;
+            showingWindGlide = false;
+            windGlideVfx.Reset();
+            inkTrail?.Reset();
+            StopSuction();
+        }
 
         public void TakeDamage(float amount)
         {
+            if (amount <= 0f) return;
+            float now = Time.time;
+            if (HasRockEarBrace && now - lastDamageAt >= 20f)
+            {
+                amount *= .7f;
+                SlimeSkillFlash.EmitAt(transform, FeetPosition + Vector3.up * .72f,
+                    new Color(.55f, .48f, .65f), .32f, ref rockEarFlash);
+            }
+            lastDamageAt = now;
             Health = Mathf.Max(0f, Health - amount);
             if (Health <= 0f)
             {
@@ -199,21 +434,24 @@ namespace SlimeRancher
 
         void Respawn()
         {
-            controller.enabled = false;
-            transform.position = spawn;
-            controller.enabled = true;
-            fallSpeed = 0f;
-            horizontalVelocity = Vector3.zero;
+            MoveTo(spawn, transform.rotation);
             Health = MaxHealth;
             Stamina = MaxStamina;
-            StopSuction();
+        }
+
+        void MoveToFeet(Vector3 ground)
+        {
+            float offset = controller.height * .5f - controller.center.y + controller.skinWidth;
+            MoveTo(ground + Vector3.up * offset, transform.rotation);
+            Stamina = MaxStamina;
+            sprintExhausted = false;
         }
 
         void SelectSlot()
         {
             float wheel = Input.mouseScrollDelta.y;
             if (wheel != 0f) Inventory.SelectDelta(wheel > 0f ? -1 : 1);
-            for (int i = 0; i < Inventory.SlotCount; i++)
+            for (int i = 0; i < Inventory.Count; i++)
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
                     Inventory.Select(i);
         }
@@ -223,9 +461,21 @@ namespace SlimeRancher
             if (AimTarget != null)
             {
                 var slime = AimTarget.GetComponentInParent<SlimeAgent>();
-                if (slime != null) { GameManager.SelectSlime(slime); return; }
+                if (slime != null)
+                {
+                    if (slime.Kind == SlimeKind.DawnBell && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))
+                        BeginDawnDraft(slime);
+                    else GameManager.SelectSlime(slime);
+                    return;
+                }
                 var station = AimTarget.GetComponentInParent<WorkStation>();
-                if (station != null) { GameManager.AssignSelected(station); return; }
+                if (station != null)
+                {
+                    bool secondary = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                    if (secondary) GameManager.SetWindEchoTarget(station);
+                    else GameManager.AssignSelected(station);
+                    return;
+                }
             }
             GameManager.ClearSelection();
         }
@@ -254,7 +504,7 @@ namespace SlimeRancher
             if (Time.time < nextSuctionAt) return;
             if (suctionTarget is Component existing && existing != null)
             {
-                if (!CanReach(suctionTarget)) ReleaseSuctionTarget();
+                if (suctionTarget is not FoodItem { IsClearingSoil: true } && !CanReach(suctionTarget)) ReleaseSuctionTarget();
             }
             else suctionTarget = null;
             Vector3 hand = CameraTransform.position + CameraTransform.forward * 0.85f - CameraTransform.up * 0.12f;
@@ -360,7 +610,7 @@ namespace SlimeRancher
             if (!Input.GetMouseButtonDown(0) && Time.time < nextShotAt) return;
             // Holding the button into the sales chute speeds selling up: each throw comes a little sooner.
             var intake = AimTarget != null ? AimTarget.GetComponentInParent<ShopIntake>() : null;
-            bool selling = intake != null && intake.IsAimingIntoOpening(AimTarget);
+            bool selling = intake != null && intake.IsAimingIntoOpening(AimTarget) && Shop.CanSell(Inventory.SelectedItem);
             sellStreak = selling ? sellStreak + 1 : 0;
             float interval = selling ? Mathf.Lerp(shotInterval, 0.06f, Mathf.Clamp01(sellStreak / 14f)) : shotInterval;
             nextShotAt = Time.time + interval;
@@ -379,12 +629,46 @@ namespace SlimeRancher
             ItemStack item = Inventory.SelectedItem;
             item.count = 1;
             bool slime = item.id == ItemId.Slime;
+            bool isFood = ItemCatalog.IsFood(item.id);
+            var saleIntake = AimTarget != null ? AimTarget.GetComponentInParent<ShopIntake>() : null;
+            if (saleIntake != null && !saleIntake.IsAimingIntoOpening(AimTarget)) saleIntake = null;
+            if (slime && saleIntake != null)
+            {
+                ShotFailed("슬라임을 놓아줄 바닥을 조준하세요.");
+                return;
+            }
+
+            var station = AimTarget != null ? AimTarget.GetComponentInParent<WorkStation>() : null;
+            if (station != null && station.RefusesCraftMaterial(item))
+            {
+                if (!station.TryFindSetAsidePosition(0, slime ? .58f : .28f, out var landing))
+                {
+                    ShotFailed("제작소 옆에 물건을 놓을 공간이 필요합니다.");
+                    return;
+                }
+                if (slime)
+                {
+                    var prefab = SlimeAgent.PrefabFor(item.slimeKind);
+                    var body = prefab != null ? prefab.GetComponent<CharacterController>() : null;
+                    Vector3 floor = landing - Vector3.up * .63f;
+                    if (body == null) return;
+                    landing = floor + Vector3.up * (body.height * .5f - body.center.y + body.skinWidth + .06f);
+                    if (!SlimeAgent.HasSpawnClearance(prefab, landing)) return;
+                }
+                if (!Inventory.TryTake(item.id)) return;
+                blockedShot = false;
+                if (slime) SlimeAgent.Create(landing, item);
+                else FieldPickup.DropLoose(item, landing, Vector3.down * .35f);
+                return;
+            }
+
             float radius = slime ? 0.51f : 0.28f;
             Vector3 origin = CameraTransform.position;
             Vector3 forward = CameraTransform.forward;
             Vector3 muzzle = origin + transform.forward * (slime ? 1.15f : 0.85f) + Vector3.up * (forward.y * 0.55f);
             Vector3 offset = muzzle - origin;
-            var recipient = ItemCatalog.IsFood(item.id) && AimTarget != null ? AimTarget.GetComponentInParent<SlimeAgent>() : null;
+            var recipient = !item.playerHarvested && isFood && AimTarget != null
+                ? AimTarget.GetComponentInParent<SlimeAgent>() : null;
             if (recipient != null && aimHit.distance <= offset.magnitude + radius)
             {
                 if (!recipient.CanStartMeal)
@@ -392,7 +676,7 @@ namespace SlimeRancher
                     ShotFailed(recipient.hunger >= 100f ? "슬라임이 배가 부릅니다." : "슬라임이 한 입씩 먹고 있습니다.");
                     return;
                 }
-                var food = FoodItem.Create(muzzle - Vector3.up * 0.25f, item.id);
+                var food = FoodItem.Create(muzzle - Vector3.up * 0.25f, item);
                 if (food.TryFeed(recipient)) Inventory.TryTake(item.id);
                 else Destroy(food.gameObject);
                 return;
@@ -409,27 +693,30 @@ namespace SlimeRancher
 
             Vector3 direction = forward;
             if (AimTarget != null) direction = (aimHit.point - muzzle).normalized;
-            var saleIntake = AimTarget != null ? AimTarget.GetComponentInParent<ShopIntake>() : null;
-            if (saleIntake != null && !saleIntake.IsAimingIntoOpening(AimTarget)) saleIntake = null;
-            var depot = ItemCatalog.IsFood(item.id) && AimTarget != null ? AimTarget.GetComponentInParent<SupplyDepot>() : null;
+            var depot = isFood
+                ? SupplyDepot.FindAimedIntake(new Ray(origin, forward), AimTarget != null ? aimHit.distance : aimRange)
+                    ?? (AimTarget != null ? AimTarget.GetComponentInParent<SupplyDepot>() : null)
+                : null;
             if (!Inventory.TryTake(item.id)) return;
             blockedShot = false;
             if (slime)
             {
                 var actor = SlimeAgent.Create(slimeBase, item);
-                actor.Launch(saleIntake != null
-                    ? AimThrow(actor.PickupCenter, saleIntake.Target, launchSpeed * 0.65f)
-                    : direction * (launchSpeed * 0.65f));
+                actor.Launch(direction * (launchSpeed * 0.65f));
             }
             else
             {
                 Vector3 position = muzzle - Vector3.up * 0.25f;
-                Vector3 pickupCenter = item.id == ItemId.Carrot ? muzzle : position;
+                var food = isFood ? FoodItem.Create(position, item) : null;
+                Vector3 pickupCenter = food != null ? food.PickupCenter : position;
                 Vector3 velocity = direction * launchSpeed;
                 if (saleIntake != null) velocity = AimThrow(pickupCenter, saleIntake.Target, launchSpeed);
                 else if (depot != null) velocity = AimThrow(pickupCenter, depot.ThrowTarget, launchSpeed);
+                else if (station != null && station.TryGetIntakeTarget(item, out var target))
+                    velocity = AimThrow(pickupCenter, target, launchSpeed);
                 else if (recipient != null) velocity = AimThrow(pickupCenter, recipient.PickupCenter, launchSpeed);
-                FieldPickup.Drop(item, position, velocity);
+                if (food != null) food.Launch(velocity);
+                else FieldPickup.Drop(item, position, velocity);
             }
         }
 

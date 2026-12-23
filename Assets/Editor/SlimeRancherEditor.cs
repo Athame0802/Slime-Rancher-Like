@@ -43,12 +43,11 @@ namespace SlimeRancher.EditorTools
             FieldVisuals.Ground(ranch, "SR_Ground", new Vector3(0f, -0.5f, -8f), new Vector3(90f, 1f, 90f), "Grass");
             MakeZone(ranch, ZoneType.Grassland, new Vector3(0f, 2f, 2f), new Vector3(44f, 4f, 50f));
             MakeSlimeArea(ranch, new Vector3(0f, 0f, 9f), new Vector3(18f, 0f, 16f), ZoneType.Grassland,
-                new[] { SlimeKind.Clear, SlimeKind.Rock, SlimeKind.Clear, SlimeKind.Water, SlimeKind.Fire }, 18, 9);
+                new[] { SlimeKind.Clear, SlimeKind.Rock, SlimeKind.Pink, SlimeKind.Water, SlimeKind.Fire }, 12, 5);
             var carrots = Node(ranch, "SR_CarrotFactory", new Vector3(2f, 0f, 12f));
             var foodArea = carrots.AddComponent<SpawnArea>();
             foodArea.halfSize = new Vector3(10f, 0f, 10f);
             carrots.AddComponent<CarrotFactory>().area = foodArea;
-            for (int i = 0; i < 5; i++) CarrotItem.Create(foodArea.RandomSurfacePoint()).transform.SetParent(ranch, true);
             BuildFactory(Node(ranch, "SR_Factory", Vector3.zero).transform);
             BuildFrontiers(ranch);
             BuildPlayer(ranch);
@@ -84,57 +83,42 @@ namespace SlimeRancher.EditorTools
         static void BuildFrontiers(Transform root)
         {
             var fronts = Node(root, "SR_Frontiers", Vector3.zero).transform;
-            Region(fronts, -1, ZoneType.Beach, new Color(0.82f, 0.71f, 0.49f),
-                new Color(0.26f, 0.62f, 0.70f), new[] { SlimeKind.Water, SlimeKind.Clear });
-            Region(fronts, 1, ZoneType.Ember, new Color(0.53f, 0.26f, 0.21f),
-                new Color(0.91f, 0.35f, 0.13f), new[] { SlimeKind.Fire, SlimeKind.Rock });
+            ShellwayCoastBuilder.Build(BuildBeachFrontier(fronts));
+            EmberglassCanyonBuilder.Build(Node(fronts, "Ember", Vector3.zero).transform);
+            var factoryZone = root.Find("SR_Factory").GetComponentInChildren<Zone>();
+            EcholimeCavernBuilder.Build(fronts, factoryZone);
+            MoonmistWetlandBuilder.BuildOnFactoryLayout(fronts, factoryZone);
         }
 
-        static void Region(Transform root, int side, ZoneType type, Color floor, Color accent, SlimeKind[] species)
+        static Transform BuildBeachFrontier(Transform root)
         {
-            var parent = Node(root, type.ToString(), Vector3.zero).transform;
-            FieldVisuals.Ground(parent, "Frontier terrain", new Vector3(side * 58.75f, -0.5f, 6f), new Vector3(27.5f, 1f, 29f),
-                type == ZoneType.Beach ? "Sand" : "Basalt");
-            Solid(parent, "Cliff north", new Vector3(side * 44.5f, 2f, 23f), new Vector3(1.1f, 4f, 27.8f), floor);
-            Solid(parent, "Cliff south", new Vector3(side * 44.5f, 2f, -24.65f), new Vector3(1.1f, 4f, 54.7f), floor);
-            var gate = Node(parent, "Pass Gate", new Vector3(side * 44.5f, 0f, 6f));
+            var parent = Node(root, "Beach", Vector3.zero).transform;
+            var floor = new Color(.82f, .71f, .49f);
+            FieldVisuals.Ground(parent, "Frontier terrain", new Vector3(-58.75f, -.5f, 6f), new Vector3(27.5f, 1f, 29f), "Sand");
+            Solid(parent, "Cliff north", new Vector3(-44.5f, 2f, 23f), new Vector3(1.1f, 4f, 27.8f), floor);
+            Solid(parent, "Cliff south", new Vector3(-44.5f, 2f, -24.65f), new Vector3(1.1f, 4f, 54.7f), floor);
+            var gate = Node(parent, "Pass Gate", new Vector3(-44.5f, 0f, 6f));
             gate.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
-            gate.AddComponent<RegionGate>().destination = type;
-            MakeZone(parent, type, new Vector3(side * 59f, 2.7f, 6f), new Vector3(28.8f, 5.4f, 29f));
-            MakeSlimeArea(parent, new Vector3(side * 58.5f, 0f, 6f), new Vector3(9.8f, 0f, 10.4f),
-                type, species, 10, 4);
+            gate.AddComponent<RegionGate>().destination = ZoneType.Beach;
+            MakeZone(parent, ZoneType.Beach, new Vector3(-59f, 2.7f, 6f), new Vector3(28.8f, 5.4f, 29f));
+            MakeSlimeArea(parent, new Vector3(-58.5f, 0f, 6f), new Vector3(9.8f, 0f, 10.4f),
+                ZoneType.Beach, new[] { SlimeKind.Water, SlimeKind.Clear }, 7, 2);
 
-            if (type == ZoneType.Beach)
+            FieldVisuals.Primitive("Sea", PrimitiveType.Cube, parent, new Vector3(8f, .28f, 37f),
+                new Vector3(-75.9f, -.36f, 6f), new Color(.26f, .62f, .70f));
+            for (int i = 0; i < 7; i++)
             {
-                FieldVisuals.Primitive("Sea", PrimitiveType.Cube, parent, new Vector3(8f, 0.28f, 37f),
-                    new Vector3(side * 75.9f, -0.36f, 6f), accent);
-                for (int i = 0; i < 7; i++)
-                {
-                    float z = -7f + i * 4.1f;
-                    FieldVisuals.Primitive("Surf", PrimitiveType.Cube, parent, new Vector3(0.23f, 0.02f, 2.3f),
-                        new Vector3(side * 72.2f, -0.21f, z), Color.white, new Vector3(0f, i * 14f, 0f));
-                    FieldVisuals.Primitive("Shell", PrimitiveType.Sphere, parent, new Vector3(0.56f, 0.26f, 0.37f),
-                        new Vector3(side * (61f + 1.8f * (i % 4)), 0.04f, z), new Color(0.98f, 0.78f, 0.68f));
-                }
-            }
-            else
-            {
-                for (int i = 0; i < 5; i++)
-                {
-                    var spot = Node(parent, "Heat Vent", new Vector3(54f + i * 3.5f, 0f, -5.8f + (i % 3) * 8.1f));
-                    spot.AddComponent<HeatVent>();
-                    FieldVisuals.Primitive("Lava pool", PrimitiveType.Cylinder, spot.transform, new Vector3(3.7f, 0.04f, 3.7f),
-                        new Vector3(0f, 0.02f, 0f), accent);
-                    FieldVisuals.Primitive("Vent glow", PrimitiveType.Cylinder, spot.transform, new Vector3(1.8f, 0.03f, 1.8f),
-                        new Vector3(0f, 0.055f, 0f), new Color(1f, 0.67f, 0.18f));
-                }
+                float z = -7f + i * 4.1f;
+                FieldVisuals.Primitive("Surf", PrimitiveType.Cube, parent, new Vector3(.23f, .02f, 2.3f),
+                    new Vector3(-72.2f, -.21f, z), Color.white, new Vector3(0f, i * 14f, 0f));
+                FieldVisuals.Primitive("Shell", PrimitiveType.Sphere, parent, new Vector3(.56f, .26f, .37f),
+                    new Vector3(-(61f + 1.8f * (i % 4)), .04f, z), new Color(.98f, .78f, .68f));
             }
             for (int i = 0; i < 9; i++)
-            {
-                var stone = type == ZoneType.Ember ? new Color(0.27f, 0.21f, 0.23f) : new Color(0.63f, 0.57f, 0.46f);
-                FieldVisuals.Primitive("Weathered stone", PrimitiveType.Sphere, parent, new Vector3(1.6f, 0.86f + i % 3, 1.5f),
-                    new Vector3(side * (50f + (i % 5) * 4.2f), 0.27f, i < 5 ? 18.7f : -6.7f), stone, Vector3.zero, true);
-            }
+                FieldVisuals.Primitive("Weathered stone", PrimitiveType.Sphere, parent, new Vector3(1.6f, .86f + i % 3, 1.5f),
+                    new Vector3(-(50f + (i % 5) * 4.2f), .27f, i < 5 ? 18.7f : -6.7f),
+                    new Color(.63f, .57f, .46f), Vector3.zero, true);
+            return parent;
         }
 
         static GameObject Node(Transform parent, string name, Vector3 position)

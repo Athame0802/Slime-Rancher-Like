@@ -11,6 +11,7 @@ Shader "SlimePrototype/Crowd"
         _SlimeMouth("Mouth center", Vector) = (0,0.344,0,0)
         _SlimeExpression("Face, blink, chew and animation phase", Vector) = (1,1,0,0)
         _SlimeSurface("Jelly finish, gloss, light detail and silhouette", Vector) = (0,0.85,1,1)
+        [HideInInspector] _SlimeMarking("Accent color and marking", Color) = (1,1,1,0)
         [Header(Pastel Jelly)]
         [NoScaleOffset] _BrushMap("Brush Texture (R)", 2D) = "gray" {}
         _BrushStrength("Brush Strength", Range(0,1)) = 0.15
@@ -43,6 +44,7 @@ Shader "SlimePrototype/Crowd"
             float _BrushScale;
             half _TransparentShadowStrength, _ZWrite;
         CBUFFER_END
+        float4x4 _SlimeBodyWorldToLocal;
 
         // Deliberately use classic GPU instancing, not the SRP Batcher: all slimes share
         // one mesh per LOD and one material, with only these small per-instance values.
@@ -56,12 +58,14 @@ Shader "SlimePrototype/Crowd"
             UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeMouth)
             UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeExpression)
             UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeSurface)
+            UNITY_DEFINE_INSTANCED_PROP(float4, _SlimeMarking)
         UNITY_INSTANCING_BUFFER_END(Slime)
         #define SLIME(prop) UNITY_ACCESS_INSTANCED_PROP(Slime, prop)
 
         struct Attributes
         {
             float4 positionOS : POSITION;
+            float3 normalOS : NORMAL;
             UNITY_VERTEX_INPUT_INSTANCE_ID
         };
         struct Varyings
@@ -96,6 +100,24 @@ Shader "SlimePrototype/Crowd"
             normal = ContourNormal(y,radial,radius,contour,shape,scale,bend,pull);
         }
 
+        float3 JellyMeshRest(float3 positionWS)
+        {
+            float3 bodyPosition = mul(_SlimeBodyWorldToLocal, float4(positionWS,1)).xyz;
+            float3 scale = SLIME(_SlimeScale).xyz;
+            float3 bend = SLIME(_SlimeBend).xyz;
+            float3 pull = SLIME(_SlimePull).xyz;
+
+            // Invert the body's height deformation to keep the pigment aligned across the join.
+            float a = bend.y + 0.9 * pull.y;
+            float b = scale.y - 1.55 * pull.y;
+            float h = bodyPosition.y - 0.9 * pull.y;
+            float y = saturate(2 * h / max(0.001, b + sqrt(max(0, b*b + 4*a*h))));
+            float low = 1 - y;
+            float radialScale = scale.x * (1 + scale.z * low * low);
+            float2 radial = (bodyPosition.xz - bend.xz * y*y - pull.xz * (0.25*y + 0.9*low*low)) / radialScale;
+            return float3(radial.x, y, radial.y);
+        }
+
         Varyings Vert(Attributes input)
         {
             Varyings output = (Varyings)0;
@@ -103,8 +125,15 @@ Shader "SlimePrototype/Crowd"
             UNITY_TRANSFER_INSTANCE_ID(input, output);
             UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
             float3 position, normal;
-            SlimeVertex(input.positionOS.xyz, output.restOS, position, normal);
+            bool jellyMesh = SLIME(_SlimeScale).w > 0.5;
+            if (jellyMesh)
+            {
+                position = input.positionOS.xyz;
+                normal = input.normalOS;
+            }
+            else SlimeVertex(input.positionOS.xyz, output.restOS, position, normal);
             VertexPositionInputs positions = GetVertexPositionInputs(position);
+            if (jellyMesh) output.restOS = JellyMeshRest(positions.positionWS);
             output.positionCS = positions.positionCS;
             output.positionWS = positions.positionWS;
             output.normalWS = TransformObjectToWorldNormal(normal);
@@ -120,6 +149,7 @@ Shader "SlimePrototype/Crowd"
         {
             UNITY_SETUP_INSTANCE_ID(input);
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+            bool jellyMesh = SLIME(_SlimeScale).w > 0.5;
             half3 normal = normalize(input.normalWS);
             float2 uv = float2(input.restOS.x * (0.6 / SLIME(_SlimeShape).x), input.restOS.y);
             float pixel = clamp(max(length(ddx(uv)),length(ddy(uv)))*0.57,0.0007,0.020);
@@ -129,21 +159,33 @@ Shader "SlimePrototype/Crowd"
             half facing = saturate(dot(normal, lighting.viewDirectionWS));
             half3 restNormal = SafeNormalize(input.restOS - float3(0,0.50,0));
             half brush = PastelBrush(TEXTURE2D_ARGS(_BrushMap, sampler_BrushMap), input.restOS * _BrushScale, restNormal);
-            half3 pigment = JellyPigment(input.restOS, baseColor.rgb) * (1 + (brush - 0.5h) * _BrushStrength);
+            half3 tint = baseColor.rgb;
+            if (!jellyMesh)
+                tint = MarkedJellyTint(input.restOS, uv, pixel, tint, SLIME(_SlimeMarking));
+            half3 pigment = JellyPigment(input.restOS, tint) * (1 + (brush - 0.5h) * _BrushStrength);
             half smoothness = saturate(lerp(0.30h, 0.88h, surface.y) + (brush - 0.5h) * _BrushStrength * 0.42h);
 
             PastelScattering scatter;
-            scatter.tint = lerp(_TransmissionTint.rgb, baseColor.rgb, 0.33h);
+            scatter.tint = lerp(_TransmissionTint.rgb, tint, 0.33h);
             scatter.strength = _ScatterStrength * (surface.x == 4 ? 0.30h : 1.0h);
             scatter.opticalDepth = _OpticalDepth * lerp(0.20h, 1.0h, facing);
             // The deformed body has an approximate chord length proportional to its world-space diameter.
             float3 scaleOS = SLIME(_SlimeScale).xyz;
             float diameterOS = max(SLIME(_SlimeShape).x * 2 * scaleOS.x, scaleOS.y);
-            scatter.shadowTravel = 1.13 * diameterOS * length(TransformObjectToWorldDir(float3(0,1,0), false));
+            float worldScale = jellyMesh ? rcp(length(_SlimeBodyWorldToLocal[1].xyz))
+                : length(TransformObjectToWorldDir(float3(0,1,0), false));
+            scatter.shadowTravel = 1.13 * diameterOS * worldScale;
             half3 color = PastelPBR(lighting, pigment, 0, smoothness, scatter, surface.z > 0.5h);
             half opacity;
-            PaintJelly(input.restOS,uv,pixel,facing,baseColor,surface.xy,(int)surface.w,color,opacity);
-            PaintFace(input.restOS,uv,pixel,color,opacity);
+            float3 paint = input.restOS;
+            if (jellyMesh) paint.z = -1;
+            PaintJelly(paint,uv,pixel,facing,baseColor,surface.xy,(int)surface.w,color,opacity);
+            if (!jellyMesh && SLIME(_SlimeMarking).a == 7)
+            {
+                half2 lights = FireflyLights(input.restOS,uv,pixel);
+                color += SLIME(_SlimeMarking).rgb * (lights.x * .30h + lights.y * .57h);
+            }
+            if (!jellyMesh) PaintFace(input.restOS,uv,pixel,color,opacity);
             return half4(MixFog(color,input.fog),opacity);
         }
 

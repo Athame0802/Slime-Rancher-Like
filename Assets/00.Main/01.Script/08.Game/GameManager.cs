@@ -12,6 +12,7 @@ namespace SlimeRancher
         public int Money { get; private set; }
         public SlimeAgent SelectedSlime { get; private set; }
         public StockPoint TransportSource { get; private set; }
+        internal int Outing { get; private set; }
 
         public event Action<int> MoneyChanged;
         public event Action<bool> WorkModeChanged;
@@ -19,8 +20,10 @@ namespace SlimeRancher
         public event Action<string> MessageChanged;
 
         readonly HashSet<ZoneType> passes = new HashSet<ZoneType>();
+        readonly HashSet<ZoneType> visited = new HashSet<ZoneType>();
         Zone[] zones;
         Zone factory;
+        FrontierRoutes frontierRoutes;
 
         void Awake()
         {
@@ -35,12 +38,29 @@ namespace SlimeRancher
         void Start()
         {
             var ranch = GameObject.Find("SR_Rancher");
+            var frontiers = GameObject.Find("SR_Frontiers");
+            frontierRoutes = new FrontierRoutes(ranch != null ? ranch.transform : null,
+                frontiers != null ? frontiers.transform : null);
             if (ranch != null) WorkshopAssets.DressMap(ranch.transform);
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.F8)) AddMoney(1000);
+        }
+#endif
+
         void OnDestroy()
         {
+            frontierRoutes?.Dispose();
             if (Instance == this) Instance = null;
+        }
+
+        internal bool CheckFrontierCrossing(Vector3 feet, bool grounded, out Vector3 recovery)
+        {
+            recovery = default;
+            return frontierRoutes != null && frontierRoutes.CheckCrossings(feet, grounded, out recovery);
         }
 
         public static void AddMoney(int amount)
@@ -58,6 +78,9 @@ namespace SlimeRancher
         }
 
         public static bool HasPass(ZoneType zone) => Instance != null && Instance.passes.Contains(zone);
+        internal static bool HasVisited(ZoneType zone) => Instance != null && Instance.visited.Contains(zone);
+        internal static bool HasRegion(ZoneType type) => Instance != null &&
+            Array.Exists(Instance.zones, zone => zone != null && zone.ZoneType == type);
 
         public static void Unlock(ZoneType zone)
         {
@@ -69,7 +92,9 @@ namespace SlimeRancher
 
         public static string ZoneName(ZoneType type) => type switch
         {
-            ZoneType.Factory => "공장", ZoneType.Beach => "해변", ZoneType.Ember => "화염 지대", _ => "초원"
+            ZoneType.Factory => "공장", ZoneType.Beach => "조개물길 해안", ZoneType.Ember => "잔불유리 협곡",
+            ZoneType.Echolime => "울림석회 동굴", ZoneType.Dewwind => "이슬바람 초지",
+            ZoneType.Wetland => "달안개 습지", _ => "초원"
         };
 
         public void UpdatePlayerZone(Vector3 position)
@@ -77,11 +102,18 @@ namespace SlimeRancher
             ZoneType next = ZoneType.Grassland;
             foreach (var zone in zones)
             {
+                if (zone == null) continue;
                 if (zone.ZoneType == ZoneType.Grassland || !zone.Contains(position)) continue;
+                if (zone.ZoneType is ZoneType.Beach or ZoneType.Ember or ZoneType.Echolime or ZoneType.Wetland)
+                {
+                    if (!HasPass(zone.ZoneType)) continue;
+                    visited.Add(zone.ZoneType);
+                }
                 next = zone.ZoneType;
                 break;
             }
             if (PlayerZone == next) return;
+            if (PlayerZone == ZoneType.Factory && next != ZoneType.Factory) Outing++;
             PlayerZone = next;
             if (next != ZoneType.Factory && IsWorkMode) SetWorkMode(false);
 
@@ -131,6 +163,34 @@ namespace SlimeRancher
             ClearSelection();
             Instance.OrderAccepted?.Invoke();
 
+        }
+
+        internal static void SetWindEchoTarget(WorkStation station)
+        {
+            if (Instance == null || !Instance.IsWorkMode) return;
+            var slime = Instance.SelectedSlime;
+            if (slime == null || slime.Kind != SlimeKind.Windseed || slime.Station == null)
+            {
+                ShowMessage("작업 중인 바람씨앗 슬라임을 먼저 선택하세요.");
+                return;
+            }
+            if (station == slime.Station)
+            {
+                slime.SetEchoStation(null);
+                ShowMessage("바람 분신의 보조 작업장을 해제했습니다.");
+            }
+            else
+            {
+                if (station == null || !station.IsReady || !station.HasRequiredSkill(slime) || station.Assigned >= station.WorkerCapacity)
+                {
+                    ShowMessage("필요 스탯을 갖추고 빈자리가 있는 보조 작업장을 고르세요.");
+                    return;
+                }
+                slime.SetEchoStation(station);
+                ShowMessage(station.StockName + "에 바람 분신을 연결했습니다.");
+            }
+            ClearSelection();
+            Instance.OrderAccepted?.Invoke();
         }
 
         public static void SetTransportPoint(StockPoint point)

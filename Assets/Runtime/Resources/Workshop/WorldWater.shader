@@ -1,0 +1,73 @@
+Shader "SlimeRancher/World Water"
+{
+    Properties
+    {
+        _Tint ("Water tint", Color) = (.18, .53, .68, 1)
+        _Waves ("Wave strength", Range(0, 1)) = 1
+        _LocalOpacity ("Opacity", Range(0, 1)) = 1
+        [HideInInspector] _Tide ("Coast center and tide", Vector) = (0, 0, 0, 0)
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent-20" "RenderType"="Transparent" }
+        Pass
+        {
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite Off
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex Vertex
+            #pragma fragment Fragment
+            #pragma multi_compile_fog
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+            half4 _Tint;
+            float4 _Tide;
+            half _Waves;
+                half _LocalOpacity;
+            CBUFFER_END
+
+            struct Attributes { float4 positionOS : POSITION; };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 world : TEXCOORD0;
+                float fog : TEXCOORD1;
+                float eyeDepth : TEXCOORD2;
+            };
+
+            Varyings Vertex(Attributes input)
+            {
+                Varyings output;
+                output.world = TransformObjectToWorld(input.positionOS.xyz);
+                float distanceToCoast = distance(output.world.xz, _Tide.xy);
+                output.world.y += _Tide.z * (1.0 - smoothstep(66.0, 119.0, distanceToCoast)) * _Tide.w;
+                output.positionCS = TransformWorldToHClip(output.world);
+                output.eyeDepth = -TransformWorldToView(output.world).z;
+                output.fog = ComputeFogFactor(output.positionCS.z);
+                return output;
+            }
+
+            half4 Fragment(Varyings input) : SV_Target
+            {
+                float2 screen = GetNormalizedScreenSpaceUV(input.positionCS);
+                float sceneDepth = LinearEyeDepth(SampleSceneDepth(screen), _ZBufferParams);
+                float shallows = max(0.0, sceneDepth - input.eyeDepth);
+                float phase = _Time.y;
+                float a = dot(input.world.xz, float2(.69, .44)) + phase * .72;
+                float b = dot(input.world.xz, float2(-.36, 1.07)) - phase * 1.05;
+                float ripple = sin(a) * .6 + sin(b) * .4;
+                float fresnel = pow(1.0 - saturate(abs(normalize(_WorldSpaceCameraPos - input.world).y)), 4.0);
+                float shore = 1.0 - smoothstep(.05, .85, shallows);
+                float crest = smoothstep(.72, .96, ripple) * (.11 + shore * .36) * _Waves;
+                half3 color = lerp(_Tint.rgb * .73, _Tint.rgb * 1.18 + half3(.08, .13, .10),
+                    saturate(shore * .8 + fresnel * .48 + ripple * .08));
+                color = lerp(color, half3(.78, .96, .92), saturate(crest + shore * .38));
+                return half4(MixFogColor(color, unity_FogColor.rgb, input.fog), lerp(.88, .65, shore) * _LocalOpacity);
+            }
+            ENDHLSL
+        }
+    }
+}

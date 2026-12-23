@@ -1,0 +1,281 @@
+fileFormatVersion: 2
+guid: 62564d8e80be4ab4c928687f7c617035
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Amber
+    second: {fileID: -5484713317302196077, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_AmberPale
+    second: {fileID: 236068871344613963, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Banner
+    second: {fileID: -853855534207589393, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_BannerFold
+    second: {fileID: 8298235106131447718, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Copper
+    second: {fileID: -8563485121850512836, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_CopperLight
+    second: {fileID: 8220750477509301905, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_CopperShade
+    second: {fileID: -2088092821440599784, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Coral
+    second: {fileID: 5985885311805607036, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_CoralPale
+    second: {fileID: -2501319784520829639, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Float
+    second: {fileID: -6837716395512615820, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_FloatIvory
+    second: {fileID: -2233376615707059264, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_FloatShade
+    second: {fileID: -6915089725720431751, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Foxglove
+    second: {fileID: 7683810589684877353, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Green
+    second: {fileID: 4017353845572417446, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_GreenPale
+    second: {fileID: 7164484483428740124, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Handle
+    second: {fileID: 5757743003086347494, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_HandleLight
+    second: {fileID: -7307061293015880296, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_LampBronze
+    second: {fileID: 8528568633800858567, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_LampCore
+    second: {fileID: 80662651448972924, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_LampFrame
+    second: {fileID: 4921138578731570368, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_LampGlass
+    second: {fileID: 4975934459285454818, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_LampGlow
+    second: {fileID: 7249117205614477879, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Oxide
+    second: {fileID: -4319979206758405149, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Pea
+    second: {fileID: 3619338229661845247, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Pod
+    second: {fileID: -9067245095636070148, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_PodLight
+    second: {fileID: -3079979775216645745, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_PodShade
+    second: {fileID: 2016314340391633780, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Stem
+    second: {fileID: 2100000, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Tag
+    second: {fileID: -3001748164694224153, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Tape
+    second: {fileID: -6950393610881782782, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_TapeFold
+    second: {fileID: -2967472871257372981, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_TapeLight
+    second: {fileID: 8990669794564984052, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_Thread
+    second: {fileID: -473438108565881649, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WetSlime_ThreadShade
+    second: {fileID: 2503962353906702426, guid: cb99e686f75ae76489a51a201ab2415b, type: 2}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 1
+    importLights: 1
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  referencedClips: []
+  importAnimation: 0
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 2
+  humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

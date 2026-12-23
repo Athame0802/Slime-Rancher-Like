@@ -1,0 +1,178 @@
+{
+  "colors": [
+    {
+      "name": "Echolime_Slate",
+      "hex": "#444957",
+      "roughness": 0.86,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_SlatePale",
+      "hex": "#636575",
+      "roughness": 0.81,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Shale",
+      "hex": "#4C5264",
+      "roughness": 0.92,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Chalk",
+      "hex": "#C8BAA9",
+      "roughness": 0.83,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Cream",
+      "hex": "#E7D6BC",
+      "roughness": 0.78,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Flint",
+      "hex": "#8F818C",
+      "roughness": 0.85,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Lilac",
+      "hex": "#A27EA9",
+      "roughness": 0.79,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_PaleLilac",
+      "hex": "#C5ACC4",
+      "roughness": 0.72,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Rim",
+      "hex": "#E4CEAE",
+      "roughness": 0.58,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_WetStone",
+      "hex": "#4D626F",
+      "roughness": 0.53,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Turquoise",
+      "hex": "#60A8AC",
+      "roughness": 0.45,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Pool",
+      "hex": "#327E91",
+      "roughness": 0.28,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_ChalkFloor",
+      "hex": "#AA9D9A",
+      "roughness": 0.85,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_LowerFloor",
+      "hex": "#6E6C78",
+      "roughness": 0.89,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_CaveFloor",
+      "hex": "#938591",
+      "roughness": 0.83,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_PurpleCrystal",
+      "hex": "#927BD4",
+      "roughness": 0.31,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_PurpleTip",
+      "hex": "#D6B9FF",
+      "roughness": 0.27,
+      "emission": 0.19
+    },
+    {
+      "name": "Echolime_BlueCrystal",
+      "hex": "#79CDD8",
+      "roughness": 0.31,
+      "emission": 0.14
+    },
+    {
+      "name": "Echolime_IvoryCrystal",
+      "hex": "#F6DFC3",
+      "roughness": 0.25,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_IvoryTip",
+      "hex": "#FFF3D8",
+      "roughness": 0.26,
+      "emission": 0.22
+    },
+    {
+      "name": "Echolime_AmberCrystal",
+      "hex": "#E6A75D",
+      "roughness": 0.36,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_AmberTip",
+      "hex": "#FFE39D",
+      "roughness": 0.33,
+      "emission": 0.26
+    },
+    {
+      "name": "Echolime_Iron",
+      "hex": "#554C5B",
+      "roughness": 0.53,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Rust",
+      "hex": "#A56850",
+      "roughness": 0.77,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Wood",
+      "hex": "#8D685B",
+      "roughness": 0.83,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_WoodEdge",
+      "hex": "#C99C79",
+      "roughness": 0.69,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Moss",
+      "hex": "#749484",
+      "roughness": 0.79,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_MossLight",
+      "hex": "#ADC39C",
+      "roughness": 0.74,
+      "emission": 0
+    },
+    {
+      "name": "Echolime_Soil",
+      "hex": "#665367",
+      "roughness": 0.86,
+      "emission": 0
+    }
+  ]
+}

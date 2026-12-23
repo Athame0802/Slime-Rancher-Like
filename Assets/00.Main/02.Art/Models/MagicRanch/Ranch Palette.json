@@ -1,0 +1,148 @@
+{
+  "colors": [
+    {
+      "name": "Ranch_Cream",
+      "hex": "F3E4C9",
+      "roughness": 0.42,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Porcelain",
+      "hex": "FFEDD0",
+      "roughness": 0.26,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Jade",
+      "hex": "347C67",
+      "roughness": 0.32,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_JadeDark",
+      "hex": "24594D",
+      "roughness": 0.41,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Mint",
+      "hex": "ABD2B5",
+      "roughness": 0.31,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_MintLight",
+      "hex": "C2DEC5",
+      "roughness": 0.32,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Honey",
+      "hex": "E8B774",
+      "roughness": 0.43,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_HoneyLight",
+      "hex": "F4CF93",
+      "roughness": 0.45,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_HoneyShade",
+      "hex": "C69355",
+      "roughness": 0.48,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Brass",
+      "hex": "EAB957",
+      "roughness": 0.31,
+      "metallic": 0.5
+    },
+    {
+      "name": "Ranch_Grass",
+      "hex": "8EAE53",
+      "roughness": 0.84,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Leaf",
+      "hex": "80AC4F",
+      "roughness": 0.5,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_LeafLight",
+      "hex": "A4C467",
+      "roughness": 0.45,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_LeafDark",
+      "hex": "638E42",
+      "roughness": 0.53,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Soil",
+      "hex": "866748",
+      "roughness": 0.79,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Stone",
+      "hex": "CDB89A",
+      "roughness": 0.64,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_StoneLight",
+      "hex": "DECBB0",
+      "roughness": 0.61,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Hay",
+      "hex": "F5CD77",
+      "roughness": 0.62,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_HayDeep",
+      "hex": "D6A450",
+      "roughness": 0.64,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Terracotta",
+      "hex": "CB8865",
+      "roughness": 0.55,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Water",
+      "hex": "6BDADE",
+      "roughness": 0.13,
+      "metallic": 0.08
+    },
+    {
+      "name": "Ranch_WaterLight",
+      "hex": "AAF1E8",
+      "roughness": 0.26,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Globe",
+      "hex": "CFDE9C",
+      "roughness": 0.28,
+      "metallic": 0
+    },
+    {
+      "name": "Ranch_Interior",
+      "hex": "674E36",
+      "roughness": 0.83,
+      "metallic": 0
+    }
+  ]
+}

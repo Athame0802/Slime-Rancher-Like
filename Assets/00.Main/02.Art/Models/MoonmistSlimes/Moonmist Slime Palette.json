@@ -1,0 +1,208 @@
+{
+  "colors": [
+    {
+      "name": "WetSlime_Stem",
+      "hex": "#557D68",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Green",
+      "hex": "#8FC376",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_GreenPale",
+      "hex": "#C3DA8B",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Amber",
+      "hex": "#EBC06C",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_AmberPale",
+      "hex": "#FFF1AA",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Coral",
+      "hex": "#D96F72",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_CoralPale",
+      "hex": "#F4AB8B",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Foxglove",
+      "hex": "#6F98A5",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Banner",
+      "hex": "#568B83",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_BannerFold",
+      "hex": "#396A70",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Thread",
+      "hex": "#EAD2A3",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_ThreadShade",
+      "hex": "#B78C6F",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Tag",
+      "hex": "#D3A76B",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Tape",
+      "hex": "#EFD8A1",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_TapeLight",
+      "hex": "#F9EDC8",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_TapeFold",
+      "hex": "#BC9869",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Float",
+      "hex": "#F2A557",
+      "roughness": 0.42,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_FloatShade",
+      "hex": "#DA704E",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_FloatIvory",
+      "hex": "#F9DC9A",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Handle",
+      "hex": "#465D79",
+      "roughness": 0.42,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_HandleLight",
+      "hex": "#6D8BA0",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Pod",
+      "hex": "#A7BF7B",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_PodShade",
+      "hex": "#76966C",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_PodLight",
+      "hex": "#CAD29B",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Pea",
+      "hex": "#CBD38D",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_Copper",
+      "hex": "#D58B67",
+      "roughness": 0.42,
+      "metallic": 0.26
+    },
+    {
+      "name": "WetSlime_Oxide",
+      "hex": "#79938C",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_CopperLight",
+      "hex": "#F0B785",
+      "roughness": 0.42,
+      "metallic": 0.26
+    },
+    {
+      "name": "WetSlime_CopperShade",
+      "hex": "#9D605A",
+      "roughness": 0.42,
+      "metallic": 0.26
+    },
+    {
+      "name": "WetSlime_LampFrame",
+      "hex": "#768676",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_LampBronze",
+      "hex": "#CF9C62",
+      "roughness": 0.42,
+      "metallic": 0.26
+    },
+    {
+      "name": "WetSlime_LampGlass",
+      "hex": "#B6DEB6",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_LampCore",
+      "hex": "#FFF1A3",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "WetSlime_LampGlow",
+      "hex": "#FDE793",
+      "roughness": 0.74,
+      "metallic": 0
+    }
+  ]
+}

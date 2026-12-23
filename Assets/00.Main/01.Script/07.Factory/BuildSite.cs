@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SlimeRancher
 {
-    public enum BuildKind { Farm, Quarry, Smelter, Laundry, Supply, Storage, Shop }
+    public enum BuildKind { Farm, Quarry, Smelter, Laundry, Supply, Storage, Shop, Ranch, Crafting }
 
     public sealed class BuildSite : MonoBehaviour
     {
@@ -14,13 +14,16 @@ namespace SlimeRancher
         public static int CostOf(BuildKind kind) => kind switch
         {
             BuildKind.Farm => 30, BuildKind.Quarry => 35, BuildKind.Smelter => 45,
-            BuildKind.Laundry => 40, BuildKind.Supply => 15, BuildKind.Storage => 15, _ => 20
+            BuildKind.Laundry => 40, BuildKind.Supply => 15, BuildKind.Storage => 15, BuildKind.Ranch => 45,
+            BuildKind.Crafting => 50, _ => 20
         };
 
         public static string NameOf(BuildKind kind) => kind switch
         {
             BuildKind.Supply => "배급소", BuildKind.Storage => "보관 상자",
-            BuildKind.Shop => "상점", _ => WorkStation.NameOf((StationKind)kind)
+            BuildKind.Shop => "상점", BuildKind.Ranch => WorkStation.NameOf(StationKind.Ranch),
+            BuildKind.Crafting => WorkStation.NameOf(StationKind.Crafting),
+            _ => WorkStation.NameOf((StationKind)kind)
         };
 
         void Start()
@@ -55,6 +58,16 @@ namespace SlimeRancher
                 GameManager.ShowMessage("마법 농장 모델을 불러올 수 없습니다.");
                 return false;
             }
+            if (selection == BuildKind.Ranch && MagicRanchVisuals.Prefab == null)
+            {
+                GameManager.ShowMessage("마법 목장 모델을 불러올 수 없습니다.");
+                return false;
+            }
+            if (selection == BuildKind.Crafting && CraftingWorkshopVisuals.Prefab == null)
+            {
+                GameManager.ShowMessage("제작소 모델을 불러올 수 없습니다.");
+                return false;
+            }
             if (!GameManager.TrySpend(CostOf(selection))) { GameManager.ShowMessage("건축 비용이 부족합니다."); return false; }
             built = true;
             marker.SetActive(false);
@@ -62,7 +75,12 @@ namespace SlimeRancher
             if (selection == BuildKind.Supply) gameObject.AddComponent<SupplyDepot>();
             else if (selection == BuildKind.Storage) gameObject.AddComponent<StorageChest>();
             else if (shopPrefab != null) Instantiate(shopPrefab, transform, false).StartConstruction();
-            else gameObject.AddComponent<WorkStation>().Configure((StationKind)selection, selection == BuildKind.Farm);
+            else gameObject.AddComponent<WorkStation>().Configure(selection switch
+            {
+                BuildKind.Ranch => StationKind.Ranch,
+                BuildKind.Crafting => StationKind.Crafting,
+                _ => (StationKind)selection
+            }, selection == BuildKind.Farm);
             if (selection is not (BuildKind.Shop or BuildKind.Farm)) BuildingAssembly.Request(gameObject);
             Destroy(this);
             return true;

@@ -66,7 +66,9 @@ namespace SlimeRancher
             {
                 switch (part.name)
                 {
-                    case "SR_Ground": TextureGround(part, "Grass"); break;
+                    case "SR_Ground":
+                        if (part.gameObject.activeSelf) TextureGround(part, "Grass");
+                        break;
                     case "Workshop paving": TextureGround(part, "Paving"); break;
                     case "Passing yard": TextureGround(part, "Yard"); break;
                     case "Frontier terrain": TextureGround(part, part.parent.name == "Beach" ? "Sand" : "Basalt"); break;
@@ -211,6 +213,7 @@ namespace SlimeRancher
                 if (model == null) return;
                 model.localScale = new Vector3(width / 4f, part.localScale.y / 2.22f, 1f);
                 if (side) model.localRotation = Quaternion.Euler(0f, part.localPosition.x > 0f ? -90f : 90f, 0f);
+                model.SetParent(part, true);
             }
             Hide(part);
         }

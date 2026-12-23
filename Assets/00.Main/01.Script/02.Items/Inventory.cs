@@ -12,18 +12,28 @@ namespace SlimeRancher
     public sealed class Inventory
     {
         public const int SlotCount = 4;
+        public const int MaximumSlots = 5;
 
         // Each entry retains one item's payload. The top slime is the next one ejected.
-        readonly Stack<ItemStack>[] slots = new Stack<ItemStack>[SlotCount];
+        readonly List<Stack<ItemStack>> slots = new(MaximumSlots);
         int selected;
 
         public Inventory()
         {
-            for (int i = 0; i < SlotCount; i++) slots[i] = new Stack<ItemStack>();
+            for (int i = 0; i < SlotCount; i++) slots.Add(new Stack<ItemStack>());
+        }
+        public int Count => slots.Count;
+
+        internal void Expand()
+        {
+            if (Count == MaximumSlots) return;
+            slots.Add(new Stack<ItemStack>());
+            Changed?.Invoke();
         }
 
         public event Action Changed;
         public event Action<int> SelectionChanged;
+        internal event Action<ItemStack> ItemAdded;
 
         public int Selected
         {
@@ -40,7 +50,7 @@ namespace SlimeRancher
         {
             get
             {
-                if (index < 0 || index >= SlotCount || slots[index].Count == 0) return ItemStack.None;
+                if (index < 0 || index >= Count || slots[index].Count == 0) return ItemStack.None;
                 var top = slots[index].Peek();
                 top.count = slots[index].Count;
                 return top;
@@ -52,7 +62,7 @@ namespace SlimeRancher
 
         public void Select(int index)
         {
-            index = ((index % SlotCount) + SlotCount) % SlotCount;
+            index = ((index % Count) + Count) % Count;
             Selected = index;
         }
 
@@ -77,12 +87,14 @@ namespace SlimeRancher
         {
             if (!CanAdd(item)) return false;
             int remaining = item.count;
-            item.count = 1;
+            var unit = item;
+            unit.count = 1;
             foreach (var slot in slots)
-                if (slot.Count > 0 && slot.Peek().CanStackWith(item)) Fill(slot, item, ref remaining);
+                if (slot.Count > 0 && slot.Peek().CanStackWith(unit)) Fill(slot, unit, ref remaining);
             foreach (var slot in slots)
-                if (slot.Count == 0) Fill(slot, item, ref remaining);
+                if (slot.Count == 0) Fill(slot, unit, ref remaining);
             Changed?.Invoke();
+            ItemAdded?.Invoke(item);
             return true;
         }
 
@@ -101,6 +113,20 @@ namespace SlimeRancher
             for (int i = 0; i < amount; i++) slot.Pop();
             Changed?.Invoke();
             return true;
+        }
+
+        internal bool Has(ItemId id) => slots.Exists(slot => slot.Count > 0 && slot.Peek().id == id);
+
+        internal bool Take(ItemId id)
+        {
+            foreach (var slot in slots)
+            {
+                if (slot.Count == 0 || slot.Peek().id != id) continue;
+                slot.Pop();
+                Changed?.Invoke();
+                return true;
+            }
+            return false;
         }
 
         public void Clear()

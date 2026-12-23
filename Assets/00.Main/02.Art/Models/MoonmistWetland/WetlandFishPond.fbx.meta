@@ -1,0 +1,336 @@
+fileFormatVersion: 2
+guid: c8b59f0992abd7b43870433171894beb
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Bud
+    second: {fileID: 5824345870999314259, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Copper
+    second: {fileID: 7913578845836868875, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Cypress
+    second: {fileID: -4228311168701699810, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_CypressLight
+    second: {fileID: 7916351534185378470, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_DarkCopper
+    second: {fileID: 7408601994867449185, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Deck
+    second: {fileID: 2393518075212201780, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_DeckDeep
+    second: {fileID: 8965473212119327197, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_DeckPale
+    second: {fileID: 2938291255870316738, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_DuckChest
+    second: {fileID: 3876090005173005564, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_DuckGold
+    second: {fileID: -2300686571281220672, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_DuckSoot
+    second: {fileID: -760609130022273433, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_DuckTeal
+    second: {fileID: -3678250323189787493, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_DuckWing
+    second: {fileID: -8066633563395642924, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_EdgeDark
+    second: {fileID: 2773920450596431898, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Eye
+    second: {fileID: -7903162470652471581, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Fat
+    second: {fileID: -4129271461586757401, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Fish
+    second: {fileID: -2776425889234677310, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_FishBright
+    second: {fileID: -2359900996912727699, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_FishDark
+    second: {fileID: -4332437570690324017, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_GlassSky
+    second: {fileID: -5679085641947783187, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Grass
+    second: {fileID: 5968691766747758918, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_GrassLight
+    second: {fileID: -8602752578828422535, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Lamp
+    second: {fileID: 4193435258245484026, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_LampPearl
+    second: {fileID: 4990855612413363948, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Lily
+    second: {fileID: 5696962738330589352, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_LotusCream
+    second: {fileID: -630900469228581621, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_LotusHole
+    second: {fileID: -5814454354116055038, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_LotusShade
+    second: {fileID: 5530165920341301143, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Meat
+    second: {fileID: -3619413544003310880, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Moon
+    second: {fileID: -3156525920288843732, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Moss
+    second: {fileID: 1495794043594862593, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Mud
+    second: {fileID: -7562708856161979713, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Needles
+    second: {fileID: -3934191625734664637, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Peat
+    second: {fileID: 2100000, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_PeatEdge
+    second: {fileID: 7596481256130937423, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Reed
+    second: {fileID: 6397972181214795895, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_ReedHead
+    second: {fileID: 7261912654509625405, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_ReedLight
+    second: {fileID: -8231693931353882430, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Rope
+    second: {fileID: 9220569419240186487, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Slate
+    second: {fileID: -91685472561159648, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_SlateBlue
+    second: {fileID: -2209661809617889607, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_SlateEdge
+    second: {fileID: 273146578707108605, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Trunk
+    second: {fileID: 4836105670515436728, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Violet
+    second: {fileID: 4974997399741355057, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Moonmist_Water
+    second: {fileID: 7031012116742248898, guid: 433fa16becdd72c4aa6054f804722597, type: 2}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 1
+    importLights: 1
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  referencedClips: []
+  importAnimation: 0
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 2
+  humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

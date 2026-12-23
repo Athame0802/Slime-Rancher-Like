@@ -1,0 +1,20 @@
+{
+  "colors": [
+    {"name":"Emberglass_Ash","hex":"#574F57","roughness":0.88},
+    {"name":"Emberglass_Cinder","hex":"#74616A","roughness":0.88},
+    {"name":"Emberglass_Basalt","hex":"#47394F","roughness":0.84},
+    {"name":"Emberglass_Deep","hex":"#312A42","roughness":0.92},
+    {"name":"Emberglass_Tuff","hex":"#9E595D","roughness":0.78},
+    {"name":"Emberglass_Scarlet","hex":"#BC7470","roughness":0.81},
+    {"name":"Emberglass_Ochre","hex":"#DA9B77","roughness":0.79},
+    {"name":"Emberglass_Slag","hex":"#F0A16B","roughness":0.53},
+    {"name":"Emberglass_Seam","hex":"#FF7245","roughness":0.47},
+    {"name":"Emberglass_Glass","hex":"#48758D","roughness":0.42},
+    {"name":"Emberglass_Teal","hex":"#73B4B8","roughness":0.34},
+    {"name":"Emberglass_Frost","hex":"#ADDDD3","roughness":0.36},
+    {"name":"Emberglass_Iron","hex":"#505469","roughness":0.51,"metallic":0.46},
+    {"name":"Emberglass_Brass","hex":"#C58861","roughness":0.48,"metallic":0.35},
+    {"name":"Emberglass_Root","hex":"#87728C","roughness":0.85},
+    {"name":"Emberglass_Leaf","hex":"#C7967E","roughness":0.82}
+  ]
+}

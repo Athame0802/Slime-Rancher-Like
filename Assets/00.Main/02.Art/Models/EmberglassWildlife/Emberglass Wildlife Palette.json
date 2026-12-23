@@ -1,0 +1,391 @@
+{
+  "colors": [
+    {
+      "name": "EmberglassWildlife_AmberGlass",
+      "hex": "#FFAD57",
+      "roughness": 0.21,
+      "metallic": 0,
+      "opacity": 0.42,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_Gold",
+      "hex": "#F9BD5B",
+      "roughness": 0.35,
+      "metallic": 0.12,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_GoldShade",
+      "hex": "#B87954",
+      "roughness": 0.4,
+      "metallic": 0.25,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_GoldLight",
+      "hex": "#FFDA83",
+      "roughness": 0.32,
+      "metallic": 0.06,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_Terra",
+      "hex": "#BC826D",
+      "roughness": 0.52,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_TerraLight",
+      "hex": "#D69E80",
+      "roughness": 0.48,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_Soot",
+      "hex": "#635263",
+      "roughness": 0.66,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_Ash",
+      "hex": "#7F7184",
+      "roughness": 0.71,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_AshLight",
+      "hex": "#ABA0AC",
+      "roughness": 0.65,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_AshDark",
+      "hex": "#514959",
+      "roughness": 0.68,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_StonePink",
+      "hex": "#B69AA5",
+      "roughness": 0.62,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_Copper",
+      "hex": "#A96461",
+      "roughness": 0.41,
+      "metallic": 0.16,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_DialIvory",
+      "hex": "#FFE2B2",
+      "roughness": 0.35,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_DialMarks",
+      "hex": "#AA775F",
+      "roughness": 0.39,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_Needle",
+      "hex": "#D15E5C",
+      "roughness": 0.39,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_Wick",
+      "hex": "#684257",
+      "roughness": 0.52,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_Char",
+      "hex": "#68434F",
+      "roughness": 0.61,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_CoreOrange",
+      "hex": "#FF874A",
+      "roughness": 0.32,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0.92,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_CoreGold",
+      "hex": "#FFC465",
+      "roughness": 0.26,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 1.46,
+      "foodOnly": false
+    },
+    {
+      "name": "EmberglassWildlife_RootSkin",
+      "hex": "#716881",
+      "roughness": 0.62,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_RootKnot",
+      "hex": "#544C63",
+      "roughness": 0.62,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_RootFacet",
+      "hex": "#948A9E",
+      "roughness": 0.65,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_RootLeaf",
+      "hex": "#8F859F",
+      "roughness": 0.55,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_LeafVein",
+      "hex": "#C5AABB",
+      "roughness": 0.57,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_RootStripe",
+      "hex": "#EF9A65",
+      "roughness": 0.48,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0.18,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_Flesh",
+      "hex": "#EA9C88",
+      "roughness": 0.41,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_FleshShade",
+      "hex": "#BF766D",
+      "roughness": 0.45,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_Fat",
+      "hex": "#FFD6B2",
+      "roughness": 0.41,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_QuailSkin",
+      "hex": "#70586A",
+      "roughness": 0.59,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_SkinFacet",
+      "hex": "#9D7783",
+      "roughness": 0.57,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_Stem",
+      "hex": "#A9A0AE",
+      "roughness": 0.61,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_StemShade",
+      "hex": "#7B718B",
+      "roughness": 0.62,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_Gills",
+      "hex": "#D7A9A3",
+      "roughness": 0.66,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_MushroomTop",
+      "hex": "#E67C59",
+      "roughness": 0.44,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_MushroomShade",
+      "hex": "#BD5758",
+      "roughness": 0.5,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_MushroomRim",
+      "hex": "#F3A371",
+      "roughness": 0.48,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    },
+    {
+      "name": "EmberglassWildlife_MushroomSpot",
+      "hex": "#FFCF74",
+      "roughness": 0.51,
+      "metallic": 0,
+      "opacity": 1,
+      "emission": 0,
+      "foodOnly": true
+    }
+  ],
+  "models": [
+    {
+      "name": "MoltenThermometer",
+      "food": false
+    },
+    {
+      "name": "ChimneyFlute",
+      "food": false
+    },
+    {
+      "name": "FurnaceSpatula",
+      "food": false
+    },
+    {
+      "name": "AshInsulator",
+      "food": false
+    },
+    {
+      "name": "GlassFilm",
+      "food": false
+    },
+    {
+      "name": "CoinBox",
+      "food": false
+    },
+    {
+      "name": "ScaleBelly",
+      "food": false
+    },
+    {
+      "name": "HeatShieldGlass",
+      "food": false
+    },
+    {
+      "name": "SunsetWick",
+      "food": false
+    },
+    {
+      "name": "RockEar",
+      "food": false
+    },
+    {
+      "name": "AshRoot",
+      "food": true
+    },
+    {
+      "name": "StonebackQuailMeat",
+      "food": true
+    },
+    {
+      "name": "EmbercapMushroom",
+      "food": true
+    }
+  ]
+}

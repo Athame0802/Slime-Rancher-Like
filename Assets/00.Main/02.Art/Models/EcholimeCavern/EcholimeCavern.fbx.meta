@@ -1,0 +1,256 @@
+fileFormatVersion: 2
+guid: e6a6460dfe918cd478db0c746956fade
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_AmberCrystal
+    second: {fileID: -1792750982075024316, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_AmberTip
+    second: {fileID: 266722722722943938, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_BlueCrystal
+    second: {fileID: -299819368518398630, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_CaveFloor
+    second: {fileID: -6168935403560545863, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Chalk
+    second: {fileID: -5324261231677459970, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_ChalkFloor
+    second: {fileID: 1137557040757924396, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Cream
+    second: {fileID: -7054164214007174456, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Flint
+    second: {fileID: 6347106881641695705, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Iron
+    second: {fileID: 1646541564702791207, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_IvoryCrystal
+    second: {fileID: 6127572898941092965, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_IvoryTip
+    second: {fileID: -3203350169501450630, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Lilac
+    second: {fileID: 6444110184805652800, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_LowerFloor
+    second: {fileID: -6497318457012300720, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Moss
+    second: {fileID: 5458252532313221569, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_MossLight
+    second: {fileID: -2256102148361161232, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_PaleLilac
+    second: {fileID: 8660811476360133289, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Pool
+    second: {fileID: -6512985154208983561, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_PurpleCrystal
+    second: {fileID: 2608913695628630578, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_PurpleTip
+    second: {fileID: 6444840823112423742, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Rim
+    second: {fileID: -2341966991287495712, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Rust
+    second: {fileID: -765036015296921399, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Shale
+    second: {fileID: 2625877509301782009, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Slate
+    second: {fileID: 2100000, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_SlatePale
+    second: {fileID: -2343795033699639566, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Soil
+    second: {fileID: -1382994803500316090, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Turquoise
+    second: {fileID: 5699423852589878116, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_WetStone
+    second: {fileID: 8814324509155697017, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_Wood
+    second: {fileID: 7289509852293132691, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Echolime_WoodEdge
+    second: {fileID: -6032356043550266256, guid: a5f8014b38efefc48ac01d7c6a453238, type: 2}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 1
+    importLights: 1
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  referencedClips: []
+  importAnimation: 0
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 2
+  humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

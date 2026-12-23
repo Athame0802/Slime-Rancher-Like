@@ -14,6 +14,7 @@ namespace SlimePrototype
         internal static readonly int ExpressionId = Shader.PropertyToID("_SlimeExpression");
         internal static readonly int SurfaceId = Shader.PropertyToID("_SlimeSurface");
         internal static readonly int ColorId = Shader.PropertyToID("_BaseColor");
+        internal static readonly int BodyWorldToLocalId = Shader.PropertyToID("_SlimeBodyWorldToLocal");
         internal const int DetailedLightLimit = 8;
         const float DetailedLightDistance = 18f;
         static readonly Mesh[] meshes = new Mesh[3];

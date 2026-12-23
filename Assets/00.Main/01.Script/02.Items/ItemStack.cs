@@ -12,6 +12,7 @@ namespace SlimeRancher
         public SlimeKind slimeKind;
         public Color slimeColor;
         public float fullness;
+        [SerializeField] internal bool playerHarvested;
 
         public ItemStack(ItemId itemId, int amount)
         {
@@ -20,6 +21,7 @@ namespace SlimeRancher
             slimeKind = SlimeKind.Pink;
             slimeColor = ItemCatalog.IconColor(itemId);
             fullness = 80f;
+            playerHarvested = false;
         }
 
         public bool Empty => id == ItemId.None || count <= 0;

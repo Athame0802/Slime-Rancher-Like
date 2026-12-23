@@ -16,10 +16,9 @@ namespace SlimeRancher
         sealed class Crop
         {
             internal Vector3 position;
-            internal Transform seedling;
-            internal FoodItem ripe;
+            internal FoodItem plant;
             internal ItemId item;
-            internal float start, yaw;
+            internal float yaw, phase;
         }
 
         readonly List<Crop> crops = new List<Crop>();
@@ -68,9 +67,10 @@ namespace SlimeRancher
                 ItemId item = i >= 4 && i % 5 == 0 ? ItemId.Turnip : ItemId.Carrot;
                 var crop = new Crop
                 {
-                    position = position + Vector3.up * (SurfaceLift - FoodItem.PlantDepth(item)),
+                    position = position + Vector3.up * SurfaceLift,
                     item = item,
-                    yaw = Mathf.Sin(phase * 0.63f) * 32f
+                    yaw = Mathf.Sin(phase * 0.63f) * 32f,
+                    phase = i % 9 / 8f
                 };
                 crops.Add(crop);
                 BeginGrowing(crop, Time.time - growthSeconds * (i < 4 ? 0.93f : i % 8 * 0.10f));
@@ -82,43 +82,17 @@ namespace SlimeRancher
         void Update()
         {
             foreach (var crop in crops)
-            {
-                if (crop.seedling != null)
-                {
-                    float t = Mathf.Clamp01((Time.time - crop.start) / growthSeconds);
-                    float eased = Mathf.SmoothStep(0f, 1f, t);
-                    crop.seedling.localScale = Vector3.one * Mathf.Lerp(0.10f, 1f, eased);
-                    crop.seedling.position = crop.position + Vector3.down * (SeedRise(crop) * (1f - eased));
-                    if (t < 1f) continue;
-
-                    Destroy(crop.seedling.gameObject);
-                    crop.seedling = null;
-                    var ripe = FoodItem.Create(crop.position, crop.item);
-                    ripe.transform.SetParent(transform, true);
-                    ripe.transform.rotation = Quaternion.Euler(0f, crop.yaw, 0f);
-                    ripe.Plant(crop.position);
-                    crop.ripe = ripe;
-                }
-                else if (crop.ripe == null || !crop.ripe.IsPlanted)
-                {
-                    crop.ripe = null;
+                if (crop.plant == null || !crop.plant.IsPlanted)
                     BeginGrowing(crop, Time.time + interval);
-                }
-            }
         }
 
         void BeginGrowing(Crop crop, float start)
         {
-            var seed = new GameObject(crop.item == ItemId.Carrot ? "Growing carrot" : "Growing turnip").transform;
-            seed.SetParent(transform, true);
-            seed.SetPositionAndRotation(crop.position - Vector3.up * SeedRise(crop), Quaternion.Euler(0f, crop.yaw, 0f));
-            seed.localScale = Vector3.one * 0.10f;
-            FoodItem.MakeVisual(seed, crop.item);
-            crop.seedling = seed;
-            crop.start = start;
+            crop.plant = FoodItem.Create(crop.position, crop.item);
+            crop.plant.transform.SetParent(transform, true);
+            crop.plant.Grow(crop.position, Quaternion.Euler(0f, crop.yaw, 0f), FoodItem.Attachment.Soil,
+                start, growthSeconds, Mathf.Lerp(27f, 43f, crop.phase));
         }
-
-        static float SeedRise(Crop crop) => crop.item == ItemId.Carrot ? 0.09f : 0.26f;
 
         void MakeBed(Bounds footprint, float spacing)
         {

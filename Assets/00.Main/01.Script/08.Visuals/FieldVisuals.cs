@@ -149,13 +149,17 @@ namespace SlimeRancher
             }
         }
 
-        public static Mesh DistantHills(Transform zone, Bounds region)
+        public static Mesh DistantHills(Transform zone, Bounds region, Vector3 opening = default,
+            Vector3 coastOpening = default)
         {
             const int segments = 64;
             var points = new Vector3[segments * 3];
             var meadow = new List<int>();
             var badlands = new List<int>();
             float distance = region.size.z * 1.5f;
+            opening = Vector3.ProjectOnPlane(opening, Vector3.up).normalized;
+            coastOpening = Vector3.ProjectOnPlane(coastOpening, Vector3.up).normalized;
+            float openingDot = Mathf.Cos(32f * Mathf.Deg2Rad);
             for (int i = 0; i < segments; i++)
             {
                 float a = 2f * Mathf.PI * i / segments;
@@ -165,6 +169,9 @@ namespace SlimeRancher
                 points[i * 3] = foot + outward * (distance - 13f);
                 points[i * 3 + 1] = foot + outward * distance + Vector3.up * (ridge * 0.62f);
                 points[i * 3 + 2] = foot + outward * (distance + 5f) + Vector3.up * ridge;
+                float middle = a + Mathf.PI / segments;
+                var sector = new Vector3(Mathf.Sin(middle), 0f, Mathf.Cos(middle));
+                if (Vector3.Dot(sector, opening) > openingDot || Vector3.Dot(sector, coastOpening) > openingDot) continue;
                 var faces = outward.z < -0.35f ? badlands : meadow;
                 int next = (i + 1) % segments * 3;
                 for (int level = 0; level < 2; level++)

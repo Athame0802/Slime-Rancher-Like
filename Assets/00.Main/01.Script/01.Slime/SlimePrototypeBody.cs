@@ -12,8 +12,9 @@ namespace SlimePrototype
         Bashful = 15, Determined = 16, Dizzy = 17, Relieved = 18, Playful = 19
     }
     public enum SlimeFinish { Jelly, Clear, Ember, Water, Stone }
+    public enum SlimeBodyMarking { None, FacetedPatch, CrownDip, Strata, ChalkCracks, WhiteVeins, Crescent, FireflyPoints, ClayRings, ParcelTape }
     // Values are mirrored in SlimeSilhouette.hlsl.
-    public enum SlimeSilhouette { Classic = 0, Pudding = 1, Eared = 2, Droplet = 3, Flame = 4, Boulder = 5 }
+    public enum SlimeSilhouette { Classic = 0, Pudding = 1, Eared = 2, Droplet = 3, Flame = 4, Boulder = 5, RoundedParcel = 6 }
 
     // The renderer uses one parametric mesh per LOD. Attachments sample the same profile on the CPU.
     [DefaultExecutionOrder(100)]
@@ -39,6 +40,9 @@ namespace SlimePrototype
         [Header("Jelly finish / 젤리 마감")]
         public SlimeFinish finish;
         [Range(0f, 1f)] public float gloss = 0.85f;
+        public SlimeBodyMarking marking;
+        public Color markingColor = Color.white;
+        static readonly int MarkingId = Shader.PropertyToID("_SlimeMarking");
 
 
         [Header("Deformation / 몸통 변형")]
@@ -91,6 +95,8 @@ namespace SlimePrototype
         float nextUpdateTime, lastInViewTime, blinkEpoch, expressionEpoch, nextCallWaveTime;
         float manualBlinkStart = float.NegativeInfinity;
         float chew;
+        Color skillGlowTint;
+        float skillGlowStart = float.NegativeInfinity, skillGlowDuration;
         bool acquired, sent, wasInView;
         int currentLOD = -1;
 
@@ -125,6 +131,7 @@ namespace SlimePrototype
             blinkEpoch = now - phase * Mathf.Max(0.5f, blinkInterval);
             expressionEpoch = now - phase;
             manualBlinkStart = float.NegativeInfinity;
+            skillGlowStart = float.NegativeInfinity;
             lastInViewTime = now;
             nextUpdateTime = 0;
             currentLOD = -1;
@@ -238,6 +245,13 @@ namespace SlimePrototype
                 lod < 2 ? ExpressionPhase(now) : 0.32f);
             var surface = SurfaceParameters(detailedLighting);
             Color pigment = bodyColor;
+            float elapsed = now - skillGlowStart;
+            if (elapsed < skillGlowDuration)
+            {
+                float pulse = Mathf.Clamp01(elapsed / .06f) * (1f - Mathf.SmoothStep(0f, 1f, elapsed / skillGlowDuration));
+                pigment = Color.Lerp(bodyColor, skillGlowTint, pulse * .87f);
+                pigment.a = bodyColor.a;
+            }
             pigment.a *= workshopOpacity;
             if (sent && shape == sentShape && scale == sentScale && bend == sentBend && drag == sentDrag &&
                 eyes == sentEyes && mouth == sentMouth && face == sentFace && surface == sentSurface &&
@@ -249,6 +263,14 @@ namespace SlimePrototype
             sentEyes = eyes; sentMouth = mouth; sentFace = face; sentSurface = surface; sentColor = pigment;
             sent = true;
             VisualVersion++;
+        }
+
+        internal void ShowSkillGlow(Color tint, float duration)
+        {
+            skillGlowTint = tint;
+            skillGlowStart = Time.time;
+            skillGlowDuration = duration;
+            nextUpdateTime = skillGlowStart;
         }
 
         void ApplyProperties(MeshRenderer renderer, Vector4 profile, Vector4 poseScale, Vector4 poseBend,
@@ -264,8 +286,11 @@ namespace SlimePrototype
             properties.SetVector(SlimeRenderResources.ExpressionId, face);
             properties.SetVector(SlimeRenderResources.SurfaceId, surface);
             properties.SetColor(SlimeRenderResources.ColorId, pigment);
+            properties.SetColor(MarkingId, MarkingParameters());
             renderer.SetPropertyBlock(properties);
         }
+
+        Color MarkingParameters() => new Color(markingColor.r, markingColor.g, markingColor.b, (int)marking);
 
         Vector4 ShapeParameters()
         {
@@ -396,6 +421,7 @@ namespace SlimePrototype
             material.SetVector(SlimeRenderResources.MouthId, mouthLayout);
             material.SetVector(SlimeRenderResources.ExpressionId, PreviewFace());
             material.SetVector(SlimeRenderResources.SurfaceId, SurfaceParameters());
+            material.SetColor(MarkingId, MarkingParameters());
         }
 
         public void RefreshEditorPreview()
@@ -408,6 +434,32 @@ namespace SlimePrototype
             GetDeformation(out var poseScale, out var poseBend, out var posePull);
             ApplyProperties(renderer, profile, poseScale, poseBend, posePull, eyeLayout, mouthLayout,
                 PreviewFace(), SurfaceParameters(), bodyColor);
+        }
+
+        internal void FillJellyMeshProperties(MaterialPropertyBlock block)
+        {
+            var profile = sentShape;
+            var poseScale = sentScale;
+            var poseBend = sentBend;
+            var posePull = sentDrag;
+            var surface = sentSurface;
+            Color pigment = sentColor;
+            if (!Application.isPlaying || !sent)
+            {
+                profile = ShapeParameters();
+                GetDeformation(out poseScale, out poseBend, out posePull);
+                surface = SurfaceParameters();
+                pigment = bodyColor;
+            }
+
+            poseScale.w = 1f; // The mesh is already skinned. Only its shading uses the body pose.
+            block.SetVector(SlimeRenderResources.ShapeId, profile);
+            block.SetVector(SlimeRenderResources.ScaleId, poseScale);
+            block.SetVector(SlimeRenderResources.BendId, poseBend);
+            block.SetVector(SlimeRenderResources.PullId, posePull);
+            block.SetVector(SlimeRenderResources.SurfaceId, surface);
+            block.SetColor(SlimeRenderResources.ColorId, pigment);
+            block.SetMatrix(SlimeRenderResources.BodyWorldToLocalId, transform.worldToLocalMatrix);
         }
 
         Vector4 PreviewFace() => new Vector4((int)expression, 1f, 0.45f, 0.32f);
@@ -474,6 +526,22 @@ namespace SlimePrototype
                 + (Vector3)b * (y * y) + (Vector3)p * (0.25f * y + 0.9f * low * low);
         }
 
+        internal void DeformRestAccessory(Vector3[] rest, Vector3[] destination, Matrix4x4 meshToBody)
+        {
+            var d = scale;
+            var b = bend;
+            var p = drag;
+            if (!sent) GetDeformation(out d, out b, out p);
+            float restSize = Mathf.Clamp(restHeight, 0.6f, 1.1f);
+            Matrix4x4 bodyToMesh = meshToBody.inverse;
+            for (int i = 0; i < rest.Length; i++)
+            {
+                Vector3 point = meshToBody.MultiplyPoint3x4(rest[i]);
+                point.y /= restSize;
+                destination[i] = bodyToMesh.MultiplyPoint3x4(Deform(point, Mathf.Clamp01(point.y), d, b, p));
+            }
+        }
+
         // Keep this rest profile in sync with SlimeSilhouette.hlsl for mouth and accessory placement.
         static Vector3 ContourRest(float y, Vector2 radial, float radius, SlimeSilhouette contour)
         {
@@ -497,6 +565,11 @@ namespace SlimePrototype
                         * (1f - Ramp(0.012f, 0.18f, Mathf.Abs(y - 0.71f)));
                     radius *= Mathf.Lerp(1.01f, 0.88f, curl);
                     return new Vector3(radial.x * radius - 0.070f * curl, y + 0.085f * lick, radial.y * radius * 0.95f);
+                case SlimeSilhouette.RoundedParcel:
+                    radius *= 1f + .23f * Ramp(.38f,.79f,y) * (1f - Ramp(.86f,1f,y));
+                    float x2 = radial.x * radial.x, z2 = radial.y * radial.y;
+                    radius /= Mathf.Sqrt(Mathf.Sqrt(Mathf.Max(.0001f, x2 * x2 + z2 * z2)));
+                    return new Vector3(radial.x * radius, y, radial.y * radius * .91f);
                 case SlimeSilhouette.Boulder:
                     float corners = radial.x * radial.y;
                     radius *= (0.985f + 0.24f * corners * corners) * (1f + 0.025f * (1f - Ramp(0.63f, 0.97f, y)));

@@ -44,6 +44,95 @@ half3 JellyPigment(float3 rest, half3 tint)
     return lerp(pigment * 0.88h, pigment, cushion);
 }
 
+half3 MarkedJellyTint(float3 rest, float2 uv, float pixel, half3 tint, half4 accent)
+{
+    half amount = 0;
+    if (accent.a == 1)
+    {
+        float2 patch = (uv - float2(0, 0.42)) / float2(0.365, 0.247);
+        float angle = atan2(patch.y, patch.x + 0.0001);
+        float edge = (length(patch) - 1 - 0.12*cos(8*angle) - 0.07*sin(5*angle)) * 0.247;
+        amount = (1 - smoothstep(-pixel, pixel, edge)) * smoothstep(0.08, 0.18, rest.z);
+    }
+    else if (accent.a == 2)
+    {
+        float level = uv.y + 0.045 * sin(rest.x * 8 + rest.z * 3);
+        amount = smoothstep(0.62, 0.70, level);
+    }
+    else if (accent.a == 3)
+    {
+        float ripple = sin(rest.x*6 + rest.z*3)*0.045 + sin(rest.z*11-rest.x*6)*0.018;
+        float height = rest.y + ripple;
+        float layer = min(abs(height-.20), min(abs(height-.61), abs(height-.71)));
+        amount = 1 - smoothstep(.010-pixel,.010+pixel,layer);
+    }
+    else if (accent.a == 4 || accent.a == 5)
+    {
+        float2 q = float2(uv.x * (rest.z >= 0 ? 1 : -1), uv.y);
+        if (accent.a == 4)
+        {
+            half upper = Chevron(q,float2(-.36,.67),float2(-.20,.75),float2(.03,.69),pixel);
+            upper = max(upper,Stroke(q,float2(-.20,.75),float2(-.18,.87),.010,pixel));
+            upper = max(upper,Stroke(q,float2(.03,.69),float2(.105,.75),.007,pixel));
+            half lower = Chevron(q,float2(.36,.205),float2(.22,.255),float2(.095,.145),pixel);
+            amount = max(upper, lower)*.92;
+        }
+        else
+        {
+            float2 join = float2(.236,.588);
+            half main = max(Stroke(q,float2(.314,.379),join,.019,pixel),
+                            Stroke(q,join,float2(.096,.825),.014,pixel));
+            half offshoot = max(Stroke(q,join,float2(.361,.685),.009,pixel),
+                                Stroke(q,float2(.173,.695),float2(-.025,.655),.010,pixel));
+            float lip = (1-smoothstep(.013-pixel,.013+pixel,abs(q.y-.197-sin(rest.x*6+rest.z*6)*.026)));
+            amount = max(max(main,offshoot),lip*.84);
+        }
+        amount *= smoothstep(.015,.145,abs(rest.z));
+    }
+
+    else if (accent.a == 6)
+    {
+        float2 p = (uv - float2(-0.015,0.251)) / float2(0.151,0.128);
+        float outside = length(p) - 1;
+        float cutout = length(p - float2(0.39,0.31)) - 0.84;
+        float edge = max(outside,-cutout) * 0.128;
+        amount = (1 - smoothstep(-pixel,pixel,edge)) * smoothstep(0.075,0.22,rest.z);
+    }
+    else if (accent.a == 8)
+    {
+        float2 p = uv - float2(0.0,0.253);
+        p.x *= 0.84;
+        float ring = length(p);
+        float distanceToGroove = min(abs(ring-.055),min(abs(ring-.100),abs(ring-.149)));
+        amount = (1 - smoothstep(.008-pixel,.008+pixel,distanceToGroove)) * smoothstep(.090,.240,rest.z);
+        float bevel = 1 - smoothstep(.003-pixel,.003+pixel,abs(distanceToGroove-.011));
+        tint = lerp(tint,tint * 1.15h,bevel * smoothstep(.12,.25,rest.z)*.47h);
+    }
+    else if (accent.a == 9)
+    {
+        float tape = abs(uv.x + .063 + .028 * smoothstep(.70,1,uv.y));
+        float folded = abs(uv.y-.704 + uv.x*.08);
+        float width = (1-smoothstep(.101-pixel,.101+pixel,tape)) * smoothstep(.595,.675,uv.y);
+        float join = (1-smoothstep(.009-pixel,.009+pixel,folded)) * width;
+        amount = width * lerp(.9h,.46h,join);
+    }
+    return lerp(tint, accent.rgb, amount);
+}
+
+half2 FireflyLights(float3 rest, float2 uv, float pixel)
+{
+    float t = _Time.y * 0.88 + unity_ObjectToWorld._m03 * 0.41 + unity_ObjectToWorld._m23 * 0.25;
+    float2 front = float2(uv.x * (rest.z >= 0 ? 1 : -1),uv.y);
+    float2 p = front - float2(0.135*sin(t),.234 + .055*cos(t*1.21));
+    float2 q = front - float2(-.245+.066*cos(t*.77+1.4),.36+.043*sin(t*1.34));
+    float2 r = front - float2(.247+.072*sin(t*.61-1),.557+.062*cos(t*.94+2.6));
+    half aura = max(SoftEllipse(p,float2(.100,.100),pixel)*.59,SoftEllipse(q,float2(.065,.065),pixel)*.43);
+    aura = max(aura,SoftEllipse(r,float2(.077,.077),pixel)*.48);
+    half core = max(SoftEllipse(p,float2(.046,.046),pixel),SoftEllipse(q,float2(.024,.024),pixel)*.80);
+    core = max(core,SoftEllipse(r,float2(.030,.030),pixel)*.88);
+    return half2(aura,core) * smoothstep(.04,.22,abs(rest.z)) * (.86h+.14h*sin(t*2.1));
+}
+
 void PaintJelly(float3 rest, float2 uv, float pixel, half facing,
     half4 baseColor, half2 surface, int contour, inout half3 color, out half opacity)
 {

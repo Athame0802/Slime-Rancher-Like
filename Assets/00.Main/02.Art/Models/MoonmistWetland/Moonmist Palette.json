@@ -1,0 +1,274 @@
+{
+  "colors": [
+    {
+      "name": "Moonmist_Peat",
+      "hex": "#496B6B",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_PeatEdge",
+      "hex": "#36565E",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Mud",
+      "hex": "#597577",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Grass",
+      "hex": "#6F9376",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_GrassLight",
+      "hex": "#85A286",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Moss",
+      "hex": "#8CA174",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Slate",
+      "hex": "#66788C",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_SlateBlue",
+      "hex": "#647D8A",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_SlateEdge",
+      "hex": "#4B6073",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Violet",
+      "hex": "#788398",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_EdgeDark",
+      "hex": "#435A70",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Deck",
+      "hex": "#AD8C74",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_DeckPale",
+      "hex": "#B79D83",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_DeckDeep",
+      "hex": "#846E67",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Rope",
+      "hex": "#D9BD83",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Copper",
+      "hex": "#B87C5F",
+      "roughness": 0.78,
+      "metallic": 0.21
+    },
+    {
+      "name": "Moonmist_DarkCopper",
+      "hex": "#635A63",
+      "roughness": 0.78,
+      "metallic": 0.21
+    },
+    {
+      "name": "Moonmist_Lamp",
+      "hex": "#FFD698",
+      "roughness": 0.32,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_LampPearl",
+      "hex": "#F1ECCA",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_GlassSky",
+      "hex": "#8BBCCA",
+      "roughness": 0.32,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Reed",
+      "hex": "#73764D",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_ReedLight",
+      "hex": "#A9AF77",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_ReedHead",
+      "hex": "#736151",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Trunk",
+      "hex": "#54636D",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Cypress",
+      "hex": "#4E7A76",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_CypressLight",
+      "hex": "#719590",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Needles",
+      "hex": "#607F87",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Lily",
+      "hex": "#829C84",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Bud",
+      "hex": "#E3B5B8",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Moon",
+      "hex": "#C5D7C1",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Water",
+      "hex": "#699DA7",
+      "roughness": 0.32,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_LotusCream",
+      "hex": "#F3D47C",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_LotusShade",
+      "hex": "#BD924E",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_LotusHole",
+      "hex": "#795C57",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_DuckTeal",
+      "hex": "#518579",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_DuckSoot",
+      "hex": "#506777",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_DuckWing",
+      "hex": "#81918C",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_DuckChest",
+      "hex": "#C4927D",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_DuckGold",
+      "hex": "#F0B55F",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Meat",
+      "hex": "#C77778",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Fat",
+      "hex": "#F3CEAF",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Fish",
+      "hex": "#4A6F91",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_FishDark",
+      "hex": "#344C75",
+      "roughness": 0.78,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_FishBright",
+      "hex": "#B6E3DD",
+      "roughness": 0.32,
+      "metallic": 0
+    },
+    {
+      "name": "Moonmist_Eye",
+      "hex": "#253C4D",
+      "roughness": 0.78,
+      "metallic": 0
+    }
+  ]
+}

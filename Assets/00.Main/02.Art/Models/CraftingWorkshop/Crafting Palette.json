@@ -1,0 +1,106 @@
+{
+  "colors": [
+    {
+      "name": "Crafting_Ivory",
+      "hex": "F3E3C8",
+      "roughness": 0.35,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_LightIvory",
+      "hex": "FFF1D9",
+      "roughness": 0.31,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_Shade",
+      "hex": "A98B64",
+      "roughness": 0.55,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_Jade",
+      "hex": "32765E",
+      "roughness": 0.33,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_DeepJade",
+      "hex": "235445",
+      "roughness": 0.36,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_Mint",
+      "hex": "AACFB4",
+      "roughness": 0.29,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_PaleMint",
+      "hex": "C4DDC4",
+      "roughness": 0.37,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_Sage",
+      "hex": "9FAD72",
+      "roughness": 0.76,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_Wood",
+      "hex": "E2AC6D",
+      "roughness": 0.4,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_LightWood",
+      "hex": "EDBC7E",
+      "roughness": 0.43,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_WoodEdge",
+      "hex": "B87D4E",
+      "roughness": 0.5,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_Brass",
+      "hex": "E7B554",
+      "roughness": 0.28,
+      "metallic": 0.55
+    },
+    {
+      "name": "Crafting_Clay",
+      "hex": "C88360",
+      "roughness": 0.48,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_DarkClay",
+      "hex": "A4654B",
+      "roughness": 0.53,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_Steel",
+      "hex": "B7BEB1",
+      "roughness": 0.27,
+      "metallic": 0.6
+    },
+    {
+      "name": "Crafting_DarkGap",
+      "hex": "69513C",
+      "roughness": 0.74,
+      "metallic": 0
+    },
+    {
+      "name": "Crafting_GlassTint",
+      "hex": "BDD1B3",
+      "roughness": 0.19,
+      "metallic": 0.04
+    }
+  ]
+}

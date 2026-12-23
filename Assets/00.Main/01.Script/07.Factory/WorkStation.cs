@@ -3,9 +3,9 @@ using UnityEngine;
 
 namespace SlimeRancher
 {
-    public enum StationKind { Farm, Quarry, Smelter, Laundry }
+    public enum StationKind { Farm, Quarry, Smelter, Laundry, Ranch, Crafting }
 
-    public sealed class WorkStation : StockPoint
+    public sealed partial class WorkStation : StockPoint
     {
         static readonly Vector3[] FarmSeats =
         {
@@ -26,7 +26,6 @@ namespace SlimeRancher
         };
 
         [SerializeField] StationKind kind;
-        [SerializeField, Min(0.1f)] float laborPerBatch = 6f;
         readonly List<SlimeAgent> workers = new List<SlimeAgent>();
         readonly SlimeAgent[] workSlots = new SlimeAgent[FarmSeats.Length];
         readonly Vector3?[] alternateSeats = new Vector3?[FarmSeats.Length];
@@ -41,58 +40,72 @@ namespace SlimeRancher
         readonly bool[] walkingToNextMiningSpot = new bool[5];
         readonly Vector3[] miningDeparture = new Vector3[5];
         readonly float[] miningUntil = new float[5];
-        float labor;
-        bool iron, buildFarm;
+        double labor;
+        bool buildFarm;
         MagicFarmVisuals farm;
 
         public StationKind Kind => kind;
         public int Assigned => workers.Count;
-        public int WorkerCapacity => kind switch { StationKind.Farm => FarmSeats.Length, StationKind.Laundry => 3, StationKind.Smelter => 1, _ => 5 };
+        public int WorkerCapacity => kind switch
+        {
+            StationKind.Farm => FarmSeats.Length, StationKind.Laundry or StationKind.Ranch or StationKind.Crafting => 3,
+            StationKind.Smelter => 1, _ => 5
+        };
         public bool IsOccupied => Assigned > 0;
-        public override bool IsReady => base.IsReady && (kind != StationKind.Farm || farm != null && !farm.IsBuilding);
+        public override bool IsReady => base.IsReady && (kind switch
+        {
+            StationKind.Farm => farm != null && !farm.IsBuilding,
+            StationKind.Ranch => ranch != null,
+            StationKind.Crafting => crafting != null,
+            _ => true
+        });
         protected override float GatheringRadius => kind == StationKind.Smelter ? 3.45f : 4.05f;
-        public Vector3 WorkFacing => farm != null ? farm.LanternPosition : transform.position;
+        public Vector3 WorkFacing => farm != null ? farm.LanternPosition : ranch != null ? ranch.LanternPosition : transform.position;
         public WorkSkill RequiredSkill => kind switch
         {
             StationKind.Quarry => WorkSkill.Mining, StationKind.Smelter => WorkSkill.Fire,
-            StationKind.Laundry => WorkSkill.Water, _ => WorkSkill.Magic
+            StationKind.Laundry => WorkSkill.Water, StationKind.Crafting => WorkSkill.Crafting, _ => WorkSkill.Magic
         };
         internal string RequiredSkillName => RequiredSkill switch
         {
             WorkSkill.Mining => "채광", WorkSkill.Fire => "불",
-            WorkSkill.Water => "물", _ => "마법"
+            WorkSkill.Water => "물", WorkSkill.Crafting => "제작", _ => "마법"
         };
         public SlimeMotion Motion => kind switch
         {
-            StationKind.Quarry => SlimeMotion.Mine, StationKind.Smelter => SlimeMotion.Smelt,
+            StationKind.Quarry or StationKind.Crafting => SlimeMotion.Mine, StationKind.Smelter => SlimeMotion.Smelt,
             StationKind.Laundry => SlimeMotion.Wash, _ => SlimeMotion.Farm
         };
         public ItemId Output => kind switch
         {
-            StationKind.Quarry => iron ? ItemId.IronOre : ItemId.CopperOre,
-            StationKind.Smelter => Input == ItemId.IronOre ? ItemId.IronIngot : ItemId.CopperIngot,
+            StationKind.Quarry => quarryMaterial,
+            StationKind.Smelter => RefinedProduct(Input),
             StationKind.Laundry => ItemId.CleanLaundry,
+            StationKind.Ranch => ItemId.FieldRabbitMeat,
+            StationKind.Crafting => SelectedRecipe.Output.id,
             _ => FirstMaterial
         };
         ItemId Input => kind switch
         {
-            StationKind.Smelter => AvailableMaterial(ItemId.CopperOre) > 0 ? ItemId.CopperOre : ItemId.IronOre,
-            StationKind.Laundry => ItemId.Laundry, _ => ItemId.None
+            StationKind.Smelter => SmelterInput,
+            StationKind.Laundry => ItemId.Laundry, StationKind.Ranch => FirstAvailableMaterial, _ => ItemId.None
         };
         public override string StockName => NameOf(kind);
         public string Status => kind switch
         {
-            StationKind.Farm => FirstMaterial == ItemId.None ? "당근이나 순무 던져 심기" : ItemCatalog.DisplayName(FirstMaterial) + " 재배 중",
+            StationKind.Farm => FirstMaterial == ItemId.None ? "재배할 식량 던지기" : $"{ItemCatalog.DisplayName(FirstMaterial)} 재배 {ProductionProgress:P0}\n{FarmBalance}",
             StationKind.Quarry => ItemCatalog.DisplayName(Output) + $" {ProductionProgress:P0} · E 광종 선택",
-            StationKind.Smelter => "광석 " + (CountOf(ItemId.CopperOre) + CountOf(ItemId.IronOre)),
+            StationKind.Smelter => Output == ItemId.None ? "제련 재료 대기" : $"{ItemCatalog.DisplayName(Output)} {ProductionProgress:P0}",
             StationKind.Laundry => "빨랫감 " + CountOf(ItemId.Laundry),
+            StationKind.Ranch => $"풀귀토끼 {ranchResidents}/{RanchCapacity} · 먹이 {MaterialCount} · 고기 {Count} · 사육 {ProductionProgress:P0}",
+            StationKind.Crafting => $"{ItemCatalog.DisplayName(Output)} · {CraftStatus}",
             _ => ""
         };
 
         public static string NameOf(StationKind type) => type switch
         {
             StationKind.Quarry => "채석장", StationKind.Smelter => "제련소",
-            StationKind.Laundry => "세탁소", _ => "마법 농장"
+            StationKind.Laundry => "세탁소", StationKind.Ranch => "마법 목장", StationKind.Crafting => "제작소", _ => "마법 농장"
         };
 
         public void Configure(StationKind type, bool animateConstruction = false)
@@ -102,27 +115,30 @@ namespace SlimeRancher
         }
 
         protected override bool SeparateMaterials => kind != StationKind.Quarry;
-        protected override int MaterialCapacity => kind == StationKind.Farm ? 1 : Capacity;
+        protected override int MaterialCapacity => kind switch { StationKind.Farm => 1, StationKind.Ranch => 12, _ => base.OutputCapacity };
         protected override bool Accepts(ItemId id) => kind switch
         {
-            StationKind.Smelter => id is ItemId.CopperOre or ItemId.IronOre,
+            StationKind.Smelter => CanRefine(id),
             StationKind.Laundry => id == ItemId.Laundry,
-            StationKind.Farm => ItemCatalog.IsFood(id),
+            StationKind.Farm => ItemCatalog.IsFarmCrop(id),
+            StationKind.Ranch => ItemCatalog.IsRanchFeed(id),
+            StationKind.Crafting => SelectedRecipe.Uses(id),
             _ => false
         };
 
         protected override void MaterialsChanged()
         {
             if (kind != StationKind.Farm) return;
-            labor = 0f;
-            farm.SetCrop(FirstMaterial);
+            SyncProductionMode();
+            farm?.SetCrop(FirstMaterial);
         }
 
         public void SetOre(ItemId ore)
         {
-            if (kind != StationKind.Quarry || ore is not (ItemId.IronOre or ItemId.CopperOre) || ore == Output) return;
-            iron = ore == ItemId.IronOre;
-            labor = 0f;
+            if (kind != StationKind.Quarry || System.Array.IndexOf(QuarryMaterials, ore) < 0 || ore == Output ||
+                ore == ItemId.RockSalt && !GameManager.HasVisited(ZoneType.Beach)) return;
+            quarryMaterial = ore;
+            SyncProductionMode();
         }
 
         internal bool HasRequiredSkill(SlimeAgent slime) => slime != null && slime.Skill(RequiredSkill) > 0;
@@ -131,20 +147,29 @@ namespace SlimeRancher
         {
             if (!HasRequiredSkill(slime) || slime.IsSucked || !isActiveAndEnabled || !IsReady) return false;
             if (workers.Contains(slime)) return true;
-            if (Assigned >= WorkerCapacity) return false;
+            int slot = FindVacantWorkSlot();
+            if (slot < 0) return false;
             if (slime.Station != null) slime.Station.Release(slime);
-            int slot = System.Array.IndexOf(workSlots, null);
             workSlots[slot] = slime;
             if (kind == StationKind.Quarry) miningNode[slot] = slot * 2;
             workers.Add(slime);
             if (kind == StationKind.Quarry && !CanOccupyAssignedPosition(slime)) TryRedirectWorker(slime, true, out _);
+            RegisterMeadowWorker(slime);
             slime.BeginWork(this, WorkPosition(slime));
             return true;
+        }
+
+        int FindVacantWorkSlot()
+        {
+            for (int slot = 0; slot < WorkerCapacity; slot++)
+                if (slot != echoSlot && workSlots[slot] == null) return slot;
+            return -1;
         }
 
         public void Release(SlimeAgent slime)
         {
             if (!workers.Remove(slime) || slime == null) return;
+            UnregisterMeadowWorker(slime);
             int slot = System.Array.IndexOf(workSlots, slime);
             if (slot >= 0)
             {
@@ -163,6 +188,8 @@ namespace SlimeRancher
         void OnDisable()
         {
             for (int i = workers.Count - 1; i >= 0; i--) Release(workers[i]);
+            EndEcho(echoOwner);
+            ClearFadingEcho();
             if (farm != null) farm.ClearMagic();
         }
 
@@ -176,6 +203,10 @@ namespace SlimeRancher
         {
             if (kind == StationKind.Laundry)
                 return transform.TransformPoint(new Vector3((index - 1) * 1.93f, 0f, 1.52f));
+            if (kind == StationKind.Ranch)
+                return transform.TransformPoint(new Vector3((index - 1) * 1.58f, 0f, index == 1 ? 2.85f : 3.34f));
+            if (kind == StationKind.Crafting)
+                return transform.TransformPoint(new Vector3((index - 1) * 1.27f, 0f, index == 1 ? 1.96f : 2.58f));
             if (kind == StationKind.Farm)
                 return transform.TransformPoint(FarmSeats[index]);
             if (kind == StationKind.Smelter)
@@ -192,12 +223,17 @@ namespace SlimeRancher
         internal Vector3 WorkingDirection(SlimeAgent slime) =>
             kind is StationKind.Laundry or StationKind.Smelter ? transform.forward : WorkFacing - slime.transform.position;
 
-        internal void WasherPose(SlimeAgent slime, out Vector3 center, out Quaternion rotation)
+        internal void PlaceWasherModel(SlimeAgent slime, Transform model) =>
+            PlaceWasherModel(Mathf.Max(0, System.Array.IndexOf(workSlots, slime)), model);
+
+        void PlaceWasherModel(int slot, Transform model)
         {
-            int slot = Mathf.Max(0, System.Array.IndexOf(workSlots, slime));
             machines.WasherPose(slot, out var localCenter, out float roll);
-            center = transform.TransformPoint(localCenter);
-            rotation = transform.rotation * Quaternion.AngleAxis(roll, Vector3.forward);
+            const float scale = 0.34f;
+            Quaternion rotation = transform.rotation * Quaternion.AngleAxis(roll, Vector3.forward);
+            // Rotate around the middle of the jelly so its base stays within the drum.
+            model.SetPositionAndRotation(transform.TransformPoint(localCenter) - rotation * Vector3.up * (0.45f * scale), rotation);
+            model.localScale = Vector3.one * scale;
         }
 
         internal bool IsMovingBetweenWorkSpots(SlimeAgent slime)
@@ -281,33 +317,67 @@ namespace SlimeRancher
             if (slot >= 0) walkingToNextMiningSpot[slot] = false;
         }
 
-        bool HasRecipe => IsReady && Count < Capacity && (kind != StationKind.Farm || AvailableMaterial(FirstMaterial) > 0)
-            && (Input == ItemId.None || AvailableMaterial(Input) > 0);
+        bool HasIngredients => kind switch
+        {
+            StationKind.Farm => AvailableMaterial(FirstMaterial) > 0,
+            StationKind.Quarry => true,
+            StationKind.Crafting => CraftMaterialsReady(),
+            StationKind.Ranch => ranchResidents > 0 && Input != ItemId.None,
+            _ => Input != ItemId.None && AvailableMaterial(Input) >= BatchInputCount
+        };
+        bool HasRegularRecipe => IsReady && HasIngredients && CanFitProduction;
+        bool HasRecipe => IsReady && HasIngredients && (CanFitProduction || HasGlassWorker);
 
-        float BatchLabor => Mathf.Max(0.1f, laborPerBatch) * (kind == StationKind.Quarry && iron ? 1.75f : 1f);
-        internal float ProductionProgress => Mathf.Clamp01(labor / BatchLabor);
+        float BatchLabor => kind switch
+        {
+            StationKind.Ranch => RanchBatchLabor,
+            StationKind.Crafting => SelectedRecipe.Labor,
+            StationKind.Farm => CropLabor(FirstMaterial),
+            StationKind.Quarry => Output switch
+            {
+                ItemId.IronOre => 50f, ItemId.Sand => 24f, ItemId.Clay => 36f, _ => 32f
+            },
+            StationKind.Smelter => Input switch
+            {
+                ItemId.IronOre => 55f, ItemId.Sand => 42f, ItemId.Clay => 48f, _ => 38f
+            },
+            _ => 60f
+        };
+        internal float ProductionProgress => Mathf.Clamp01((float)(labor / BatchLabor));
 
-        public bool IsProducing(SlimeAgent slime) => HasRecipe && CanProduce(slime);
+        internal string ProductionStopReason(SlimeAgent worker)
+        {
+            if (!HasRequiredSkill(worker)) return "스탯 연결 대기";
+            if (!HasIngredients) return "재료 부족";
+            if (!CanUseOutput(worker)) return "출력 포화";
+            return "";
+        }
+
+        public bool IsProducing(SlimeAgent slime) => HasRecipe && CanUseOutput(slime) && CanProduce(slime);
 
         bool CanProduce(SlimeAgent slime)
         {
-            return HasRequiredSkill(slime) && slime.CanPerformWork && AtWorkPosition(slime);
+            return HasRequiredSkill(slime) && slime.CanProduceNow && AtWorkPosition(slime);
         }
 
         void Update()
         {
+            if (kind == StationKind.Crafting) UpdateCraftingMaterials();
+            SyncProductionMode();
+            ObserveEmberglassStation();
             int productivity = 0;
             bool hasRecipe = HasRecipe;
+            producingWorkers.Clear();
             if (kind == StationKind.Farm)
             {
                 for (int i = 0; i < workSlots.Length; i++)
                 {
                     var worker = workSlots[i];
-                    int power = hasRecipe && CanProduce(worker) ? worker.Skill(RequiredSkill) : 0;
+                    int power = hasRecipe && CanUseOutput(worker) && CanProduce(worker) ? worker.Skill(RequiredSkill) : 0;
                     farmPowers[i] = power;
                     productivity += power;
+                    if (power > 0) producingWorkers.Add(worker);
                 }
-                if (farm != null) farm.UpdateMagic(workSlots, farmPowers, productivity, Time.deltaTime);
             }
             else
             {
@@ -315,31 +385,26 @@ namespace SlimeRancher
                 for (int slot = 0; slot < WorkerCapacity; slot++)
                 {
                     var worker = workSlots[slot];
-                    if (!hasRecipe || !HasRequiredSkill(worker) || !worker.CanPerformWork)
+                    if (!hasRecipe || !HasRequiredSkill(worker) || !worker.CanProduceNow || !CanUseOutput(worker))
                     {
                         if (kind == StationKind.Quarry) miningUntil[slot] = 0f;
                         continue;
                     }
                     bool atWork = AtWorkPosition(worker);
-                    if (!atWork && (kind != StationKind.Quarry || !walkingToNextMiningSpot[slot] || !worker.IsMovingOnGround)) continue;
+                    if (!atWork) continue;
                     productivity += worker.Skill(RequiredSkill);
+                    producingWorkers.Add(worker);
                     if (atWork && (kind != StationKind.Quarry || !ChangeMiningSpot(worker, slot)))
                         activeWorkers.Add(worker);
                 }
-                UpdateVisuals();
             }
 
-            if (productivity == 0) return;
-            float threshold = BatchLabor;
-            labor += productivity * Time.deltaTime;
-            while (labor >= threshold && HasRecipe)
-            {
-                var output = Output;
-                if (Input != ItemId.None) TryConsume(Input);
-                TryReturn(new ItemStack(output, 1));
-                labor -= threshold;
-            }
-            labor = Mathf.Min(labor, threshold);
+            float seconds = Time.deltaTime;
+            float now = Time.time;
+            AdvanceProduction(seconds, now);
+            if (kind != StationKind.Farm) UpdateVisuals();
+            UpdateEchoVisual(now, seconds);
+            if (farm != null) farm.UpdateMagic(workSlots, farmPowers, productivity, echoFigure, EchoPower, seconds);
         }
 
         bool ChangeMiningSpot(SlimeAgent worker, int slot)
@@ -378,9 +443,10 @@ namespace SlimeRancher
                     var dust = workParticles[i];
                     if (dust == null) continue;
                     var worker = workSlots[i];
-                    if (worker != null && activeWorkers.Contains(worker))
+                    if (i == echoSlot || worker != null && activeWorkers.Contains(worker))
                     {
-                        dust.transform.position = worker.transform.position + Vector3.up * 0.08f;
+                        Vector3 position = i == echoSlot ? AssignedPosition(i) : worker.transform.position;
+                        dust.transform.position = position + Vector3.up * 0.08f;
                         if (!dust.isEmitting) dust.Play();
                     }
                     else if (dust.isEmitting) dust.Stop(true, ParticleSystemStopBehavior.StopEmitting);
@@ -389,12 +455,14 @@ namespace SlimeRancher
             else if (kind == StationKind.Laundry)
             {
                 for (int i = 0; i < WorkerCapacity; i++)
-                    machines?.UpdateWasher(i, activeWorkers.Contains(workSlots[i]), Time.time, Time.deltaTime);
+                    machines?.UpdateWasher(i, i == echoSlot || activeWorkers.Contains(workSlots[i]), Time.time, Time.deltaTime);
             }
             else if (kind == StationKind.Smelter)
             {
-                machines?.UpdateFirebox(activeWorkers.Count > 0, Input, Time.time);
+                machines?.UpdateFirebox(HasWindEcho || activeWorkers.Count > 0, Input, Time.time);
             }
+            else if (ranch != null)
+                ranch.UpdateHusbandry(ProductionProgress, HasRecipe && (HasWindEcho || activeWorkers.Count > 0), Time.time);
         }
 
         ParticleSystem CreateMiningDust()
@@ -430,6 +498,12 @@ namespace SlimeRancher
             Vector3 stockPosition;
             switch (kind)
             {
+                case StationKind.Crafting:
+                    StartCrafting();
+                    return;
+                case StationKind.Ranch:
+                    StartRanch();
+                    return;
                 case StationKind.Farm:
                     var prefab = MagicFarmVisuals.Prefab;
                     if (prefab == null)

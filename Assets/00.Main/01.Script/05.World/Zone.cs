@@ -11,6 +11,7 @@ namespace SlimeRancher
     public sealed class Zone : MonoBehaviour
     {
         [SerializeField] ZoneType zoneType;
+        [SerializeField] Transform coastHorizonOpening;
         BoxCollider bounds;
         Mesh grass, hills;
 
@@ -18,10 +19,30 @@ namespace SlimeRancher
 
         void Start()
         {
+            if (zoneType == ZoneType.Factory) FactoryExpansion.Install(this);
+            if (zoneType == ZoneType.Echolime && transform.parent != null)
+            {
+                EcholimeHabitats.Configure(transform.parent.Find("Cave habitats"));
+                foreach (var marker in transform.parent.GetComponentsInChildren<Transform>(true))
+                {
+                    if (marker.name != "Entry_AbandonedHaulway") continue;
+                    var gate = new GameObject("Haulway gate");
+                    gate.transform.SetParent(transform.parent, false);
+                    gate.transform.position = marker.position - transform.parent.forward * .9f;
+                    gate.AddComponent<RegionGate>().destination = ZoneType.Echolime;
+                    break;
+                }
+            }
             if (zoneType != ZoneType.Grassland) return;
             var volume = new Bounds(bounds.center, bounds.size);
             grass = FieldVisuals.MeadowGrass(transform, volume);
-            hills = FieldVisuals.DistantHills(transform, volume);
+            var connection = FindAnyObjectByType<DewwindConnection>();
+            Vector3 opening = connection != null
+                ? transform.InverseTransformPoint(connection.MeadowOrigin) - volume.center
+                : Vector3.zero;
+            Vector3 coastOpening = coastHorizonOpening != null
+                ? transform.InverseTransformPoint(coastHorizonOpening.position) - volume.center
+                : Vector3.zero;
         }
 
         void OnDestroy()
@@ -33,6 +54,12 @@ namespace SlimeRancher
         public ZoneType ZoneType { get { return zoneType; } }
 
         public void SetType(ZoneType type) { zoneType = type; }
+
+        internal void ExtendFactoryEast(float width)
+        {
+            bounds.center += Vector3.right * (width * .5f);
+            bounds.size += Vector3.right * width;
+        }
 
         public bool Contains(Vector3 point)
         {
