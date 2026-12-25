@@ -50,6 +50,8 @@ namespace SlimeRancher
         LanternLotus,
         ReedDuckMeat,
         MoonScaleCrucian,
+        LiveStonebackQuail,
+        LiveReedDuck,
     }
 
     public enum FoodCategory { None, Fruit, Vegetable, Meat, Fish, Mushroom }
@@ -178,6 +180,8 @@ namespace SlimeRancher
                 case ItemId.WindPear: return "바람배";
                 case ItemId.WallBean: return "돌담콩";
                 case ItemId.FieldRabbitMeat: return "풀귀토끼고기";
+                case ItemId.LiveStonebackQuail: return "돌등메추리";
+                case ItemId.LiveReedDuck: return "갈대오리";
                 case ItemId.LiveFieldRabbit: return "풀귀토끼";
                 case ItemId.CopperIronAlloy: return "구리철 합금";
                 case ItemId.CopperWire: return "구리 철사";
@@ -270,21 +274,52 @@ namespace SlimeRancher
         internal static bool IsFarmCrop(ItemId id) => CategoryOf(id) is not (FoodCategory.None or FoodCategory.Meat);
         internal static bool IsRanchFeed(ItemId id) => CategoryOf(id) == FoodCategory.Vegetable;
 
-        internal static float FoodFullness(ItemId id) => id switch
+        internal static ItemId RanchProduct(ItemId animal) => animal switch
         {
-            ItemId.WallBean => 45f,
-            ItemId.WindPear => 50f,
-            ItemId.ShellcapMushroom => 55f,
-            ItemId.SilverAnchovy => 60f,
-            ItemId.AshRoot => 45f,
-            ItemId.EmbercapMushroom => 55f,
-            ItemId.StonebackQuailMeat => 60f,
-            ItemId.EchoBerry => 50f,
-            ItemId.GlassLoach => 60f,
-            ItemId.WhiteVeinMushroom => 55f,
-            ItemId.LanternLotus => 45f,
-            ItemId.ReedDuckMeat or ItemId.MoonScaleCrucian => 60f,
-            _ => IsFood(id) ? StandardFoodFullness : 0f
+            ItemId.LiveFieldRabbit => ItemId.FieldRabbitMeat,
+            ItemId.LiveStonebackQuail => ItemId.StonebackQuailMeat,
+            ItemId.LiveReedDuck => ItemId.ReedDuckMeat,
+            _ => ItemId.None
+        };
+
+        internal static string AnimalModel(ItemId animal) => animal switch
+        {
+            ItemId.LiveFieldRabbit => "LeafEarRabbit",
+            ItemId.LiveStonebackQuail => "StonebackQuail",
+            ItemId.LiveReedDuck => "ReedDuck",
+            _ => null
+        };
+
+        // Base appetite in standard carrots. Hunger on the agent and in inventory stays a percentage.
+        internal static int CarrotsToFill(SlimeKind kind) => RarityOf(kind) switch
+        {
+            SlimeRarity.Uncommon => 4,
+            SlimeRarity.Rare => 5,
+            SlimeRarity.Exceptional => 7,
+            SlimeRarity.Legendary => 8,
+            SlimeRarity.Unique => 10,
+            _ => 3
+        };
+
+        internal static (SlimeRarity grade, float labor, float fullness) FoodStats(ItemId id) => id switch
+        {
+            ItemId.Carrot => (SlimeRarity.Common, 67.5f, StandardFoodFullness),
+            ItemId.Turnip => (SlimeRarity.Common, 70f, 42f),
+            ItemId.WallBean => (SlimeRarity.Uncommon, 75f, 48f),
+            ItemId.AshRoot => (SlimeRarity.Uncommon, 77f, 49f),
+            ItemId.LanternLotus => (SlimeRarity.Uncommon, 79f, 51f),
+            ItemId.FieldRabbitMeat => (SlimeRarity.Uncommon, 24f, 52f),
+            ItemId.WindPear => (SlimeRarity.Rare, 84f, 58f),
+            ItemId.EchoBerry => (SlimeRarity.Rare, 86f, 60f),
+            ItemId.StonebackQuailMeat => (SlimeRarity.Rare, 28f, 62f),
+            ItemId.ShellcapMushroom => (SlimeRarity.Exceptional, 92f, 68f),
+            ItemId.EmbercapMushroom => (SlimeRarity.Exceptional, 94f, 70f),
+            ItemId.WhiteVeinMushroom => (SlimeRarity.Exceptional, 96f, 72f),
+            ItemId.ReedDuckMeat => (SlimeRarity.Exceptional, 32f, 74f),
+            ItemId.SilverAnchovy => (SlimeRarity.Legendary, 102f, 80f),
+            ItemId.GlassLoach => (SlimeRarity.Legendary, 105f, 83f),
+            ItemId.MoonScaleCrucian => (SlimeRarity.Legendary, 108f, 86f),
+            _ => (SlimeRarity.Common, 1f, 0f)
         };
 
         public static int MaxStack(ItemId id) => 99;

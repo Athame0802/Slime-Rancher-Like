@@ -44,24 +44,26 @@ namespace SlimeRancher
             _ => 1.65f
         };
 
-        float WorkRate(SlimeAgent worker) => WorkRate(worker.Skill(RequiredSkill));
+        float WorkRate(SlimeAgent worker)
+        {
+            return WorkRate(worker.Skill(RequiredSkill)) * Specialty(worker);
+        }
+
+        float Specialty(SlimeAgent worker) => (kind, worker.Kind) switch
+            {
+                (StationKind.Quarry, SlimeKind.SlateMap) when Output is ItemId.CopperOre or ItemId.IronOre => 1.2f,
+                (StationKind.Quarry, SlimeKind.ChalkGrain) when Output is ItemId.Sand or ItemId.Clay => 1.25f,
+                (StationKind.Crafting, SlimeKind.CrystalSieve) when SelectedRecipe.Ingredients.Length >= 2 => 1.25f,
+                _ => 1f
+            };
 
         float RateLimit => kind switch
         {
-            StationKind.Farm => 3f,
+            StationKind.Farm => 5f,
             StationKind.Quarry => 2.6f,
             StationKind.Smelter => 1.65f,
             StationKind.Laundry or StationKind.Ranch => 2.2f,
             _ => 2.4f
-        };
-
-        static float CropLabor(ItemId crop) => ItemCatalog.FoodFullness(crop) switch
-        {
-            <= 40f => 80f,
-            <= 45f => 98f,
-            <= 50f => 120f,
-            <= 55f => 140f,
-            _ => 160f
         };
 
         internal string FarmBalance
@@ -69,14 +71,13 @@ namespace SlimeRancher
             get
             {
                 if (FirstMaterial == ItemId.None) return "";
-                float fullness = ItemCatalog.FoodFullness(FirstMaterial);
-                int recommended = fullness <= 50f ? 1 : 2;
-                if (Assigned == 0) return $"권장 마법 {recommended}";
+                var food = ItemCatalog.FoodStats(FirstMaterial);
                 double rate = 0;
                 foreach (var worker in workers)
                     if (worker != null) rate += WorkRate(worker);
-                int harvests = (int)Math.Floor(135d * rate / CropLabor(FirstMaterial));
-                return $"권장 마법 {recommended} · 자급 {harvests * 3 * fullness:0}/{100 * Assigned}";
+                double supply = 135d * Math.Min(rate, RateLimit) * BatchOutputCount * food.fullness /
+                    (food.labor * ItemCatalog.StandardFoodFullness * 3);
+                return $"{ItemCatalog.RarityName(food.grade)} · 작업량 {food.labor:0.#} · 포만도 {food.fullness:0} · 일반 {supply:0.#}마리분";
             }
         }
 

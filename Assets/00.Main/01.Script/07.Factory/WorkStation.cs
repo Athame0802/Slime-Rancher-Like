@@ -81,7 +81,7 @@ namespace SlimeRancher
             StationKind.Quarry => quarryMaterial,
             StationKind.Smelter => RefinedProduct(Input),
             StationKind.Laundry => ItemId.CleanLaundry,
-            StationKind.Ranch => ItemId.FieldRabbitMeat,
+            StationKind.Ranch => ItemCatalog.RanchProduct(RanchAnimal),
             StationKind.Crafting => SelectedRecipe.Output.id,
             _ => FirstMaterial
         };
@@ -97,7 +97,7 @@ namespace SlimeRancher
             StationKind.Quarry => ItemCatalog.DisplayName(Output) + $" {ProductionProgress:P0} · E 광종 선택",
             StationKind.Smelter => Output == ItemId.None ? "제련 재료 대기" : $"{ItemCatalog.DisplayName(Output)} {ProductionProgress:P0}",
             StationKind.Laundry => "빨랫감 " + CountOf(ItemId.Laundry),
-            StationKind.Ranch => $"풀귀토끼 {ranchResidents}/{RanchCapacity} · 먹이 {MaterialCount} · 고기 {Count} · 사육 {ProductionProgress:P0}",
+            StationKind.Ranch => $"동물 {ranchResidents}/{RanchCapacity} · 채소 {MaterialCount} · 고기 {Count}{(ranchResidents > 0 ? $" · {ItemCatalog.DisplayName(RanchAnimal)} 사육 {ProductionProgress:P0}" : "")}",
             StationKind.Crafting => $"{ItemCatalog.DisplayName(Output)} · {CraftStatus}",
             _ => ""
         };
@@ -143,17 +143,38 @@ namespace SlimeRancher
 
         internal bool HasRequiredSkill(SlimeAgent slime) => slime != null && slime.Skill(RequiredSkill) > 0;
 
+        // Display assignment order without moving seated workers when a slot is released.
+        internal SlimeAgent AssignedWorker(int index) => workers[index];
+
+        internal void CollectExtras(List<ItemStack> result)
+        {
+            for (int i = 0; i < ranchResidents; i++) result.Add(new ItemStack(ranchAnimals[i], 1));
+            while (GlassOutputCount > 0) result.Add(new ItemStack(glassOutput.Dequeue(), 1));
+        }
+
+        internal void ResetMovedSeats()
+        {
+            for (int i = 0; i < workSlots.Length; i++)
+            {
+                alternateSeats[i] = null;
+                rejectedSeats[i]?.Clear();
+                if (kind != StationKind.Quarry || i >= WorkerCapacity) continue;
+                walkingToNextMiningSpot[i] = false;
+                miningUntil[i] = 0f;
+            }
+        }
+
         public bool Assign(SlimeAgent slime)
         {
             if (!HasRequiredSkill(slime) || slime.IsSucked || !isActiveAndEnabled || !IsReady) return false;
             if (workers.Contains(slime)) return true;
             int slot = FindVacantWorkSlot();
-            if (slot < 0) return false;
+            if (slot < 0 || slot >= WorkerCapacity || slot == echoSlot || workSlots[slot] != null) return false;
             if (slime.Station != null) slime.Station.Release(slime);
             workSlots[slot] = slime;
             if (kind == StationKind.Quarry) miningNode[slot] = slot * 2;
             workers.Add(slime);
-            if (kind == StationKind.Quarry && !CanOccupyAssignedPosition(slime)) TryRedirectWorker(slime, true, out _);
+            if (kind == StationKind.Quarry && !CanOccupyAssignedPosition(slime)) TryRedirectWorker(slime);
             RegisterMeadowWorker(slime);
             slime.BeginWork(this, WorkPosition(slime));
             return true;
@@ -243,39 +264,37 @@ namespace SlimeRancher
             return slot >= 0 && walkingToNextMiningSpot[slot];
         }
 
-        internal bool TryRedirectWorker(SlimeAgent slime, bool mustWalk, out Vector3 target)
+        internal bool TryRedirectWorker(SlimeAgent slime)
         {
-            target = default;
             int slot = System.Array.IndexOf(workSlots, slime);
             if (slot < 0) return false;
             Vector3 failed = WorkPosition(slime);
             var rejected = rejectedSeats[slot] ??= new List<Vector3>();
             if (!IsRejected(slot, failed)) rejected.Add(failed);
-            if (!TryFindWorkSeat(slime, slot, AssignedPosition(slot), failed, mustWalk, out target))
+            if (!TryFindWorkSeat(slime, slot, AssignedPosition(slot), failed, out var target))
             {
                 if (kind != StationKind.Quarry || !walkingToNextMiningSpot[slot]) return false;
                 target = miningDeparture[slot];
-                if (!CanReserveSeat(slime, slot, target) || !slime.CanWalkTo(target)) return false;
+                if (!CanReserveSeat(slime, slot, target) || !slime.TryStandAt(target, out _)) return false;
                 miningNode[slot] ^= 1;
             }
             alternateSeats[slot] = target;
             return true;
         }
 
-        bool TryFindWorkSeat(SlimeAgent slime, int slot, Vector3 center, Vector3 previous, bool mustWalk, out Vector3 seat)
+        bool TryFindWorkSeat(SlimeAgent slime, int slot, Vector3 center, Vector3 previous, out Vector3 seat)
         {
-            int pathChecks = 0;
+            // Reserve a clear seat here. Movement checks its route under the shared frame budget.
             Vector3 outward = SlimeNavigation.Flat(center - transform.position).normalized;
             if (outward == Vector3.zero) outward = transform.forward;
-            for (int ring = 1; ring <= 3 && pathChecks < 6; ring++)
+            for (int ring = 1; ring <= 3; ring++)
                 for (int point = 0; point < 10; point++)
                 {
                     float angle = ((point + 1) / 2) * (point % 2 == 0 ? -36f : 36f);
                     Vector3 candidate = center + Quaternion.AngleAxis(angle, Vector3.up) * outward * (0.95f * ring);
                     if (SlimeNavigation.Flat(candidate - previous).sqrMagnitude < 0.90f * 0.90f ||
-                        !CanReserveSeat(slime, slot, candidate) || !slime.TryStandAt(candidate, out seat, mustWalk ? 0f : 0.07f)) continue;
-                    if (!mustWalk || slime.CanWalkTo(seat)) return true;
-                    if (++pathChecks >= 6) break;
+                        !CanReserveSeat(slime, slot, candidate) || !slime.TryStandAt(candidate, out seat)) continue;
+                    return true;
                 }
             seat = default;
             return false;
@@ -290,7 +309,7 @@ namespace SlimeRancher
             {
                 if (other == null || other == slime) continue;
                 float spacing = slime.SpawnRadius + other.SpawnRadius + 0.18f;
-                if (SlimeNavigation.Flat(point - WorkPosition(other)).sqrMagnitude < spacing * spacing) return false;
+                if ((point - WorkPosition(other)).sqrMagnitude < spacing * spacing) return false;
             }
             return true;
         }
@@ -306,7 +325,7 @@ namespace SlimeRancher
             var rejected = rejectedSeats[slot];
             if (rejected == null) return false;
             foreach (var prior in rejected)
-                if (SlimeNavigation.Flat(point - prior).sqrMagnitude < .50f * .50f) return true;
+                if ((point - prior).sqrMagnitude < .50f * .50f) return true;
             return false;
         }
 
@@ -332,7 +351,7 @@ namespace SlimeRancher
         {
             StationKind.Ranch => RanchBatchLabor,
             StationKind.Crafting => SelectedRecipe.Labor,
-            StationKind.Farm => CropLabor(FirstMaterial),
+            StationKind.Farm => ItemCatalog.FoodStats(FirstMaterial).labor,
             StationKind.Quarry => Output switch
             {
                 ItemId.IronOre => 50f, ItemId.Sand => 24f, ItemId.Clay => 36f, _ => 32f
@@ -417,9 +436,9 @@ namespace SlimeRancher
             Vector3 previous = WorkPosition(worker);
             Vector3 target = transform.TransformPoint(MiningSpots[next]);
             Vector3? alternate = null;
-            if (!CanReserveSeat(worker, slot, target) || !worker.CanWalkTo(target))
+            if (!CanReserveSeat(worker, slot, target) || !worker.TryStandAt(target, out _))
             {
-                if (!TryFindWorkSeat(worker, slot, target, previous, true, out target))
+                if (!TryFindWorkSeat(worker, slot, target, previous, out target))
                 {
                     miningUntil[slot] = Time.time + Random.Range(1f, 7.5f);
                     return false;

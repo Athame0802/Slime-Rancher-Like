@@ -37,6 +37,7 @@ namespace SlimeRancher
         internal bool InInteractionRange => AimTarget != null && aimHit.distance <= 6f;
         readonly HashSet<SlimeKind> discoveredSlimes = new();
         HudController hud;
+        internal WorkshopMenu Workshop => hud.Menu;
         StockPile pulledPile;
         StockPoint pulledPoint;
         bool waitForRelease;
@@ -110,6 +111,7 @@ namespace SlimeRancher
 
         void OnDisable()
         {
+            if (hud != null) hud.Factory?.Close();
             if (hud != null && hud.Menu != null && hud.Menu.IsOpen) hud.Menu.Close();
             if (hud != null && hud.Codex != null && hud.Codex.IsOpen) hud.Codex.Close();
             StopSuction();
@@ -138,6 +140,7 @@ namespace SlimeRancher
 
         void Update()
         {
+            if (hud != null && hud.Factory != null && hud.Factory.IsOpen) { hud.Factory.Tick(); return; }
             showingWindGlide = false;
             TickMistBeacon();
             if (hud != null && hud.Menu != null && hud.Menu.IsOpen)
@@ -187,6 +190,12 @@ namespace SlimeRancher
             if (!EditingDawnLink) SelectSlot();
             if (Input.GetKeyDown(KeyCode.G)) GameManager.TryToggleWorkMode();
             if (!gm.IsWorkMode) CloseDawnDraft();
+            if (gm.IsWorkMode && !EditingDawnLink && Input.GetKeyDown(KeyCode.B) && hud != null)
+            {
+                StopSuction();
+                hud.Factory.Expand();
+                return;
+            }
 
             AimTarget = Physics.Raycast(CameraTransform.position, CameraTransform.forward, out aimHit,
                 aimRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? aimHit.collider.transform : null;
@@ -196,8 +205,7 @@ namespace SlimeRancher
                 waitForRelease = false;
             }
             if (!EditingDawnLink && InInteractionRange && Input.GetKeyDown(KeyCode.E) &&
-                (TryMeadowInteraction() || AimTarget.GetComponentInParent<FactoryExpansion>() is FactoryExpansion expansion &&
-                    expansion.TryExpand(this) || hud != null && hud.Menu.Open(AimTarget)))
+                (TryMeadowInteraction() || hud != null && (hud.Factory.Open(AimTarget) || hud.Menu.Open(AimTarget))))
             {
                 StopSuction();
                 return;
@@ -239,7 +247,10 @@ namespace SlimeRancher
         {
             if (!sprint) sprintExhausted = false;
             sprint = sprint && input.sqrMagnitude > 0.01f && !sprintExhausted;
-            Stamina = Mathf.Clamp(Stamina + (sprint ? -25f : 19f) * deltaTime, 0f, MaxStamina);
+            bool guided = GameManager.Instance != null && GameManager.Instance.PlayerZone == ZoneType.Echolime &&
+                HasDiscoveredSlime(SlimeKind.CompassFlower);
+            float sprintCost = guided ? 12.5f : 25f;
+            Stamina = Mathf.Clamp(Stamina + (sprint ? -sprintCost : 19f) * deltaTime, 0f, MaxStamina);
             if (Stamina <= 0f) sprintExhausted = true;
             Vector3 movement = Vector3.ClampMagnitude(input, 1f) * (sprint ? runSpeed : walkSpeed);
             bool grounded = controller.isGrounded;
@@ -346,6 +357,17 @@ namespace SlimeRancher
 
         bool TryMeadowInteraction()
         {
+            if (AimTarget.GetComponentInParent<SlimeAgent>() is { Kind: SlimeKind.CompassFlower } guide)
+            {
+                if (!HasDiscoveredSlime(guide.Kind))
+                {
+                    DiscoverSlime(new ItemStack(ItemId.Slime, 1) { slimeKind = guide.Kind });
+                    guide.FlashSkill();
+                }
+                return true;
+            }
+            if ((Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) &&
+                AimTarget.GetComponentInParent<FoodItem>() is FoodItem animal && animal.Capture(this)) return true;
             if (AimTarget.GetComponentInParent<MoonmistLandmark>() is MoonmistLandmark landmark)
             {
                 landmark.Use(this);
@@ -641,24 +663,14 @@ namespace SlimeRancher
             var station = AimTarget != null ? AimTarget.GetComponentInParent<WorkStation>() : null;
             if (station != null && station.RefusesCraftMaterial(item))
             {
-                if (!station.TryFindSetAsidePosition(0, slime ? .58f : .28f, out var landing))
+                if (!station.TryFindSetAsidePosition(0, .28f, out var landing))
                 {
                     ShotFailed("제작소 옆에 물건을 놓을 공간이 필요합니다.");
                     return;
                 }
-                if (slime)
-                {
-                    var prefab = SlimeAgent.PrefabFor(item.slimeKind);
-                    var body = prefab != null ? prefab.GetComponent<CharacterController>() : null;
-                    Vector3 floor = landing - Vector3.up * .63f;
-                    if (body == null) return;
-                    landing = floor + Vector3.up * (body.height * .5f - body.center.y + body.skinWidth + .06f);
-                    if (!SlimeAgent.HasSpawnClearance(prefab, landing)) return;
-                }
                 if (!Inventory.TryTake(item.id)) return;
                 blockedShot = false;
-                if (slime) SlimeAgent.Create(landing, item);
-                else FieldPickup.DropLoose(item, landing, Vector3.down * .35f);
+                FieldPickup.DropLoose(item, landing, Vector3.down * .35f);
                 return;
             }
 

@@ -36,7 +36,17 @@ namespace SlimeRancher
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetPopulation() => wildPopulation.Clear();
 
-        internal static void ReleaseFromWildPopulation(SlimeAgent slime) => wildPopulation.Remove(slime);
+        internal static void ReleaseFromWildPopulation(SlimeAgent slime)
+        {
+            slime.SetWildSleeping(false);
+            wildPopulation.Remove(slime);
+        }
+
+        internal static void UpdateWildActivity(Vector3 observer, float range)
+        {
+            foreach (var slime in wildPopulation)
+                if (slime && slime.isActiveAndEnabled) slime.UpdateWildActivity(observer, range);
+        }
 
         internal void ConfigureHabitat(ZoneType pass, float height, bool fixedSpecies)
         {

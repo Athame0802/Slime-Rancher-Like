@@ -55,6 +55,10 @@ namespace SlimeRancher
         };
 
         readonly List<Unit> goods = new();
+        internal void CollectContents(List<ItemStack> result)
+        {
+            foreach (var unit in goods) result.Add(unit.item);
+        }
         readonly List<PlantPose> plantPoses = new();
         readonly List<Vector3> plantFrom = new();
         Transform display;
@@ -234,6 +238,8 @@ namespace SlimeRancher
             int limit = kind switch
             {
                 SlimeKind.PaperParcel when normal == 1 && source.CanPairLoad(carrier, target, cargo.id) => 2,
+                SlimeKind.MagnetPendant when cargo.id is ItemId.CopperOre or ItemId.IronOre
+                    or ItemId.CopperIngot or ItemId.IronIngot => normal + 2,
                 SlimeKind.CoralPincer when available >= 8 => normal + 1,
                 SlimeKind.SaltStar => Mathf.Min(normal, available - 2),
                 SlimeKind.KelpKnot => Mathf.Max(normal, 7),

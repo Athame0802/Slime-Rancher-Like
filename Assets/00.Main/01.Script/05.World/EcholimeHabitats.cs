@@ -15,6 +15,29 @@ namespace SlimeRancher
             ["D5_WhiteVeinVault"] = (new Vector2(1.88f, 1.62f), .22f, new[] { SlimeKind.WhiteVeinBell })
         };
 
+        internal static void CreateCompassNook(Transform habitats, Transform marker)
+        {
+            if (habitats == null || habitats.Find("D1_CompassNook") != null) return;
+            var area = new GameObject("D1_CompassNook").AddComponent<SpawnArea>();
+            area.transform.SetParent(habitats, false);
+            area.transform.position = marker.position;
+            area.halfSize = new Vector3(1.8f, .22f, 1.8f);
+            foreach (float side in new[] { -1.45f, 1.45f })
+            {
+                var food = new GameObject("Nook mushroom").AddComponent<FieldFoodPoint>();
+                food.transform.SetParent(area.transform, false);
+                food.transform.localPosition = new Vector3(side, 0f, 0f);
+                food.Configure(ItemId.WhiteVeinMushroom, 40f);
+            }
+
+            var prefab = SlimeAgent.PrefabFor(SlimeKind.CompassFlower);
+            if (prefab == null || !SlimeNavigation.TryStand(marker.position, prefab.SpawnRadius,
+                prefab.GetComponent<CharacterController>().height, out var floor)) return;
+            var guide = Object.Instantiate(prefab, floor + Vector3.up * .04f, marker.rotation, area.transform);
+            guide.moveSpeed = 0f;
+            guide.wanderRadius = 0f;
+        }
+
         public static void Configure(Transform habitats)
         {
             if (habitats == null) return;

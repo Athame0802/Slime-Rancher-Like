@@ -52,7 +52,7 @@ namespace SlimeRancher
 
             if (CanCatch(player.transform.position) && player.AimTarget != null &&
                 player.AimTarget.GetComponentInParent<DewwindRabbit>() == this)
-                OfferCaptureLesson(player);
+                player.Tutorials.OfferCapture();
         }
 
         internal bool CanCatch(Vector3 position) =>
@@ -72,13 +72,9 @@ namespace SlimeRancher
             if (!CanCatch(catcher.transform.position) ||
                 !catcher.Inventory.Add(new ItemStack(ItemId.LiveFieldRabbit, 1))) return false;
             Recover(Time.time);
-            OfferCaptureLesson(catcher);
-            catcher.Tutorials.Advance(TutorialId.CaptureRabbit, 1f);
+            catcher.Tutorials.CompleteCapture();
             return true;
         }
-
-        static void OfferCaptureLesson(PlayerController catcher) =>
-            catcher.Tutorials.Begin(TutorialId.CaptureRabbit, "풀귀토끼 생포", "Shift+E", "풀귀토끼를 바라보고 생포하세요.", 1f);
 
         void Recover(float now)
         {

@@ -115,6 +115,14 @@ namespace SlimeRancher
             return true;
         }
 
+        internal int CountOf(ItemId id)
+        {
+            int total = 0;
+            foreach (var slot in slots)
+                if (slot.Count > 0 && slot.Peek().id == id) total += slot.Count;
+            return total;
+        }
+
         internal bool Has(ItemId id) => slots.Exists(slot => slot.Count > 0 && slot.Peek().id == id);
 
         internal bool Take(ItemId id)

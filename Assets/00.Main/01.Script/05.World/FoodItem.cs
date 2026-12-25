@@ -34,6 +34,23 @@ namespace SlimeRancher
         float collectAfter;
         public bool CanCollect => isActiveAndEnabled && !growing && !reserved && Time.time >= collectAfter;
         internal bool IsPlanted { get; private set; }
+        internal ItemId CapturableAnimal => roaming == null || !CanCollect ? ItemId.None : id switch
+        {
+            ItemId.StonebackQuailMeat => ItemId.LiveStonebackQuail,
+            ItemId.ReedDuckMeat => ItemId.LiveReedDuck,
+            _ => ItemId.None
+        };
+
+        internal bool Capture(PlayerController player)
+        {
+            var animal = CapturableAnimal;
+            if (animal == ItemId.None || !player.Inventory.Add(new ItemStack(animal, 1))) return false;
+            reserved = true;
+            player.Tutorials.CompleteCapture();
+            Destroy(gameObject);
+            return true;
+        }
+
         internal bool IsAtSource => IsPlanted || swimming || roaming != null;
         internal bool IsClearingSoil => extractionEndsAt > 0f;
 

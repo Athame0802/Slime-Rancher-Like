@@ -25,12 +25,13 @@ namespace SlimeRancher
                 EcholimeHabitats.Configure(transform.parent.Find("Cave habitats"));
                 foreach (var marker in transform.parent.GetComponentsInChildren<Transform>(true))
                 {
+                    if (marker.name == "Bond_CompassFlower")
+                        EcholimeHabitats.CreateCompassNook(transform.parent.Find("Cave habitats"), marker);
                     if (marker.name != "Entry_AbandonedHaulway") continue;
                     var gate = new GameObject("Haulway gate");
                     gate.transform.SetParent(transform.parent, false);
                     gate.transform.position = marker.position - transform.parent.forward * .9f;
                     gate.AddComponent<RegionGate>().destination = ZoneType.Echolime;
-                    break;
                 }
             }
             if (zoneType != ZoneType.Grassland) return;
@@ -55,14 +56,9 @@ namespace SlimeRancher
 
         public void SetType(ZoneType type) { zoneType = type; }
 
-        internal void ExtendFactoryEast(float width)
-        {
-            bounds.center += Vector3.right * (width * .5f);
-            bounds.size += Vector3.right * width;
-        }
-
         public bool Contains(Vector3 point)
         {
+            if (zoneType == ZoneType.Factory && TryGetComponent<FactoryExpansion>(out var plan) && plan.ContainsExtension(point)) return true;
             if (bounds == null) bounds = GetComponent<BoxCollider>();
             Vector3 offset = transform.InverseTransformPoint(point) - bounds.center;
             Vector3 half = bounds.size * 0.5f;

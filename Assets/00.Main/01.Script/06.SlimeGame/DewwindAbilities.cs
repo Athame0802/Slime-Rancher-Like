@@ -33,6 +33,16 @@ namespace SlimeRancher
             SlimeKind.HeatShieldGlass => "겹유리 예열",
             SlimeKind.SunsetWick => "심지 일괄 생산",
             SlimeKind.RockEar => "첫 충격 완충",
+            SlimeKind.SlateMap => "광맥 읽기",
+            SlimeKind.StepStone => "징검돌",
+            SlimeKind.ChalkGrain => "부드러운 지층",
+            SlimeKind.WheelGel => "빈 수레",
+            SlimeKind.CrystalSieve => "결정 선별",
+            SlimeKind.MagnetPendant => "자석 고리",
+            SlimeKind.CushionCotton => "솜 받침",
+            SlimeKind.EchoHammer => "메아리 망치",
+            SlimeKind.WhiteVeinBell => "백맥의 울림",
+            SlimeKind.CompassFlower => "동굴 길잡이",
             _ => ""
         };
     }

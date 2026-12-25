@@ -18,7 +18,7 @@ namespace SlimeRancher
         const float DetailX = 232f;
 
         static readonly string[] BuildingIcons =
-            { "BuildFarm", "BuildQuarry", "BuildSmelter", "BuildLaundry", "BuildSupply", "BuildStorage", "BuildShop", "BuildRanch", "BuildCrafting" };
+            { "BuildFarm", "BuildQuarry", "BuildSmelter", "BuildLaundry", "BuildSupply", "BuildStorage", "BuildShop", "BuildRanch", "BuildCrafting", "FactoryExpansion" };
         static readonly string[] BuildingInfo =
         {
             "과일, 채소, 생선, 버섯을 던져 심으면 마법 슬라임이 기른다.",
@@ -28,8 +28,9 @@ namespace SlimeRancher
             "배고픈 슬라임이 찾아와 밥을 먹는 곳이다. 음식을 던져 채워 두면 된다.",
             "아이템을 던져 넣어 보관한다. 길게 흡입하면 다시 꺼낼 수 있다.",
             "업그레이드를 사고 농작물이나 제련한 광물을 팔 수 있다.",
-            "풀귀토끼와 채소를 넣으면 마법 슬라임이 토끼를 돌보고 고기를 생산한다.",
-            "선택한 레시피의 재료를 넣으면 제작 스탯이 있는 슬라임이 제품을 만든다."
+            "생포한 동물을 최대 3마리까지 함께 키운다. 채소를 넣으면 마법 슬라임이 차례로 돌봐 고기를 생산한다.",
+            "선택한 레시피의 재료를 넣으면 제작 스탯이 있는 슬라임이 제품을 만든다.",
+            "공장 지도에서 슬라임 위치와 경로를 보고 작업과 운반지를 지정한다."
         };
         static readonly string[] OreInfo =
         {

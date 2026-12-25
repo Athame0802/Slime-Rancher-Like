@@ -14,17 +14,6 @@ namespace SlimeRancher
         internal Vector3 MeadowOrigin => meadow.transform.position;
         internal Transform CliffLip => cliffLip;
 
-        void Start()
-        {
-            if (cliffLip == null) return;
-            var gate = new GameObject("Meadow pass gate");
-            gate.transform.SetParent(cliffLip, false);
-            gate.transform.localPosition = new Vector3(0f, 0f, 3.65f);
-            var passGate = gate.AddComponent<RegionGate>();
-            passGate.destination = ZoneType.Dewwind;
-            passGate.Width = entranceHalfWidth * 2f;
-        }
-
         void LateUpdate()
         {
             if (player == null || meadow == null) return;
@@ -37,8 +26,7 @@ namespace SlimeRancher
                 if (feet.z < -.45f) meadow.SetVisit(player, false);
                 return;
             }
-            bool hasPass = GameManager.HasPass(ZoneType.Dewwind);
-            if (!entranceLocked && hasPass && player.IsGrounded && feet.y >= -.14f &&
+            if (!entranceLocked && player.IsGrounded && feet.y >= -.14f &&
                 feet.z >= .25f && feet.z <= 8.5f && Mathf.Abs(feet.x) <= entranceHalfWidth)
                 meadow.SetVisit(player, true);
         }

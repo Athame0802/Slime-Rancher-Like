@@ -54,18 +54,26 @@ namespace SlimeRancher
         };
         static readonly LandingProfile[] MeadowShelves =
         {
-            new(1.32f, -.28f, .40f, 2.55f, 1.18f, Feature.Wall),
-            new(-1.58f, -.11f, .20f, 1.60f, .92f, Feature.Narrow),
-            new(-2.24f, -.43f, .34f, 2.58f, 1.22f, Feature.RunUp),
-            new(1.44f, .49f, .76f, 1.57f, .75f, Feature.Narrow),
-            new(2.14f, .21f, .42f, 2.71f, 1.20f, Feature.Wall),
-            new(.25f, -.18f, .12f, 2.18f, 1.06f, Feature.Shelf)
+            new(1.1f, -.28f, .22f, 2.55f, 1.18f, Feature.Shelf),
+            new(-.85f, -.11f, .24f, 1.85f, .98f, Feature.Narrow),
+            new(-1.2f, -.35f, .18f, 2.58f, 1.22f, Feature.RunUp)
         };
 
         readonly Dictionary<Collider, (Crossing Route, Vector3 Checkpoint)> landings = new();
         readonly List<Mesh> meshes = new();
         Crossing lastCrossing;
         Vector3 lastLanding;
+
+        const float EastMargin = 16f, WestMargin = 22f, SouthMargin = 8f;
+
+        // Shift whole regions, including their gates, habitats and approach geometry, before spawning.
+        internal static void MakeRoom(Transform frontiers)
+        {
+            if (frontiers.Find("Ember") is Transform ember) ember.position += Vector3.right*EastMargin;
+            if (frontiers.Find("Echolime Cavern") is Transform cave) cave.position += Vector3.left*WestMargin;
+            if (frontiers.Find("Moonmist Wetland") is Transform marsh) marsh.position += Vector3.back*SouthMargin;
+            Physics.SyncTransforms();
+        }
 
         internal FrontierRoutes(Transform ranch, Transform frontiers)
         {
@@ -92,7 +100,7 @@ namespace SlimeRancher
                 {
                     haulway.gameObject.SetActive(false);
                     Vector3 toDoor = SlimeNavigation.Flat(cave.position - mouth.position).normalized;
-                    AddCrossing(cave, "Echolime stepping shelves", new Vector3(-36.7f, .05f, -43.8f),
+                    AddCrossing(cave, "Echolime stepping shelves", new Vector3(-36.7f-WestMargin, .05f, -43.8f),
                         mouth.position - toDoor * .9f, "Yard", "Loam", 6f, 1.55f, CavernShelves, habitatAt: .34f);
                 }
             }
@@ -102,8 +110,8 @@ namespace SlimeRancher
             if (ember != null && approach != null)
             {
                 approach.gameObject.SetActive(false);
-                AddCrossing(ember, "Emberglass basalt steps", new Vector3(39.6f, .02f, 6f),
-                    new Vector3(50f, .03f, 6f), "Basalt", "Yard", 3.45f, .95f, EmberShelves);
+                AddCrossing(ember, "Emberglass basalt steps", new Vector3(39.6f+EastMargin, .02f, 6f),
+                    new Vector3(50f+EastMargin, .03f, 6f), "Basalt", "Yard", 3.45f, .95f, EmberShelves);
             }
 
             var dewwind = Object.FindFirstObjectByType<DewwindConnection>();
@@ -111,10 +119,11 @@ namespace SlimeRancher
             {
                 var trail = dewwind.transform.Find("Dewwind entrance dirt trail");
                 if (trail != null && !trail.TryGetComponent<Collider>(out _)) trail.gameObject.SetActive(false);
-                Vector3 lip = dewwind.CliffLip.position - dewwind.CliffLip.forward * 2.35f;
-                lip.y -= .30f;
-                AddCrossing(dewwind.transform, "Dewwind cliff steps", new Vector3(-38.5f, .02f, 34f),
-                    lip, "Grass", "Loam", 4.95f, 1.4f, MeadowShelves, habitatAt: .76f);
+                // Leave a full double-jump climb at the lip. A running single jump peaks at 1.33 m.
+                Vector3 takeoff = dewwind.CliffLip.position - dewwind.CliffLip.forward * 4.65f;
+                takeoff.y -= 2.15f;
+                AddCrossing(dewwind.transform, "Dewwind cliff steps", new Vector3(-23f, .02f, 24f),
+                    takeoff, "Grass", "Loam", 4.95f, 1.4f, MeadowShelves, habitatAt: .76f);
             }
         }
 
@@ -293,6 +302,12 @@ namespace SlimeRancher
                 float mouth = u > 0f ? 5.8f * Mathf.Exp(-Mathf.Pow((v * halfZ + old.localPosition.z - 6f) / 5.2f, 2f)) : 0f;
                 float px = u * halfX + Mathf.Sign(u) * edgeX * (.7f * Mathf.Sin(v * 19f) - corner - mouth);
                 float pz = v * halfZ + Mathf.Sign(v) * edgeZ * (.72f * Mathf.Sin(u * 17f + 1.2f) - corner);
+                // Extend only the factory banks. Leave the northern jump routes unchanged.
+                float worldZ = old.localPosition.z + pz;
+                float east = Mathf.SmoothStep(0,1,Mathf.InverseLerp(29f,12f,worldZ));
+                float west = Mathf.SmoothStep(0,1,Mathf.InverseLerp(5f,-15f,worldZ));
+                px += edgeX * (u > 0 ? EastMargin*east : -16f*west);
+                if (v < 0) pz -= SouthMargin*edgeZ;
                 float edge = Mathf.Max(edgeX, edgeZ);
                 float height = edge * (.09f * Mathf.Sin(px * .41f + pz * .31f) - .21f * edge);
                 vertices.Add(new Vector3(px, height, pz));

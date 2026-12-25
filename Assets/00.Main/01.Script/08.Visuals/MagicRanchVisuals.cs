@@ -10,6 +10,7 @@ namespace SlimeRancher
         [SerializeField] ParticleSystem magic;
         [SerializeField] Vector3 residentSpace = new Vector3(.76f, .54f, .76f);
 
+        GameObject nurseryModel;
         Transform[] animals;
         Transform kit;
         Vector3 kitAdultScale;
@@ -22,14 +23,37 @@ namespace SlimeRancher
         internal Transform Harvest => harvest;
         internal Vector3 LanternPosition => lantern.position;
 
-        internal void SetResidents(int count)
+        void Awake()
         {
+            // Correct the imported ramp and gate markers in yard coordinates.
+            homes[0].position = transform.TransformPoint(1.08f, .18f, .77f);
+            homes[1].position = transform.TransformPoint(-.13f, .18f, -1.15f);
+            homes[2].position = transform.TransformPoint(-1.05f, .18f, -.93f);
+            nursery.position = transform.TransformPoint(-.85f, .43f, .31f);
+        }
+
+        internal void SetResidents(ItemId species, int count)
+        {
+            var residentModel = AnimalPrefab(species);
+            if (residents == 0) nurseryModel = residentModel;
             animals ??= new Transform[homes.Length];
             while (residents < count)
             {
-                animals[residents] = PlaceAnimal(rabbitModel, homes[residents]);
+                animals[residents] = PlaceAnimal(residentModel, homes[residents]);
                 residents++;
             }
+        }
+
+        GameObject AnimalPrefab(ItemId species) => species == ItemId.LiveFieldRabbit
+            ? rabbitModel : WorkshopAssets.GetModel(ItemCatalog.AnimalModel(species));
+
+        internal void SetNursery(ItemId species)
+        {
+            var next = AnimalPrefab(species);
+            if (next == nurseryModel) return;
+            if (kit != null) Destroy(kit.gameObject);
+            kit = null;
+            nurseryModel = next;
         }
 
         Transform PlaceAnimal(GameObject prefab, Transform anchor)
@@ -68,7 +92,9 @@ namespace SlimeRancher
                 float scale = Mathf.Min(1f, residentSpace.x / Mathf.Max(.001f, size.x),
                     residentSpace.y / Mathf.Max(.001f, size.y), residentSpace.z / Mathf.Max(.001f, size.z));
                 model.localPosition -= new Vector3(occupied.center.x, occupied.min.y, occupied.center.z);
-                display.localScale = Vector3.one * scale;
+                // Limit the diagonal too, since a turning animal sweeps beyond its resting bounds.
+                float diagonal = new Vector2(size.x, size.z).magnitude;
+                display.localScale = Vector3.one * Mathf.Min(scale, .76f / Mathf.Max(.001f, diagonal));
             }
             return display;
         }
@@ -84,14 +110,14 @@ namespace SlimeRancher
                 float hop = Mathf.Sin(Mathf.Clamp01(beat * 2.6f) * Mathf.PI) * .20f;
                 Vector3 home = transform.InverseTransformPoint(homes[i].position);
                 animals[i].localPosition = home +
-                    new Vector3(Mathf.Sin(now * .75f + i) * .26f, hop, Mathf.Cos(now * .8f + i) * .31f);
+                    new Vector3(Mathf.Sin(now * .75f + i) * .065f, hop, Mathf.Cos(now * .8f + i) * .065f);
                 animals[i].localRotation = Quaternion.Euler(0f, Mathf.Sin(now + i * .72f) * 24f, 0f);
             }
 
             bool growing = residents > 0 && progress > .03f;
             if (growing && kit == null)
             {
-                kit = PlaceAnimal(rabbitModel, nursery);
+                kit = PlaceAnimal(nurseryModel, nursery);
                 kitAdultScale = kit.localScale;
             }
             if (kit == null) return;

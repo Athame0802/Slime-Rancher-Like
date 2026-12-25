@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SlimeRancher
 {
-    internal enum TutorialId { WindGlide, CaptureRabbit, DoubleJump, MistLantern }
+    internal enum TutorialId { WindGlide, CaptureAnimal, DoubleJump, MistLantern }
 
     internal sealed class TutorialQueue
     {
@@ -28,6 +28,15 @@ namespace SlimeRancher
         readonly Queue<Lesson> pending = new();
 
         internal Lesson Current => pending.TryPeek(out var lesson) ? lesson : null;
+
+        internal void OfferCapture() =>
+            Begin(TutorialId.CaptureAnimal, "동물 생포", "Shift+E", "야생 동물을 바라보고 생포하세요.", 1f);
+
+        internal void CompleteCapture()
+        {
+            OfferCapture();
+            Advance(TutorialId.CaptureAnimal, 1f);
+        }
 
         internal void Begin(TutorialId id, string title, string control, string instruction, float goal)
         {

@@ -37,6 +37,8 @@ namespace SlimeRancher
         [Min(0f)] public float wanderRadius = 3.5f;
         [Min(0.1f)] public float suctionSnap = 0.5f;
 
+        int pathVersion;
+        bool pathPending, wideSearch;
         readonly List<Vector3> route = new List<Vector3>();
         [Min(1f)] public float workPullRange = 7f;
         readonly List<Vector3> transportCorridor = new();
@@ -63,7 +65,9 @@ namespace SlimeRancher
         SlimeExpression cheerExpression;
         Vector3 routeGoal, desiredHeading, passingPoint;
         SlimeAgent passingPartner;
-        float replanAt, stuckTime, bestRemaining, routeTailDistance, passingUntil, passAdvanceAt;
+        float replanAt, stuckTime, bestRemaining, routeTailDistance, passingUntil, blockedUntil;
+        Vector3 passingDirection;
+        bool hauling;
         float clearFoodCacheAt, depotSwitchAt, gatheringRetryAt;
         float groundTravelSpeed, nextCrowdCheck;
         // Jelly: a damped spring that makes the body lag, overshoot and wobble, plus a splat on impacts.
@@ -72,9 +76,10 @@ namespace SlimeRancher
         Vector3 slipDirection;
         int bounces;
         int routeIndex;
-        bool wantsMove, hasRouteGoal, moveAside, triedDetour, replanForStall, relocatedForWork;
+        bool wantsMove, hasRouteGoal, moveAside, triedDetour, replanForStall;
         const float StuckSeconds = 3.6f;
         float Radius => motor.radius + 0.025f;
+        internal bool IsOptionalWander => !IsWorking && !IsCarrying && nearbyFood == null && depot == null;
         bool FreeRoaming => !IsWorking && !IsCarrying && depot == null && !GameManager.IsInsideFactory(transform.position);
         float Acceleration => moveSpeed / (FreeRoaming ? (kind == SlimeKind.Rock ? 0.70f : 0.94f) : kind switch
         {
@@ -98,6 +103,8 @@ namespace SlimeRancher
         public WorkStation Station { get; private set; }
         internal WorkStation EchoStation { get; private set; }
         internal float NextStrawEffigy { get; set; }
+        internal double HammerSeconds;
+        internal int VeinBatches;
         internal float NextWindEcho { get; set; }
         internal float NextFoamCargo { get; set; }
         bool ashWaiting;
@@ -119,18 +126,30 @@ namespace SlimeRancher
         internal bool IsMovingOnGround => groundTravelSpeed > 0.20f;
         internal bool BlocksTravel => isActiveAndEnabled && !IsSucked && !airborneLaunch &&
             (IsEating || Station != null && depot == null && nearbyFood == null && Station.AtWorkPosition(this));
-        public bool CanCollect => kind != SlimeKind.MistLantern && isActiveAndEnabled && !IsEating;
-        public bool CanStartMeal => isActiveAndEnabled && !IsSucked && !IsEating && hunger < 100f;
+        public bool CanCollect => kind is not (SlimeKind.MistLantern or SlimeKind.CompassFlower) && isActiveAndEnabled && !IsEating;
+        public bool CanStartMeal => kind != SlimeKind.CompassFlower && isActiveAndEnabled && !IsSucked && !IsEating && hunger < 100f;
         public bool CanPerformWork => isActiveAndEnabled && hunger > 0f && !IsEating && depot == null && nearbyFood == null && !IsSucked && !airborneLaunch;
         internal bool CanProduceNow => CanPerformWork && Time.time >= fullUntil;
-        internal double WorkSeconds(float seconds) => workHungerDrain > 0f
-            ? System.Math.Min(seconds, hunger / (double)workHungerDrain) : seconds;
+        internal const float PreferredFoodMultiplier = 1.5f;
+        internal float MealScale => feedAmount / ItemCatalog.StandardFoodFullness;
+        // Budget a full shift, independent of the frame in which the desk was opened.
+        internal float ShiftDrain(float productionShare) => Station != null ? ProductionDrain * productionShare :
+            IsCarrying ? workHungerDrain : NonProductionDrain(false, false);
+
+        float NonProductionDrain(bool transporting, bool conserving) =>
+            (transporting ? workHungerDrain : wanderHungerDrain * .5f) * (conserving ? .7f : 1f);
+
+        float ProductionDrain => kind == SlimeKind.CushionCotton && Station != null &&
+            Station.Kind == StationKind.Crafting ? workHungerDrain * .7f : workHungerDrain;
+        internal double WorkSeconds(float seconds) => ProductionDrain > 0f
+            ? System.Math.Min(seconds, hunger / (double)ProductionDrain) : seconds;
 
         internal void SpendWorkSeconds(double seconds)
         {
-            hunger = Mathf.Max(0f, hunger - (float)(seconds * workHungerDrain));
+            hunger = Mathf.Max(0f, hunger - (float)(seconds * ProductionDrain));
         }
         public Vector3 PickupCenter => transform.TransformPoint(motor.center);
+        internal float MapDiameter => body.bodyWidth * 2f * body.transform.lossyScale.x;
         public float SpawnRadius => GetComponent<CharacterController>().radius;
 
         public int Skill(WorkSkill skill) => Mathf.Max(BaseSkill(skill), DawnSkillBonus(skill));
@@ -158,8 +177,44 @@ namespace SlimeRancher
 
         void OnEnable() => fullnessDepleted = hunger <= 0f;
 
+        bool wildSleeping;
+        Animator sleepingAnimator;
+
+        internal void UpdateWildActivity(Vector3 observer, float range)
+        {
+            float radius = range + (wildSleeping ? -6f : 4f);
+            bool sleep = (transform.position - observer).sqrMagnitude > radius * radius &&
+                         !IsWorking && !IsCarrying && !IsSucked && !IsEating && !airborneLaunch &&
+                         motor.isGrounded && GameManager.Instance?.SelectedSlime != this &&
+                         !GameManager.IsInsideFactory(transform.position);
+            SetWildSleeping(sleep);
+        }
+
+        internal void SetWildSleeping(bool sleep)
+        {
+            if (wildSleeping == sleep) return;
+            wildSleeping = sleep;
+            if (sleep)
+            {
+                SetFoodTarget(null);
+                ClearDepot();
+                var animator = rig.GetComponent<Animator>();
+                if (animator && animator.enabled)
+                {
+                    sleepingAnimator = animator;
+                    animator.enabled = false;
+                }
+            }
+            else if (sleepingAnimator)
+            {
+                sleepingAnimator.enabled = true;
+                sleepingAnimator = null;
+            }
+        }
+
         void OnDisable()
         {
+            SetWildSleeping(false);
             skillFlash?.Stop();
             DisableMoonmistSkills();
             CancelDepletionPause();
@@ -185,6 +240,7 @@ namespace SlimeRancher
         public bool PullTowards(Vector3 hand, float speed)
         {
             if (!CanCollect) return false;
+            SetWildSleeping(false);
             if (!IsSucked)
             {
                 if (IsCarrying) BuildTransportPath(transportCorridor);
@@ -346,9 +402,9 @@ namespace SlimeRancher
             Vector3 aim = shop.Intake.Target;
             Vector3 spot = aim + shop.transform.forward * 2.3f +
                 shop.transform.right * ((Mathf.Abs(GetInstanceID()) % 3 - 1) * 0.75f);
-            spot.y = transform.position.y;
-            if (TryStandAt(spot, out var stand)) spot = stand;
-            if (SlimeNavigation.Flat(spot - transform.position).sqrMagnitude > 0.3f * 0.3f)
+            spot.y = shop.transform.position.y;
+            if (TryStandNearHeight(spot, out var stand)) spot = stand;
+            if ((spot - transform.position).sqrMagnitude > 0.3f * 0.3f)
                 return StepTowards(spot, dt, 1f + 0.2f * (carrying - 1));
 
             FaceDirection(aim - transform.position);
@@ -393,31 +449,57 @@ namespace SlimeRancher
             Launch(velocity);
         }
 
+        internal void ReleaseAssignment()
+        {
+            if (Station != null) Station.Release(this);
+            if (IsCarrying) ClearRoute();
+            RefreshFactoryPath();
+        }
+
+        internal void RemoveWorkplace(StockPoint point)
+        {
+            if (EchoStation == point) SetEchoStation(null);
+            if (Station == point || cargoSource == point || cargoDestination == point) ReleaseAssignment();
+            if (depot == point) ClearDepot();
+        }
+
+        internal void RefreshFactoryPath()
+        {
+            ReleaseGathering();
+            ClearNavigation();
+            rejectedGatheringSpots.Clear();
+            transportCorridor.Clear();
+            if (IsCarrying) BuildTransportPath(transportCorridor);
+        }
+
+        internal void CopyWorkPath(List<Vector3> path)
+        {
+            path.Clear();
+            if (IsCarrying) { BuildTransportPath(path); return; }
+            path.Add(transform.position);
+            if (route.Count > 0 && hasRouteGoal)
+                for (int i = routeIndex; i < route.Count; i++) path.Add(route[i]);
+            else if (Station != null && !Station.AtWorkPosition(this) && CanWalkTo(Station.WorkPosition(this)))
+                path.AddRange(routeProbe);
+        }
+
         internal bool BuildTransportPath(List<Vector3> points)
         {
             points.Clear();
             if (!IsCarrying) return false;
             Vector3 start = cargoSource.EdgeToward(cargoDestination);
             Vector3 end = cargoDestination.EdgeToward(cargoSource);
-            if (!TryStandOnRing(cargoSource, start, out var from) || !TryStandOnRing(cargoDestination, end, out var to) ||
-                !SlimeNavigation.FindPath(from, to, Radius, motor.height, points)) return false;
-            points.Insert(0, from);
-            if ((start - from).sqrMagnitude > 0.001f) points.Insert(0, start);
-            if ((end - to).sqrMagnitude > 0.001f) points.Add(end);
-            return true;
-        }
-
-        bool TryStandOnRing(StockPoint point, Vector3 edge, out Vector3 stand)
-        {
-            Vector3 center = point.transform.position;
-            for (int i = 0; i <= 36; i++)
+            // Use the same three approach rings as pickup and delivery. The nearest
+            // edge can land on a roof or a ledge disconnected from the factory floor.
+            for (int ring = 0; ring < SlimeGatheringSpots.Rings; ring++)
             {
-                // Try the facing edge first, then the nearest clear spot on either side of it.
-                int step = (i + 1) / 2 * (i % 2 == 0 ? -1 : 1);
-                Vector3 sample = center + Quaternion.Euler(0f, step * 10f, 0f) * (edge - center);
-                if (SlimeNavigation.TryStand(sample, Radius, motor.height, out stand)) return true;
+                if (!cargoSource.Gathering.TryPreview(this, start, ring, out var from) ||
+                    !cargoDestination.Gathering.TryPreview(this, end, ring, out var to) ||
+                    !SlimeNavigation.FindPath(from, to, Radius, motor.height, points)) continue;
+                points.Insert(0, from);
+                return true;
             }
-            stand = default;
+            points.Clear();
             return false;
         }
 
@@ -467,8 +549,9 @@ namespace SlimeRancher
             {
                 ItemId food = meal.GetItem().id;
                 FoodCategory category = ItemCatalog.CategoryOf(food);
-                float recovered = ItemCatalog.FoodFullness(food) * (feedAmount / ItemCatalog.StandardFoodFullness);
-                if (category != FoodCategory.None && category == PreferredFood) recovered *= 1.5f;
+                float recovered = ItemCatalog.FoodStats(food).fullness * MealScale *
+                    100f / (ItemCatalog.CarrotsToFill(kind) * ItemCatalog.StandardFoodFullness);
+                if (category != FoodCategory.None && category == PreferredFood) recovered *= PreferredFoodMultiplier;
                 if (kind == SlimeKind.ApplePeel)
                 {
                     if (hunger + recovered < 100f) FlashSkill();
@@ -511,23 +594,14 @@ namespace SlimeRancher
             ClearRoute();
             Station = station;
             assignmentVersion++;
-            relocatedForWork = false;
             ClearNavigation();
             depot = null;
             ReleaseGathering();
             airborneLaunch = false;
             velocity = Vector3.zero;
             slideVelocity = Vector3.zero;
-            if (station.Kind != StationKind.Quarry)
-            {
-                if (station.CanOccupyAssignedPosition(this) && TryStandAt(seat, out var stand))
-                    Teleport(stand);
-                else if (station.TryRedirectWorker(this, false, out var safe))
-                {
-                    relocatedForWork = true;
-                    Teleport(safe);
-                }
-            }
+            if (station.Kind != StationKind.Quarry && !station.CanOccupyAssignedPosition(this))
+                station.TryRedirectWorker(this);
             cheerEnd = IsEating ? 0f : Time.time + 0.65f;
             cheerExpression = SlimeExpression.Excited;
             FaceDirection(station.Kind == StationKind.Quarry ? seat - transform.position : station.WorkingDirection(this), true);
@@ -586,6 +660,7 @@ namespace SlimeRancher
 
         void ClearRoute()
         {
+            hauling = false;
             if (IsCarrying) EndMoonmistAssignment();
             Transporters.Remove(this);
             knotRefilling = false;
@@ -621,30 +696,35 @@ namespace SlimeRancher
 
         void Update()
         {
-            if (IsSucked) return;
+            // Preserve the last movement and food state while management panels pause simulation.
+            if (wildSleeping || IsSucked || Time.deltaTime <= 0f) return;
+            if (kind == SlimeKind.CompassFlower)
+            {
+                rig.Play(SlimeMotion.Idle);
+                body.SetExpression(SlimeExpression.Pleased);
+                return;
+            }
             float now = Time.time;
             float dt = Time.deltaTime;
             body.pull = Mathf.MoveTowards(body.pull, 0f, 5f * dt);
-            if (!IsEating && now >= fullUntil)
-            {
-                bool carryingWork = IsCarrying && CanPerformWork;
-                // The station charges the work it actually accepts. A seated worker with nothing to do can wait.
-                bool waitingAtStation = Station != null && Station.AtWorkPosition(this) && CanPerformWork;
-                bool conserving = !waitingAtStation && kind == SlimeKind.AshInsulator && Station != null && Station.WaitingForProduction(this);
-                if (conserving && !ashWaiting) FlashSkill();
-                ashWaiting = conserving;
-                if (!waitingAtStation)
-                    hunger = Mathf.Max(0f, hunger - dt * (carryingWork ? workHungerDrain : wanderHungerDrain) *
-                        (conserving ? .7f : 1f));
-            }
             if (IsEating) UpdateMeal();
             else UpdateFoodTarget();
             UpdateDepletionPause(now);
-
+            hauling = false;
             if (airborneLaunch) MoveLaunched(dt);
             else MoveOnGround(dt);
             // A collision during Move can deposit this slime in a chest.
             if (!isActiveAndEnabled) return;
+            if (!IsEating && now >= fullUntil)
+            {
+                // Productive seconds are already billed by WorkStation.
+                bool producing = Station != null && Station.IsProducing(this);
+                bool conserving = kind == SlimeKind.AshInsulator && Station != null && Station.WaitingForProduction(this);
+                if (conserving && !ashWaiting) FlashSkill();
+                ashWaiting = conserving;
+                if (!producing)
+                    hunger = Mathf.Max(0f, hunger - dt * NonProductionDrain(hauling, conserving));
+            }
             UpdateJelly(dt);
             if (!IsEating) UpdatePose();
             UpdateSignalLeaves();
@@ -756,7 +836,8 @@ namespace SlimeRancher
             desiredHeading = step.normalized;
             bool seated = Station != null && Station.AtWorkPosition(this) && !wantsMove;
             bool passing = !IsEating && !resting && !seated && ResolvePassing(ref step, dt);
-            slideVelocity = IsEating || seated || passing && !moveAside && Time.time < passAdvanceAt
+            bool waiting = passing ? step == Vector3.zero : wantsMove && route.Count == 0;
+            slideVelocity = IsEating || seated || waiting
                 ? Vector3.zero : Vector3.MoveTowards(slideVelocity, step / dt, Acceleration * dt);
             if (motor.isGrounded && velocity.y < 0f) velocity.y = -1f;
             velocity += Physics.gravity * dt;
@@ -767,12 +848,14 @@ namespace SlimeRancher
             float travelled = motor.isGrounded
                 ? Vector3.ProjectOnPlane(transform.position - previousPosition, Vector3.up).magnitude : 0f;
             groundTravelSpeed = travelled / dt;
+            hauling = IsCarrying && CanPerformWork && wantsMove && step != Vector3.zero &&
+                (!passing || !moveAside) && travelled > .001f;
             // Starting, turning and stopping throw the soft top around: it lags behind and overshoots.
             wobbleVelocity -= SlimeNavigation.Flat(slideVelocity - lastSlide) * 0.9f;
             lastSlide = slideVelocity;
             // Trying to move but barely moving: wedged somewhere. Hop out once it lasts a moment.
             float intended = step.magnitude;
-            if (wantsMove && intended > 0.0005f && travelled < intended * 0.2f) stuckFor += dt;
+            if (!passing && wantsMove && intended > 0.0005f && travelled < intended * 0.2f) stuckFor += dt;
             else stuckFor = Mathf.Max(0f, stuckFor - 2f * dt);
             if (stuckFor > 1.6f) Unstick();
             if (travelled > 0.001f) FaceDirection(SlimeNavigation.Flat(transform.position - previousPosition).normalized);
@@ -787,9 +870,9 @@ namespace SlimeRancher
             {
                 Vector3 food = nearbyFood.PickupCenter;
                 Vector3 approach = food + SlimeNavigation.Flat(transform.position - food).normalized * 0.47f;
-                approach.y = transform.position.y;
+                if (TryStandNearHeight(approach, out var ground)) approach = ground;
                 var step = StepTowards(approach, dt, hunger <= 35f ? 1.85f : 1.1f);
-                if (route.Count != 0) return step;
+                if (pathPending || route.Count != 0) return step;
                 unreachableFood.Add(nearbyFood);
                 SetFoodTarget(null);
                 ClearNavigation();
@@ -822,7 +905,8 @@ namespace SlimeRancher
                 ReleaseGathering();
                 Vector3 target = Station.WorkPosition(this);
                 if (Station.AtWorkPosition(this)) return Vector3.zero;
-                return StepTowards(target, dt, 1f);
+                bool stepping = kind == SlimeKind.StepStone && Station.IsMovingBetweenWorkSpots(this);
+                return StepTowards(target, dt, stepping ? 1.35f : 1f);
             }
             if (cargoSource != null && cargoDestination != null)
             {
@@ -848,11 +932,14 @@ namespace SlimeRancher
                     }
                     return Vector3.zero;
                 }
-                return StepTowards(gatheringPosition, dt, 1f + 0.2f * (carrying - 1));
+                float pace = 1f + .2f * (carrying - 1);
+                if (kind == SlimeKind.WheelGel && cargo.Empty) pace *= 1.3f;
+                return StepTowards(gatheringPosition, dt, pace);
             }
             if (cargoSource != null || cargoDestination != null || !cargo.Empty) ClearRoute();
 
-            if (Time.time >= nextWanderAt) PickWanderTarget();
+            if (passingPartner != null && Time.time < passingUntil && moveAside) return Vector3.zero;
+            if (!pathPending && Time.time >= nextWanderAt) PickWanderTarget();
             if (Time.time >= nextCrowdCheck) AvoidCrowd();
             return StepTowards(wanderTarget, dt, FreeRoaming ? 1.32f : 1f);
         }
@@ -867,12 +954,14 @@ namespace SlimeRancher
             }
             if (hasGatheringPosition || Time.time < nextGatheringAttempt) return hasGatheringPosition;
             nextGatheringAttempt = Time.time + 0.28f;
-            for (int attempt = 0; attempt < 3; attempt++)
+            // Reserve once. The movement search also validates access to this spot.
+            if (gathering.TryReserve(this, rejectedGatheringSpots, out gatheringPosition))
             {
-                if (!gathering.TryReserve(this, rejectedGatheringSpots, out gatheringPosition)) break;
-                if (CanWalkTo(gatheringPosition)) return hasGatheringPosition = true;
-                RejectGatheringPosition();
+                ClearNavigation();
+                blockedUntil = 0f;
+                return hasGatheringPosition = true;
             }
+            blockedUntil = Time.time + .6f;
             if (depot == null && Time.time >= gatheringRetryAt) rejectedGatheringSpots.Clear();
             return false;
         }
@@ -886,7 +975,7 @@ namespace SlimeRancher
         }
 
         bool CloseToGatheringPoint() => hasGatheringPosition &&
-            Vector3.ProjectOnPlane(gatheringPosition - transform.position, Vector3.up).sqrMagnitude < 0.23f * 0.23f;
+            (gatheringPosition - transform.position).sqrMagnitude < 0.23f * 0.23f;
 
         void ReleaseGathering()
         {
@@ -900,12 +989,26 @@ namespace SlimeRancher
 
         bool ResolvePassing(ref Vector3 step, float dt)
         {
-            if (passingPartner != null && Time.time < passingUntil)
+            if (passingPartner != null && passingPartner.passingPartner == this && Time.time < passingUntil)
             {
                 if (moveAside)
-                    step = Vector3.ClampMagnitude(SlimeNavigation.Flat(passingPoint - transform.position), 1.65f * moveSpeed * dt);
-                else if (Time.time >= passAdvanceAt) return true;
-                else step = Vector3.zero;
+                {
+                    var remaining = SlimeNavigation.Flat(passingPoint - transform.position);
+                    step = remaining.sqrMagnitude < .05f * .05f ? Vector3.zero :
+                        Vector3.ClampMagnitude(remaining, 1.65f * moveSpeed * dt);
+                    return true;
+                }
+                Vector3 gap = SlimeNavigation.Flat(passingPartner.transform.position - transform.position);
+                float clearance = motor.radius + passingPartner.motor.radius + .08f;
+                float along = Vector3.Dot(gap, passingDirection);
+                if (along < -clearance)
+                {
+                    passingPartner.passingPartner = null;
+                    passingPartner = null;
+                    return false;
+                }
+                if (along > 0f && (gap - passingDirection * along).sqrMagnitude < clearance * clearance)
+                    step = Vector3.zero;
                 return true;
             }
             if (desiredHeading == Vector3.zero) return false;
@@ -915,32 +1018,36 @@ namespace SlimeRancher
             for (int i = 0; i < count; i++)
             {
                 if (!nearbySlimes[i].TryGetComponent(out SlimeAgent other) || other == this ||
-                    other.IsSucked || other.IsLaunched || other.BlocksTravel ||
-                    other == passingPartner && Time.time < passingUntil + 0.4f ||
+                    other.IsSucked || other.IsLaunched || other.BlocksTravel || other.Kind == SlimeKind.CompassFlower ||
+                    Mathf.Abs(other.transform.position.y - transform.position.y) > motor.height ||
                     other.passingPartner != null && Time.time < other.passingUntil) continue;
                 Vector3 delta = SlimeNavigation.Flat(other.transform.position - transform.position);
                 float clearance = motor.radius + other.motor.radius;
                 if (delta.sqrMagnitude > (clearance + 0.62f) * (clearance + 0.62f) ||
                     Vector3.Dot(desiredHeading, delta.normalized) < 0.62f) continue;
                 bool otherMoving = other.wantsMove && other.desiredHeading.sqrMagnitude > 0.01f;
-                if (otherMoving && Vector3.Dot(desiredHeading, other.desiredHeading) > 0.64f) continue;
-                var mover = !otherMoving || GetInstanceID() < other.GetInstanceID() ? this : other;
-                var waiter = mover == this ? other : this;
+                if (otherMoving && Vector3.Dot(desiredHeading, other.desiredHeading) > .64f && other.IsMovingOnGround)
+                {
+                    if (delta.magnitude > clearance + .12f) continue;
+                    step = Vector3.zero;
+                    return true;
+                }
+                // The obstacle steps perpendicular to the approaching slime's original route.
+                var mover = other;
+                var waiter = this;
                 if (!mover.TryPassingPoint(waiter, out var point))
                 {
-                    if (!otherMoving || !waiter.TryPassingPoint(mover, out point)) continue;
-                    (mover, waiter) = (waiter, mover);
+                    step = Vector3.zero;
+                    return true;
                 }
                 mover.passingPoint = point;
                 mover.moveAside = true;
                 waiter.moveAside = false;
                 mover.passingPartner = waiter;
                 waiter.passingPartner = mover;
-                mover.passingUntil = waiter.passingUntil = Time.time + 0.88f;
-                waiter.passAdvanceAt = Time.time + 0.46f;
-                step = mover == this
-                    ? Vector3.ClampMagnitude(SlimeNavigation.Flat(point - transform.position), 1.65f * moveSpeed * dt)
-                    : Vector3.zero;
+                waiter.passingDirection = desiredHeading;
+                mover.passingUntil = waiter.passingUntil = Time.time + 3.5f;
+                step = Vector3.zero;
                 return true;
             }
             return false;
@@ -948,12 +1055,13 @@ namespace SlimeRancher
 
         bool TryPassingPoint(SlimeAgent other, out Vector3 point)
         {
-            Vector3 side = Vector3.Cross(Vector3.up, desiredHeading);
+            Vector3 side = Vector3.Cross(Vector3.up, other.desiredHeading);
             Vector3 away = SlimeNavigation.Flat(transform.position - other.transform.position).normalized;
             for (int i = 0; i < 2; i++)
             {
                 Vector3 offset = (i == 0 ? side : -side) * (motor.radius + other.motor.radius + 0.20f);
                 Vector3 candidate = transform.position + offset + away * 0.29f;
+                if (Mathf.Abs(Vector3.Dot(candidate - other.transform.position, side)) < motor.radius + other.motor.radius + .12f) continue;
                 if (SlimeNavigation.TryStand(candidate, Radius, motor.height, out point, true, this) &&
                     SlimeNavigation.ClearSegment(transform.position, point, Radius, motor.height, traveler: this)) return true;
             }
@@ -964,9 +1072,9 @@ namespace SlimeRancher
         Vector3 StepTowards(Vector3 target, float dt, float factor)
         {
             Vector3 remaining = SlimeNavigation.Flat(target - transform.position);
-            wantsMove = moveSpeed > 0f && remaining.sqrMagnitude > 0.075f * 0.075f;
+            wantsMove = moveSpeed > 0f && (remaining.sqrMagnitude > .075f * .075f || Mathf.Abs(target.y - transform.position.y) > SlimeNavigation.MaxStep);
             if (!wantsMove) return Vector3.zero;
-            bool changed = !hasRouteGoal || SlimeNavigation.Flat(routeGoal - target).sqrMagnitude > 0.36f * 0.36f;
+            bool changed = !hasRouteGoal || (routeGoal - target).sqrMagnitude > 0.36f * 0.36f;
             if (changed)
             {
                 hasRouteGoal = true;
@@ -975,16 +1083,24 @@ namespace SlimeRancher
                 stuckTime = 0f;
                 triedDetour = replanForStall = false;
             }
+            if (!changed && pathPending) return Vector3.zero;
             if (changed || replanForStall || Time.time >= replanAt)
             {
                 replanAt = Time.time + 0.48f + 0.18f * Mathf.Abs(Mathf.Sin(GetInstanceID()));
                 if (changed || replanForStall || route.Count == 0 || !NextSegmentIsClear())
                     PlanRoute(target);
+                if (pathPending) return Vector3.zero;
             }
-            if (route.Count == 0) return Vector3.zero;
+            if (route.Count == 0)
+            {
+                blockedUntil = Time.time + .55f;
+                return Vector3.zero;
+            }
+            blockedUntil = 0f;
 
             while (routeIndex < route.Count - 1)
             {
+                if (Mathf.Abs(route[routeIndex].y - transform.position.y) > SlimeNavigation.MaxStep) break;
                 float gap = SlimeNavigation.Flat(route[routeIndex] - transform.position).sqrMagnitude;
                 if (gap > 0.30f * 0.30f || gap > 0.085f * 0.085f && !HasClearSegment(route[routeIndex + 1])) break;
                 routeTailDistance -= SlimeNavigation.Flat(route[routeIndex + 1] - route[routeIndex]).magnitude;
@@ -1014,11 +1130,45 @@ namespace SlimeRancher
 
         void PlanRoute(Vector3 target)
         {
-            bool wide = replanForStall;
+            wideSearch = replanForStall;
             replanForStall = false;
             routeIndex = 0;
-            if (!wide || !SlimeNavigation.FindPath(transform.position, target, Radius + 0.06f, motor.height, route, this))
-                SlimeNavigation.FindPath(transform.position, target, Radius, motor.height, route, this);
+            route.Clear();
+            routeGoal = target;
+            pathPending = true;
+            SlimeNavigation.Request(this,++pathVersion,target,Radius+(wideSearch ? .06f : 0),motor.height);
+        }
+
+        internal bool AcceptsPath(int version) => pathPending && pathVersion == version && isActiveAndEnabled;
+
+        internal void FinishPath(List<Vector3> result)
+        {
+            if (result.Count == 0 && wideSearch)
+            {
+                wideSearch = false;
+                SlimeNavigation.Request(this,++pathVersion,routeGoal,Radius,motor.height);
+                return;
+            }
+            pathPending = false;
+            replanAt = Time.time + .48f + .18f*Mathf.Abs(Mathf.Sin(GetInstanceID()));
+            if (result.Count == 0)
+            {
+                blockedUntil = Time.time + .6f;
+                if (hasGatheringPosition && gathering != null && nearbyFood == null)
+                {
+                    RejectGatheringPosition();
+                    nextGatheringAttempt = Time.time + .08f;
+                }
+                else if (IsOptionalWander)
+                {
+                    // A random destination is expendable. Do not retry a blocked one every half second.
+                    wanderTarget = transform.position;
+                    nextWanderAt = Time.time + Random.Range(.65f,1.3f);
+                    ClearNavigation();
+                }
+                return;
+            }
+            route.AddRange(result);
             routeTailDistance = 0f;
             for (int i = 1; i < route.Count; i++)
                 routeTailDistance += SlimeNavigation.Flat(route[i] - route[i - 1]).magnitude;
@@ -1027,12 +1177,19 @@ namespace SlimeRancher
         internal bool CanWalkTo(Vector3 target) =>
             SlimeNavigation.FindPath(transform.position, target, Radius, motor.height, routeProbe, this);
 
-        internal bool TryStandAt(Vector3 target, out Vector3 stand, float extraClearance = 0f) =>
-            SlimeNavigation.TryStand(target, Radius + extraClearance, motor.height, out stand, true, this);
+        internal bool TryPreviewStand(Vector3 target, out Vector3 stand) =>
+            SlimeNavigation.TryStand(target, Radius, motor.height, out stand);
+
+        internal bool TryStandNearHeight(Vector3 target, out Vector3 stand) =>
+            SlimeNavigation.TryStand(target, Radius, motor.height, out stand, traveler: this,
+                vertical: SlimeNavigation.GoalHeightRange);
+
+        internal bool TryStandAt(Vector3 target, out Vector3 stand) =>
+            SlimeNavigation.TryStand(target, Radius, motor.height, out stand, true, this);
 
         void TrackTravel(float dt, bool passing)
         {
-            if (passing || !wantsMove) return;
+            if (pathPending || passing || !wantsMove) return;
             float remaining = route.Count == 0 ? float.PositiveInfinity :
                 SlimeNavigation.Flat(route[routeIndex] - transform.position).magnitude + routeTailDistance;
             if (remaining < bestRemaining - 0.14f)
@@ -1066,15 +1223,12 @@ namespace SlimeRancher
 
         void RecoverWorkPosition()
         {
-            if (Station.TryRedirectWorker(this, true, out _)) return;
-            if (relocatedForWork || Station.IsMovingBetweenWorkSpots(this) ||
-                !Station.TryRedirectWorker(this, false, out var safe)) return;
-            relocatedForWork = true;
-            Teleport(safe);
+            if (!Station.TryRedirectWorker(this)) blockedUntil = Time.time + 1f;
         }
 
         void ClearNavigation()
         {
+            pathPending = false;
             hasRouteGoal = wantsMove = false;
             route.Clear();
             passingPartner = null;
@@ -1187,11 +1341,14 @@ namespace SlimeRancher
         void PickWanderTarget()
         {
             // Of a few random spots, head for the one with the fewest slimes around it.
+            wanderTarget = transform.position;
             int fewest = int.MaxValue;
             for (int attempt = 0; attempt < 4; attempt++)
             {
                 Vector2 offset = Random.insideUnitCircle * wanderRadius;
                 Vector3 candidate = home + new Vector3(offset.x, 0f, offset.y);
+                if (!TryStandNearHeight(candidate, out var stand)) continue;
+                candidate = stand;
                 int crowd = SlimesNear(candidate, 2.2f);
                 if (crowd >= fewest) continue;
                 fewest = crowd;
@@ -1262,6 +1419,7 @@ namespace SlimeRancher
                         vertical: 0.9f)) continue;
                     if (GameManager.IsInsideFactory(start + Vector3.up * 0.5f) != GameManager.IsInsideFactory(safe + Vector3.up * 0.5f))
                         continue;
+                    if (!HasClearSegment(safe)) continue;
                     Teleport(safe + Vector3.up * 0.02f);
                     wobbleVelocity += Vector3.up * 2.2f;
                     if (!IsWorking && !IsCarrying)
@@ -1379,7 +1537,7 @@ namespace SlimeRancher
         SlimeExpression ChooseExpression(float now, bool moving, bool cheering, bool waitingForFood, bool producing)
         {
             if (airborneLaunch) return SlimeExpression.Surprised;
-            if (now < dizzyUntil) return SlimeExpression.Dizzy;
+            if (now < dizzyUntil || now < blockedUntil) return SlimeExpression.Dizzy;
             if (cheering)
                 return cheerExpression == SlimeExpression.Excited && cheerEnd - now > 0.40f
                     ? SlimeExpression.Calling : cheerExpression;

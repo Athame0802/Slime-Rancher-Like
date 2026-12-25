@@ -10,7 +10,8 @@ namespace SlimeRancher
         readonly List<LineRenderer> arrows = new List<LineRenderer>();
         StockPoint from, to;
         LineRenderer line;
-        float nextRefresh;
+        SlimeAgent carrier;
+        int layoutVersion;
 
         void LateUpdate()
         {
@@ -24,10 +25,12 @@ namespace SlimeRancher
                 from = to = null;
                 return;
             }
-            if (from == source && to == destination && Time.time < nextRefresh) return;
+            // Preview paths ignore actors. Rebuild only after an order or geometry change.
+            if (carrier == slime && from == source && to == destination && layoutVersion == SlimeNavigation.LayoutVersion) return;
+            carrier = slime;
             from = source;
             to = destination;
-            nextRefresh = Time.time + 0.55f;
+            layoutVersion = SlimeNavigation.LayoutVersion;
 
             if (!slime.BuildTransportPath(route))
             {

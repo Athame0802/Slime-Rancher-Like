@@ -23,6 +23,9 @@ namespace SlimeRancher
             gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
             ViewCamera = GetComponentInChildren<Camera>();
             if (ViewCamera == null) ViewCamera = BuildCamera();
+            // Beyond the linear fog horizon the neighbouring biomes still cost draw calls.
+            if (RenderSettings.fog && RenderSettings.fogMode == FogMode.Linear && RenderSettings.fogEndDistance > 0f)
+                ViewCamera.farClipPlane = Mathf.Min(ViewCamera.farClipPlane, RenderSettings.fogEndDistance + 7f);
             ViewCamera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
         }
 

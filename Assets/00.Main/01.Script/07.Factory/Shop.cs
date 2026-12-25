@@ -7,19 +7,19 @@ namespace SlimeRancher
     {
         static readonly int[] HealthPrices = { 105, 155, 215 };
         static readonly int[] StaminaPrices = { 115, 165, 225 };
-        static readonly ZoneType[] PassZones = { ZoneType.Beach, ZoneType.Ember, ZoneType.Dewwind, ZoneType.Echolime, ZoneType.Wetland };
+        static readonly ZoneType[] PassZones = { ZoneType.Beach, ZoneType.Ember, ZoneType.Echolime, ZoneType.Wetland };
         static readonly string[] ProductIcons =
-            { "Heart", "Energy", "Jump", "PassShellway", "PassEmberglass", "PassDewwind", "PassEcholime", "Laundry", "Crate", "PassWetland" };
+            { "Heart", "Energy", "Jump", "PassShellway", "PassEmberglass", "PassEcholime", "Laundry", "Crate", "PassWetland" };
 
-        internal const int LaundryOffer = 7;
-        internal const int InventoryOffer = 8;
-        const int WetlandOffer = 9;
+        internal const int LaundryOffer = 6;
+        internal const int InventoryOffer = 7;
+        const int WetlandOffer = 8;
         const int FirstPassOffer = 3;
         const int DoubleJumpOffer = 2;
         static readonly ItemStack LaundryBundle = new(ItemId.Laundry, 3);
 
         public override string StockName => "상점";
-        internal static int ProductCount => GameManager.HasRegion(ZoneType.Wetland) ? 10 : 9;
+        internal static int ProductCount => GameManager.HasRegion(ZoneType.Wetland) ? 9 : 8;
         internal static string ProductIcon(int index) => ProductIcons[index];
         internal static string ProductName(PlayerController player, int index) => index switch
         {
@@ -38,17 +38,14 @@ namespace SlimeRancher
             DoubleJumpOffer => "공중에서 한 번 더 뛴다.",
             LaundryOffer => "세탁소에서 쓰는 빨랫감 3개.",
             InventoryOffer => "인벤토리를 4칸에서 5칸으로 확장한다.",
-            5 => "이슬바람 초지 경계를 연다. 더블 점프로 절벽 잠금을 해제한다.",
             _ => GameManager.ZoneName(PassZone(index)) + " 입구를 연다."
         };
 
         static ZoneType PassZone(int index) => PassZones[index == WetlandOffer ? PassZones.Length - 1 : index - FirstPassOffer];
         static int PassPrice(ZoneType zone) => zone switch
         {
-            ZoneType.Dewwind => 700,
             ZoneType.Beach => 775,
-            ZoneType.Ember => 850,
-            ZoneType.Echolime => 925,
+            ZoneType.Ember or ZoneType.Echolime => 200,
             ZoneType.Wetland => 1000,
             _ => throw new System.ArgumentOutOfRangeException(nameof(zone))
         };

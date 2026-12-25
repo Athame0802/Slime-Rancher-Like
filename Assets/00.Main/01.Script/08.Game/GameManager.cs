@@ -29,6 +29,8 @@ namespace SlimeRancher
         {
             if (Instance != null && Instance != this) { enabled = false; return; }
             Instance = this;
+            var frontiers = GameObject.Find("SR_Frontiers");
+            if (frontiers != null) FrontierRoutes.MakeRoom(frontiers.transform);
             zones = FindObjectsByType<Zone>(FindObjectsSortMode.None);
             foreach (var zone in zones)
                 if (zone.ZoneType == ZoneType.Factory) factory = zone;
@@ -42,6 +44,7 @@ namespace SlimeRancher
             frontierRoutes = new FrontierRoutes(ranch != null ? ranch.transform : null,
                 frontiers != null ? frontiers.transform : null);
             if (ranch != null) WorkshopAssets.DressMap(ranch.transform);
+            gameObject.AddComponent<RegionVisibility>();
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -51,8 +54,14 @@ namespace SlimeRancher
         }
 #endif
 
+        void LateUpdate()
+        {
+            if (Time.deltaTime > 0f) SlimeNavigation.ProcessPaths();
+        }
+
         void OnDestroy()
         {
+            if (Instance == this) SlimeNavigation.ResetRequests();
             frontierRoutes?.Dispose();
             if (Instance == this) Instance = null;
         }
@@ -169,9 +178,10 @@ namespace SlimeRancher
         {
             if (Instance == null || !Instance.IsWorkMode) return;
             var slime = Instance.SelectedSlime;
-            if (slime == null || slime.Kind != SlimeKind.Windseed || slime.Station == null)
+            if (slime == null || slime.Kind != SlimeKind.Windseed) return;
+            if (slime.Station == null)
             {
-                ShowMessage("작업 중인 바람씨앗 슬라임을 먼저 선택하세요.");
+                ShowMessage("바람씨앗 슬라임을 먼저 작업장에 배치하세요.");
                 return;
             }
             if (station == slime.Station)

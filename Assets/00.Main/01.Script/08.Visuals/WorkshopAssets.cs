@@ -8,7 +8,7 @@ namespace SlimeRancher
         static readonly Dictionary<string, GameObject> Models = new Dictionary<string, GameObject>();
         static Material glass;
 
-        static GameObject GetModel(string name)
+        internal static GameObject GetModel(string name)
         {
             if (!Models.TryGetValue(name, out var model) || model == null)
             {
@@ -198,7 +198,7 @@ namespace SlimeRancher
             Hide(part);
         }
 
-        static void ReplaceWall(Transform part)
+        internal static void ReplaceWall(Transform part)
         {
             bool side = part.name == "Side wall";
             float length = side ? part.localScale.z : part.localScale.x;

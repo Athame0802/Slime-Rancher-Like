@@ -7,24 +7,35 @@ namespace SlimeRancher
         const int RanchCapacity = 3;
         MagicRanchVisuals ranch;
         int ranchResidents;
+        readonly ItemId[] ranchAnimals = new ItemId[RanchCapacity];
+        int ranchTurn;
+        ItemId RanchAnimal => ranchAnimals[ranchTurn];
 
-        float RanchBatchLabor => 72f / (1f + .125f * Mathf.Max(0, ranchResidents - 1));
+        void AdvanceRanchTurn()
+        {
+            if (ranchResidents < 2) return;
+            ranchTurn = (ranchTurn + 1) % ranchResidents;
+            ranch.SetNursery(RanchAnimal);
+        }
+
+        float RanchBatchLabor => ItemCatalog.FoodStats(Output).labor / (1f + .125f * Mathf.Max(0, ranchResidents - 1));
         internal Vector3 RanchThrowTarget => ranch.Intake.position;
 
         public override bool CanStore(ItemStack item)
         {
-            if (kind == StationKind.Ranch && item.id == ItemId.LiveFieldRabbit)
+            if (kind == StationKind.Ranch && ItemCatalog.RanchProduct(item.id) != ItemId.None)
                 return IsReady && !item.Empty && item.count <= RanchCapacity - ranchResidents;
             return base.CanStore(item);
         }
 
         public override bool TryStore(ItemStack item)
         {
-            if (kind != StationKind.Ranch || item.id != ItemId.LiveFieldRabbit) return base.TryStore(item);
+            if (kind != StationKind.Ranch || ItemCatalog.RanchProduct(item.id) == ItemId.None) return base.TryStore(item);
             if (!CanStore(item)) return false;
-            ranchResidents += item.count;
+            for (int i = 0; i < item.count; i++)
+                ranchAnimals[ranchResidents++] = item.id;
             labor = System.Math.Min(labor, BatchLabor);
-            ranch.SetResidents(ranchResidents);
+            ranch.SetResidents(item.id, ranchResidents);
             return true;
         }
 

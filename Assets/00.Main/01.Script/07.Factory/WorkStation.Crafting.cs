@@ -42,7 +42,8 @@ namespace SlimeRancher
             if (Time.time >= retrySetAsideAt) SetAsideUnusedMaterials();
         }
 
-        internal bool RefusesCraftMaterial(ItemStack item) => kind == StationKind.Crafting && IsReady && !CanStore(item);
+        internal bool RefusesCraftMaterial(ItemStack item) => item.id != ItemId.Slime &&
+            kind == StationKind.Crafting && IsReady && !CanStore(item);
         internal bool UsesCraftMaterial(ItemId item) => SelectedRecipe.Uses(item);
 
         internal bool TryFindSetAsidePosition(int index, float radius, out Vector3 position)

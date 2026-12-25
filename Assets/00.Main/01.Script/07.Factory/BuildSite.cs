@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SlimeRancher
 {
-    public enum BuildKind { Farm, Quarry, Smelter, Laundry, Supply, Storage, Shop, Ranch, Crafting }
+    public enum BuildKind { Farm, Quarry, Smelter, Laundry, Supply, Storage, Shop, Ranch, Crafting, Management }
 
     public sealed class BuildSite : MonoBehaviour
     {
@@ -15,13 +15,13 @@ namespace SlimeRancher
         {
             BuildKind.Farm => 30, BuildKind.Quarry => 35, BuildKind.Smelter => 45,
             BuildKind.Laundry => 40, BuildKind.Supply => 15, BuildKind.Storage => 15, BuildKind.Ranch => 45,
-            BuildKind.Crafting => 50, _ => 20
+            BuildKind.Management => 150, BuildKind.Crafting => 50, _ => 20
         };
 
         public static string NameOf(BuildKind kind) => kind switch
         {
             BuildKind.Supply => "배급소", BuildKind.Storage => "보관 상자",
-            BuildKind.Shop => "상점", BuildKind.Ranch => WorkStation.NameOf(StationKind.Ranch),
+            BuildKind.Management => "관리 테이블", BuildKind.Shop => "상점", BuildKind.Ranch => WorkStation.NameOf(StationKind.Ranch),
             BuildKind.Crafting => WorkStation.NameOf(StationKind.Crafting),
             _ => WorkStation.NameOf((StationKind)kind)
         };
@@ -69,10 +69,12 @@ namespace SlimeRancher
                 return false;
             }
             if (!GameManager.TrySpend(CostOf(selection))) { GameManager.ShowMessage("건축 비용이 부족합니다."); return false; }
+            SlimeNavigation.LayoutChanged();
             built = true;
             marker.SetActive(false);
             Destroy(marker);
-            if (selection == BuildKind.Supply) gameObject.AddComponent<SupplyDepot>();
+            if (selection == BuildKind.Management) gameObject.AddComponent<ManagementTable>();
+            else if (selection == BuildKind.Supply) gameObject.AddComponent<SupplyDepot>();
             else if (selection == BuildKind.Storage) gameObject.AddComponent<StorageChest>();
             else if (shopPrefab != null) Instantiate(shopPrefab, transform, false).StartConstruction();
             else gameObject.AddComponent<WorkStation>().Configure(selection switch
@@ -81,7 +83,7 @@ namespace SlimeRancher
                 BuildKind.Crafting => StationKind.Crafting,
                 _ => (StationKind)selection
             }, selection == BuildKind.Farm);
-            if (selection is not (BuildKind.Shop or BuildKind.Farm)) BuildingAssembly.Request(gameObject);
+            if (selection is not (BuildKind.Shop or BuildKind.Farm or BuildKind.Management)) BuildingAssembly.Request(gameObject);
             Destroy(this);
             return true;
         }

@@ -26,6 +26,8 @@ namespace SlimeRancher
 
         readonly RectTransform safe, shortcut, popup, panel;
         readonly RectTransform entries;
+        readonly Image[] appetite = new Image[10];
+        readonly TMP_Text foodNeed;
         readonly Image backdrop, popupIcon, detailIcon;
         readonly TMP_Text popupName, popupDescription, popupSkill;
         readonly TMP_Text progress, empty, detailName, detailDescription, detailSkill, detailHabitat;
@@ -110,11 +112,17 @@ namespace SlimeRancher
 
             var sheet = UiShapes.Rounded(panel, "Species details", new Vector2(222, -20), new Vector2(420, 404), UiPalette.Beige, 30);
             detail = sheet.gameObject;
-            var portrait = UiShapes.Shape(sheet.transform, "Portrait well", new Vector2(0, 135), new Vector2(88, 88), UiShapes.Disc, UiPalette.YellowSoft);
-            detailIcon = Box(portrait.transform, "Portrait", Center, Vector2.zero, new Vector2(83, 83));
-            detailName = UiShapes.Emphasize(Label(sheet.transform, "Slime name", new Vector2(0, 67), new Vector2(378, 34), 26, Ink, true));
-            detailHabitat = Label(sheet.transform, "Species habitat", new Vector2(0, 36), new Vector2(376, 26), 15, Soft, true);
+            var portrait = UiShapes.Shape(sheet.transform, "Portrait well", new Vector2(0, 155), new Vector2(76, 76), UiShapes.Disc, UiPalette.YellowSoft);
+            detailIcon = Box(portrait.transform, "Portrait", Center, Vector2.zero, new Vector2(72, 72));
+            detailName = UiShapes.Emphasize(Label(sheet.transform, "Slime name", new Vector2(0, 101), new Vector2(378, 34), 26, Ink, true));
+            detailHabitat = Label(sheet.transform, "Species habitat", new Vector2(0, 73), new Vector2(376, 26), 15, Soft, true);
             detailDescription = Label(sheet.transform, "Description", Vector2.zero, new Vector2(352, 44), 18, Ink);
+            var diet = UiShapes.Rounded(sheet.transform, "Base appetite", new Vector2(0, 41),
+                new Vector2(376, 34), UiPalette.Ivory, 15);
+            Label(diet.transform, "Appetite", new Vector2(-133, 0), new Vector2(100, 23), 14, Ink, true).text = "100% 필요량";
+            for (int i = 0; i < appetite.Length; i++)
+                appetite[i] = Box(diet.transform, "Carrot " + i, Center, new Vector2(-77 + i * 22, 0), new Vector2(22, 22), "Carrot");
+            foodNeed = Label(diet.transform, "Fullness", new Vector2(151, 0), new Vector2(62, 24), 15, Ink, true);
             CreateStats(sheet.transform);
             var skill = UiShapes.Rounded(sheet.transform, "Skill card", new Vector2(0, -148), new Vector2(376, 88), UiPalette.Ivory, 22);
             Label(skill.transform, "Skill heading", new Vector2(0, 28), new Vector2(342, 20), 15, Ink, true, false).text = "스킬";
@@ -235,9 +243,13 @@ namespace SlimeRancher
             tiles[kind].color = UiPalette.YellowSoft;
             detailIcon.sprite = SpriteFor(SlimeIcon(kind));
             detailName.text = ItemCatalog.SlimeName(kind);
+            int carrots = ItemCatalog.CarrotsToFill(kind);
+            foodNeed.text = $"{carrots * ItemCatalog.StandardFoodFullness:0}";
+            for (int i = 0; i < appetite.Length; i++)
+                appetite[i].color = i < carrots ? Color.white : new Color(.42f, .36f, .30f, .23f);
             string habitat = SlimeGuide.SpecializedHabitat(kind);
-            detailHabitat.text = string.IsNullOrEmpty(habitat) ? string.Empty :
-                $"{ItemCatalog.RarityName(ItemCatalog.RarityOf(kind))} · {habitat} · {ItemCatalog.FoodCategoryName(ItemCatalog.PreferredFoodOf(kind))}";
+            string region = string.IsNullOrEmpty(habitat) ? "" : habitat + " · ";
+            detailHabitat.text = $"{ItemCatalog.RarityName(ItemCatalog.RarityOf(kind))} · {region}{ItemCatalog.FoodCategoryName(ItemCatalog.PreferredFoodOf(kind))}";
             detailDescription.text = SlimeGuide.Entries[kind].Description;
             var species = SlimeAgent.PrefabFor(kind);
             for (int i = 0; i < Stats.Length; i++)

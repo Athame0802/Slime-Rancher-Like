@@ -125,11 +125,11 @@ namespace SlimeRancher
             {
                 ItemId.Laundry => "LaundryCloth",
                 ItemId.CleanLaundry => "CleanLaundryCloth",
-                ItemId.LiveFieldRabbit => "LeafEarRabbit",
+                var animal when ItemCatalog.AnimalModel(animal) != null => ItemCatalog.AnimalModel(animal),
                 _ => id.ToString()
             };
             var visual = WorkshopAssets.Place(model, parent);
-            if (id == ItemId.LiveFieldRabbit && visual != null)
+            if (ItemCatalog.AnimalModel(id) != null && visual != null)
             {
                 visual.localPosition = Vector3.down * .22f;
                 visual.localScale = Vector3.one * .64f;

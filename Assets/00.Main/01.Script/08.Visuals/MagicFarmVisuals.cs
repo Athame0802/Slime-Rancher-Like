@@ -45,7 +45,6 @@ namespace SlimeRancher
         void Awake()
         {
             construction = GetComponent<ShopConstruction>();
-            coreProperties = new MaterialPropertyBlock();
         }
 
         Transform plantedBed, generatedBed;
@@ -271,6 +270,7 @@ namespace SlimeRancher
             float glow = (0.65f * Mathf.Sqrt(charge) + 0.35f * charge) * pulse;
             lanternLight.enabled = glow > 0.001f;
             lanternLight.intensity = 3.7f * glow;
+            coreProperties ??= new MaterialPropertyBlock();
             coreProperties.SetColor(Emission, new Color(0.33f, 0.90f, 1f) * (4.1f * glow));
             lanternCore.SetPropertyBlock(coreProperties);
             WriteParticle(0, LanternPosition, 0.50f + 0.92f * glow, glow * 0.88f, Sky, Time.time * 17f);

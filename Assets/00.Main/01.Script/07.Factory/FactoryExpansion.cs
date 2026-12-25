@@ -3,94 +3,194 @@ using UnityEngine;
 
 namespace SlimeRancher
 {
+    // Each wing grows outwards one plot at a time. Only purchased rectangles belong to the factory.
     internal sealed class FactoryExpansion : MonoBehaviour
     {
-        const int Price = 250;
-        const float ExtraWidth = 14.5f;
-        readonly List<Transform> formerWall = new();
-        Zone zone;
-        Transform extension;
-        bool expanded;
+        internal sealed class Plot
+        {
+            internal Vector3 center;
+            internal bool owned;
+            internal int side, row, column;
+            internal Transform occupant;
+            internal BuildSite Empty => occupant != null ? occupant.GetComponent<BuildSite>() : null;
+            internal StockPoint Stock => occupant != null ? occupant.GetComponentInChildren<StockPoint>() : null;
+            internal ManagementTable Table => occupant != null ? occupant.GetComponent<ManagementTable>() : null;
+            internal string Name => Stock != null ? Stock.StockName : Table != null ? "관리 테이블" : owned ? "빈 부지" : "미구매";
+            internal string Icon => Stock switch
+            {
+                WorkStation station => "Build" + station.Kind,
+                SupplyDepot => "BuildSupply", StorageChest => "BuildStorage", Shop => "BuildShop",
+                _ => Table != null ? "FactoryExpansion" : "Hammer"
+            };
+        }
+
+        const int Columns = 2;
+        internal const int Capacity = 6*Columns;
+        internal float OuterEdge => Yard.extents.x + Columns*Width;
+        const float Width = 14.5f;
+        internal static FactoryExpansion Active { get; private set; }
+        internal readonly List<Plot> plots = new();
+        internal Bounds Yard { get; private set; }
+        internal int Purchased { get; private set; }
+        internal int Price => 120 + 80 * Purchased;
+        internal int Copper => 2 + Purchased;
+        internal int Iron => Purchased;
+        readonly List<GameObject> walls = new();
 
         internal static void Install(Zone owner)
         {
             var yard = owner.transform.parent;
-            if (yard == null || yard.Find("Factory expansion control") != null) return;
-            var bounds = owner.GetComponent<BoxCollider>();
-            Vector3 center = yard.InverseTransformPoint(owner.transform.TransformPoint(bounds.center));
-            float east = center.x + bounds.size.x * .5f;
-            float depth = bounds.size.z;
-            float back = center.z - depth * .5f;
-            float front = center.z + depth * .5f;
-
-            var control = new GameObject("Factory expansion control").AddComponent<FactoryExpansion>();
-            control.transform.SetParent(yard, false);
-            control.transform.localPosition = new Vector3(east - 1.15f, 0f, center.z);
-            control.zone = owner;
+            if (yard == null || owner.TryGetComponent<FactoryExpansion>(out _)) return;
+            var plan = owner.gameObject.AddComponent<FactoryExpansion>();
+            Active = plan;
+            plan.Yard = owner.GetComponent<BoxCollider>().bounds;
             foreach (Transform child in yard)
             {
-                if (child.localPosition.x < east - .7f) continue;
-                if (child.name is "Side wall" or "Side coping" or "Wall pilaster" or "Wall lamp")
-                    control.formerWall.Add(child);
+                if (child.GetComponent<BuildSite>() != null || child.GetComponentInChildren<StockPoint>() != null)
+                    plan.plots.Add(new Plot { center = child.position, owned = true, occupant = child });
+                else if (child.name is "Side wall" or "Side coping" or "Wall pilaster" or "Wall lamp" or "WallSconce")
+                    plan.walls.Add(child.gameObject);
             }
-
-            WorkshopVisuals.Box(control.transform, "Expansion lever base", new Vector3(0f, .57f, 0f),
-                new Vector3(.65f, 1.14f, .66f), 0x47837E, solid: true);
-            WorkshopVisuals.Box(control.transform, "Expansion lever", new Vector3(0f, 1.23f, 0f),
-                new Vector3(.16f, .54f, .17f), 0xC18758, solid: true, rotation: new Vector3(0f, 0f, 28f));
-            var icon = new GameObject("Expansion icon").AddComponent<SpriteRenderer>();
-            icon.transform.SetParent(control.transform, false);
-            icon.transform.localPosition = new Vector3(-.14f, 1.69f, 0f);
-            icon.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-            icon.transform.localScale = Vector3.one * .26f;
-            icon.sprite = HudController.SpriteFor("FactoryExpansion");
-
-            var extension = new GameObject("Factory east extension").transform;
-            extension.SetParent(yard, false);
-            extension.gameObject.SetActive(false);
-            control.extension = extension;
-            float middle = east + ExtraWidth * .5f;
-            FieldVisuals.Ground(extension, "Expansion paving", new Vector3(middle, .018f, center.z),
-                new Vector3(ExtraWidth, .1f, depth), "Paving");
-            AddWall(extension, new Vector3(east + ExtraWidth, 0f, center.z), .54f, depth);
-            AddWall(extension, new Vector3(middle, 0f, back), ExtraWidth, .54f);
-            AddWall(extension, new Vector3(middle, 0f, front), ExtraWidth, .54f);
-            for (int row = -1; row <= 1; row++)
-            {
-                var plot = new GameObject("Expansion build plot " + (row + 2)).transform;
-                plot.SetParent(extension, false);
-                plot.localPosition = new Vector3(middle, .068f, center.z + row * 10.8f);
-                plot.gameObject.AddComponent<BuildSite>();
-            }
+            for (int column = 1; column <= Columns; column++)
+            for (int side = -1; side <= 1; side += 2)
+                for (int row = -1; row <= 1; row++)
+                {
+                    var center = plan.Yard.center;
+                    center.x += side * (plan.Yard.extents.x + Width * (column-.5f));
+                    center.z += row * plan.Yard.size.z / 3f;
+                    center.y = plan.Yard.min.y + .068f;
+                    plan.plots.Add(new Plot { center = center, side = side, row = row, column = column });
+                }
+            // Keep the original fifteen plot numbers stable.
+            plan.plots.Sort((a,b) => (a.column > 1) != (b.column > 1) ? a.column.CompareTo(b.column) : Mathf.Abs(a.center.z - b.center.z) < 3f
+                ? a.center.x.CompareTo(b.center.x) : b.center.z.CompareTo(a.center.z));
         }
 
-        static void AddWall(Transform parent, Vector3 center, float width, float depth)
+        void OnDestroy() { if (Active == this) Active = null; }
+
+        internal bool ContainsExtension(Vector3 point)
         {
-            WorkshopVisuals.Box(parent, "Expansion wall", center + Vector3.up * 1.24f,
-                new Vector3(width, 2.45f, depth), 0xE2BA8C, solid: true);
-            WorkshopVisuals.Box(parent, "Expansion coping", center + Vector3.up * 2.46f,
-                new Vector3(width + .12f, .28f, depth + .12f), 0x47837E);
+            if (point.y < Yard.min.y || point.y > Yard.max.y) return false;
+            foreach (var p in plots)
+                if (p.side != 0 && p.owned && Mathf.Abs(point.x - p.center.x) <= Width * .5f &&
+                    Mathf.Abs(point.z - p.center.z) <= Yard.size.z / 6f) return true;
+            return false;
         }
 
-        internal string Hint(bool near) => near ? "E 공장 확장 · 250코인 + 조립 키트 1개" : "공장 확장 레버";
-
-        internal bool TryExpand(PlayerController player)
+        internal bool Buy(Plot plot, Inventory bag)
         {
-            if (expanded) return true;
-            if (!player.Inventory.Has(ItemId.AssemblyKit) || GameManager.Instance == null ||
-                GameManager.Instance.Money < Price)
-            {
-                GameManager.ShowMessage("250코인과 조립 키트 1개가 필요합니다.");
-                return true;
-            }
-            expanded = true;
-            GameManager.TrySpend(Price);
-            player.Inventory.TryTake(ItemId.AssemblyKit);
-            zone.ExtendFactoryEast(ExtraWidth);
-            extension.gameObject.SetActive(true);
-            foreach (var wall in formerWall) wall.gameObject.SetActive(false);
-            gameObject.SetActive(false);
+            if (!Available(plot) || !plots.Contains(plot) ||
+                bag.CountOf(ItemId.CopperIngot) < Copper || bag.CountOf(ItemId.IronIngot) < Iron ||
+                !GameManager.TrySpend(Price)) return false;
+            for (int i = 0; i < Copper; i++) bag.Take(ItemId.CopperIngot);
+            for (int i = 0; i < Iron; i++) bag.Take(ItemId.IronIngot);
+            Purchased++;
+            plot.owned = true;
+            FieldVisuals.Ground(transform.parent, "Expansion paving",
+                transform.parent.InverseTransformPoint(plot.center - Vector3.up * .05f),
+                new Vector3(Width, .1f, Yard.size.z / 3f), "Paving");
+            CreateSite(plot);
+            RebuildWalls();
+            SlimeNavigation.LayoutChanged();
             return true;
+        }
+
+        void CreateSite(Plot plot)
+        {
+            plot.occupant = new GameObject("Build plot").transform;
+            plot.occupant.SetParent(transform.parent, false);
+            plot.occupant.position = plot.center;
+            plot.occupant.gameObject.AddComponent<BuildSite>();
+        }
+
+        internal bool Available(Plot p) => p != null && !p.owned && p.side != 0 &&
+            (p.column == 1 || plots.Exists(q => q.owned && q.side == p.side && q.row == p.row && q.column == p.column-1));
+
+        void RebuildWalls()
+        {
+            foreach (var wall in walls) { wall.SetActive(false); Destroy(wall); }
+            walls.Clear();
+            float depth = Yard.size.z / 3f;
+            foreach (var p in plots)
+            {
+                if (p.side == 0) continue;
+                Vector3 center = p.center;
+                center.y = Yard.min.y;
+                if (Available(p))
+                    Wall(center - Vector3.right * (p.side * Width * .5f), Vector3.left*p.side, depth);
+                if (!p.owned) continue;
+                if (p.column == Columns)
+                    Wall(center + Vector3.right * (p.side * Width * .5f), Vector3.left*p.side, depth);
+                for (int d = -1; d <= 1; d += 2)
+                    if (!plots.Exists(q => q.side == p.side && q.column == p.column && q.row == p.row + d && q.owned))
+                        Wall(center + Vector3.forward * (d * depth * .5f), Vector3.back*d, Width);
+            }
+        }
+
+        void Wall(Vector3 position, Vector3 inward, float length)
+        {
+            var root = new GameObject("Expansion boundary").transform;
+            walls.Add(root.gameObject);
+            root.SetParent(transform.parent,false);
+            root.SetPositionAndRotation(position,Quaternion.LookRotation(inward));
+            var wall = WorkshopVisuals.Box(root, "Back wall",Vector3.up*1.24f,
+                new Vector3(length,2.45f,.54f),0xE2BA8C,solid:true);
+            WorkshopAssets.ReplaceWall(wall.transform);
+            var lamp = WorkshopAssets.Place("WallSconce",root,new Vector3(0,2.05f,.48f));
+            if (lamp != null) lamp.localScale = Vector3.one*.72f;
+        }
+
+        internal bool CanMove(Plot from, Plot to)
+        {
+            if (from == null || from.occupant == null || from.Empty != null || to == null ||
+                !to.owned || to.Empty == null || to == from) return false;
+            foreach (var c in Physics.OverlapBox(to.center + Vector3.up * 1.5f, new Vector3(3.4f, 1.46f, 3.4f),
+                Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                if (c is CharacterController || c.attachedRigidbody != null) return false;
+            return true;
+        }
+
+        internal bool Move(Plot from, Plot to)
+        {
+            if (!CanMove(from, to)) return false;
+            var stock = from.Stock;
+            (to.occupant, from.occupant) = (from.occupant, to.occupant);
+            to.occupant.position = to.center;
+            from.occupant.position = from.center;
+            if (stock is WorkStation station) station.ResetMovedSeats();
+            Physics.SyncTransforms();
+            SlimeNavigation.LayoutChanged();
+            foreach (var slime in FindObjectsByType<SlimeAgent>(FindObjectsSortMode.None))
+                if (slime.IsWorking || slime.IsCarrying || GameManager.IsInsideFactory(slime.PickupCenter))
+                    slime.RefreshFactoryPath();
+            GameManager.ClearSelection();
+            return true;
+        }
+
+        internal void Demolish(Plot plot)
+        {
+            if (plot == null || !plot.owned || plot.Empty != null) return;
+            GameManager.ClearSelection();
+            var stock = plot.Stock;
+            if (stock != null)
+            {
+                foreach (var slime in FindObjectsByType<SlimeAgent>(FindObjectsSortMode.None))
+                    slime.RemoveWorkplace(stock);
+                var goods = new List<ItemStack>();
+                stock.CollectContents(goods);
+                if (stock is WorkStation station) station.CollectExtras(goods);
+                plot.occupant.gameObject.SetActive(false);
+                for (int i = 0; i < goods.Count; i++)
+                {
+                    float angle = i * 2.4f;
+                    Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                    Vector3 spot = plot.center + radial * (1.1f + .22f * (i % 11)) + Vector3.up * (.6f + .35f * (i / 22));
+                    FieldPickup.DropLoose(goods[i], spot, Vector3.zero);
+                }
+            }
+            Destroy(plot.occupant.gameObject);
+            CreateSite(plot);
+            SlimeNavigation.LayoutChanged();
         }
     }
 }

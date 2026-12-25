@@ -196,6 +196,18 @@ namespace SlimeRancher
             echoFigure.lean = new Vector2(.035f * sway, .04f);
         }
 
+        // Only accepted labor counts. Pauses and a full shelf grant no extra swings.
+        double HammerLabor(SlimeAgent worker, double acceptedSeconds)
+        {
+            if (kind != StationKind.Crafting || worker.Kind != SlimeKind.EchoHammer) return 0d;
+            worker.HammerSeconds += acceptedSeconds;
+            int strikes = (int)(worker.HammerSeconds / 6d);
+            if (strikes == 0) return 0d;
+            worker.HammerSeconds -= strikes * 6d;
+            worker.FlashSkill();
+            return strikes * 2d * WorkRate(worker);
+        }
+
         void AdvanceProduction(float seconds, float now)
         {
             if (strawOwner == null || strawOwner.CanPerformWork || now >= strawUntil) EndStraw();
@@ -215,14 +227,19 @@ namespace SlimeRancher
             int readyBatches = CanFitProduction ? ReadyBatches() : 1;
             double roomForLabor = Math.Max(0d, threshold * (double)readyBatches - labor);
             double nativeLabor = Math.Min(proposedLabor, Math.Min(frameBudget, roomForLabor));
+            double hammerLabor = 0d;
             if (proposedLabor > 0d)
             {
                 double scale = nativeLabor / proposedLabor;
                 foreach (var worker in producingWorkers)
-                    worker.SpendWorkSeconds(worker.WorkSeconds(seconds) * scale);
+                {
+                    double accepted = worker.WorkSeconds(seconds) * scale;
+                    worker.SpendWorkSeconds(accepted);
+                    hammerLabor += HammerLabor(worker, accepted);
+                }
             }
             skillHeadroom = Math.Min(threshold, skillHeadroom + Math.Max(0d, frameBudget - nativeLabor));
-            double extraLabor = ShellwayLabor(threshold, seconds, now) + EmberglassLabor(threshold, seconds, now);
+            double extraLabor = hammerLabor + ShellwayLabor(threshold, seconds, now) + EmberglassLabor(threshold, seconds, now);
             if (strawFigure != null)
             {
                 strawFigure.SetActive(nativeLabor > 0);
@@ -284,6 +301,7 @@ namespace SlimeRancher
             while (labor >= threshold && HasRecipe && Input == batchInput && Output == batchOutput)
             {
                 CompleteBatch(now);
+                if (kind == StationKind.Ranch) AdvanceRanchTurn();
                 labor -= threshold;
                 ResetBatchParticipation();
                 if (labor > 0f && nativeLabor > 0f) MarkBatchParticipation();
@@ -317,6 +335,21 @@ namespace SlimeRancher
                 return;
             }
             ProduceUnit(input, inputCount, product);
+            if (kind == StationKind.Quarry)
+            {
+                foreach (var miner in producingWorkers)
+                {
+                    if (miner.Kind != SlimeKind.WhiteVeinBell) continue;
+                    miner.VeinBatches++;
+                    if (miner.VeinBatches < 3) continue;
+                    miner.VeinBatches = 0;
+                    if (OutputSpace > 0 && TryReturn(new ItemStack(output, 1)))
+                    {
+                        RecordProduction(1);
+                        miner.FlashSkill();
+                    }
+                }
+            }
             CompleteSunsetBatches(input, inputCount, product, now);
             // A seedless production batch can yield one extra unit. A recipe that
             // consumes ingredients keeps the normal ratio of inputs to output.
@@ -350,6 +383,7 @@ namespace SlimeRancher
             }
             else if (input != ItemId.None)
                 for (int i = 0; i < inputCount; i++) TryConsume(input);
+            RecordProduction(product.count);
             if (intoGlass) HoldInGlass(product);
             else
             {

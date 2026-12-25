@@ -24,6 +24,12 @@ namespace SlimeRancher
         }
 
         internal SlimeGatheringSpots Gathering => gathering ??= new SlimeGatheringSpots(transform, GatheringRadius);
+        internal void CollectContents(List<ItemStack> result)
+        {
+            stock.CollectContents(result);
+            materials.CollectContents(result);
+        }
+
         public int Count => stock.Count;
         protected virtual int OutputCapacity => capacity;
         protected int OutputSpace => OutputCapacity - Count - (SeparateMaterials ? 0 : incomingCount);

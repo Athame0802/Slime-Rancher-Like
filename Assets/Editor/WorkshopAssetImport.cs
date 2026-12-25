@@ -53,6 +53,37 @@ namespace SlimeRancher.EditorTools
             model.importTangents = ModelImporterTangents.CalculateMikk;
         }
 
+        void OnPostprocessModel(GameObject root)
+        {
+            if (assetPath != Models + "FactoryWall.fbx") return;
+            // Each placed segment reuses these meshes, including walls built during expansion.
+            var parts = root.GetComponentsInChildren<MeshRenderer>();
+            if (parts.Any(r => r.sharedMaterials.Length != 1 || r.sharedMaterial == null ||
+                !r.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null ||
+                filter.sharedMesh.subMeshCount != 1)) return;
+            foreach (var group in parts.GroupBy(r => r.sharedMaterial))
+            {
+                if (group.Count() < 2) continue;
+                var geometry = group.Select(r => new CombineInstance
+                {
+                    mesh = r.GetComponent<MeshFilter>().sharedMesh,
+                    transform = root.transform.worldToLocalMatrix * r.transform.localToWorldMatrix
+                }).ToArray();
+                var combined = new Mesh { name = "Wall " + group.Key.name };
+                combined.CombineMeshes(geometry);
+                context.AddObjectToAsset(combined.name,combined);
+                var section = new GameObject(combined.name,typeof(MeshFilter),typeof(MeshRenderer));
+                section.transform.SetParent(root.transform,false);
+                section.GetComponent<MeshFilter>().sharedMesh = combined;
+                section.GetComponent<MeshRenderer>().sharedMaterial = group.Key;
+                foreach (var part in group)
+                {
+                    Object.DestroyImmediate(part.GetComponent<MeshFilter>());
+                    Object.DestroyImmediate(part);
+                }
+            }
+        }
+
         [MenuItem("Tools/Slime Rancher/Bind Workshop Materials")]
         public static void BindWorkshopMaterials()
         {
