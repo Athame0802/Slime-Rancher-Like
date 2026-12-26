@@ -17,7 +17,7 @@ from BuildMagicRanch import board, group, lathe, pebble, ring_mesh, rounded_poin
 MODELS = HERE / "Models"
 ASSETS = HERE.parents[1] / "Assets"
 UNITY = ASSETS / "00.Main/02.Art/Models/CraftingWorkshop"
-UI = ASSETS / "Runtime/Resources/WorkshopUI"
+MODEL_PREVIEWS = MODELS / "ModelPreviews"
 TAU = math.tau
 PALETTE = {
     "Ivory": ("F3E3C8", .35, 0), "LightIvory": ("FFF1D9", .31, 0),
@@ -592,8 +592,9 @@ def update_products():
     bpy.context.window.scene=initial
     bpy.ops.wm.save_as_mainfile(filepath=str(MODELS / "CraftingWorkshop.blend"))
     if "--render" in sys.argv:
+        MODEL_PREVIEWS.mkdir(exist_ok=True)
         for item in root.children:
-            path=UI / (item.name+".png")
+            path=MODEL_PREVIEWS / (item.name+".png")
             if not path.exists():
                 product_icon(item,path)
 
@@ -636,9 +637,10 @@ def main():
         icon=bpy.data.scenes.new("Crafting build icon")
         icon.collection.children.link(assembly.users_collection[0])
         art.setup_studio(icon,(0,-.05,.90),(4.3,-9.6,7.8),7.10,True)
-        art.render(icon,UI / "BuildCrafting.png",320,320)
+        MODEL_PREVIEWS.mkdir(exist_ok=True)
+        art.render(icon,MODEL_PREVIEWS / "BuildCrafting.png",320,320)
         for item in items.children:
-            product_icon(item,UI / (item.name+".png"))
+            product_icon(item,MODEL_PREVIEWS / (item.name+".png"))
 
 
 if __name__=="__main__":

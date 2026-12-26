@@ -7,12 +7,25 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 
 
 HERE = Path(__file__).resolve().parent
 GAME = HERE.parents[1] / "Assets/00.Main/02.Art/Models/EmberglassWildlife"
 GAME.mkdir(parents=True, exist_ok=True)
+SURFACES = GAME / "FoodSurfaces"
+SURFACES.mkdir(exist_ok=True)
+
+FOOD_SURFACES = {
+    "RootRind": ("RootSkin", "RootKnot", "RootFacet", "RootStripe"),
+    "RootLeaf": ("RootLeaf", "LeafVein"),
+    "MushroomCap": ("MushroomTop", "MushroomShade", "MushroomRim", "MushroomSpot"),
+    "MushroomStem": ("Stem", "StemShade", "Gills"),
+    "QuailMeat": ("Flesh", "FleshShade", "Fat"),
+    "QuailSkin": ("QuailSkin", "SkinFacet"),
+}
+FOOD_TEXTURES = {key: surface for surface, keys in FOOD_SURFACES.items() for key in keys}
 
 
 def channels(code):
@@ -37,6 +50,72 @@ collection = None
 root = None
 
 
+def surface_noise(rng, size, cells):
+    # Wrap the sample lattice so both edges of the loft sample the same texture.
+    coordinate = np.arange(size) * cells / size
+    start = coordinate.astype(int)
+    end = (start + 1) % cells
+    blend = coordinate - start
+    blend = blend * blend * (3 - 2 * blend)
+    row = blend[:, None]
+    lattice = rng.uniform(-1, 1, (cells, cells))
+    lower = lattice[np.ix_(start, start)] * (1 - blend) + lattice[np.ix_(start, end)] * blend
+    upper = lattice[np.ix_(end, start)] * (1 - blend) + lattice[np.ix_(end, end)] * blend
+    return lower * (1 - row) + upper * row
+
+
+def surface_image(name, pixels, colorspace):
+    size = pixels.shape[0]
+    image = bpy.data.images.new(name, width=size, height=size, alpha=False)
+    image.colorspace_settings.name = colorspace
+    rgba_pixels = np.ones((size, size, 4), dtype=np.float32)
+    rgba_pixels[:, :, :3] = pixels
+    image.pixels.foreach_set(rgba_pixels.ravel())
+    image.filepath_raw = str(SURFACES / (name + ".png"))
+    image.file_format = "PNG"
+    image.save()
+    image.pack()
+    return image
+
+
+def build_food_surfaces():
+    size = 256
+    v, u = np.mgrid[:size, :size] * (math.tau / size)
+    for index, name in enumerate(FOOD_SURFACES):
+        rng = np.random.default_rng(78 + index)
+        broad = surface_noise(rng, size, 5)
+        fine = surface_noise(rng, size, 25)
+        pores = np.maximum(surface_noise(rng, size, 52), 0) ** 3
+        if name == "RootRind":
+            ridges = (.5 + .5 * np.sin(8 * v + .55 * np.sin(3 * u) + 2.4 * broad + .6 * fine)) ** 6
+            relief = .32 * broad + .17 * fine - .34 * ridges - .42 * pores
+        elif name == "RootLeaf":
+            veins = (.5 + .5 * np.cos(9 * v - 4 * np.abs(np.sin(u)) + 1.4 * broad)) ** 9
+            relief = .29 * broad + .12 * fine + (.24 + .12 * broad) * veins
+        elif name == "MushroomCap":
+            relief = .54 * broad + .29 * fine - .65 * pores
+        elif name == "MushroomStem":
+            fibers = np.sin(23 * u + .75 * np.sin(2 * v) + 2 * broad + .5 * fine)
+            relief = .32 * broad + .18 * fine + .18 * fibers
+        elif name == "QuailMeat":
+            fibers = np.sin(18 * v + 2 * u + 3.0 * broad + .5 * fine)
+            relief = .39 * broad + .16 * fine + (.10 + .07 * broad) * fibers + .03 * fibers ** 5
+        else:
+            relief = .37 * broad + .23 * fine - .88 * pores
+
+        tint = np.clip(.82 + .35 * relief, .50, 1)
+        srgb = 1.055 * tint ** (1 / 2.4) - .055
+        normal = np.stack((2.4 * (np.roll(relief, 1, axis=1) - np.roll(relief, -1, axis=1)),
+                           2.4 * (np.roll(relief, 1, axis=0) - np.roll(relief, -1, axis=0)),
+                           np.ones_like(relief)), axis=2)
+        normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+        yield name, (surface_image(name, srgb[:, :, None], "sRGB"),
+                     surface_image(name + "_Normal", normal * .5 + .5, "Non-Color"))
+
+
+food_surfaces = dict(build_food_surfaces())
+
+
 def mat(key, hex_color, roughness=.42, metallic=0, opacity=1, emission=0):
     name = "EmberglassWildlife_" + key
     color = rgba(hex_color, opacity)
@@ -52,9 +131,33 @@ def mat(key, hex_color, roughness=.42, metallic=0, opacity=1, emission=0):
     shader.inputs["Emission Strength"].default_value = emission
     if opacity < 1:
         material.surface_render_method = "BLENDED"
+    surface = FOOD_TEXTURES.get(key)
+    if surface:
+        tree = material.node_tree
+        albedo, normal = food_surfaces[surface]
+        texture = tree.nodes.new("ShaderNodeTexImage")
+        texture.image = albedo
+        texture.location = (-640, 240)
+        tint = tree.nodes.new("ShaderNodeMixRGB")
+        tint.blend_type = "MULTIPLY"
+        tint.inputs[0].default_value = 1
+        tint.inputs[1].default_value = color
+        tint.location = (-270, 240)
+        tree.links.new(texture.outputs["Color"], tint.inputs[2])
+        tree.links.new(tint.outputs["Color"], shader.inputs["Base Color"])
+        texture = tree.nodes.new("ShaderNodeTexImage")
+        texture.image = normal
+        texture.location = (-640, -80)
+        bump = tree.nodes.new("ShaderNodeNormalMap")
+        bump.inputs["Strength"].default_value = .45
+        bump.location = (-270, -80)
+        tree.links.new(texture.outputs["Color"], bump.inputs["Color"])
+        tree.links.new(bump.outputs["Normal"], shader.inputs["Normal"])
     materials[key] = material
     palette[key] = dict(name=name, hex="#" + hex_color, roughness=roughness, metallic=metallic,
                         opacity=opacity, emission=emission)
+    if surface:
+        palette[key]["texture"] = surface
 
 
 mat("AmberGlass", "FFAD57", .21, opacity=.42)
@@ -155,7 +258,33 @@ def loft(name, sections, colors, ends=None, smooth=True, parent=None):
     obj = mesh(name, points, faces, palette, smooth, parent)
     obj.data.polygons[0].use_smooth = False
     obj.data.polygons[-1].use_smooth = False
+    if roots[-1][2] == "Food":
+        unwrap_food_loft(obj.data, sections)
     return obj
+
+
+def unwrap_food_loft(mesh, sections):
+    count = len(sections[0])
+    distances = [0]
+    for previous, current in zip(sections, sections[1:]):
+        length = sum(math.dist(a, b) for a, b in zip(previous, current)) / count
+        distances.append(distances[-1] + length)
+
+    uv = mesh.uv_layers.new(name="Surface").uv
+    for face in mesh.polygons:
+        if face.index in (0, len(mesh.polygons) - 1):
+            # Project the two end faces across their widest plane.
+            a, b = sorted(range(3), key=lambda axis: abs(face.normal[axis]))[:2]
+            for loop in face.loop_indices:
+                point = mesh.vertices[mesh.loops[loop].vertex_index].co
+                uv[loop].vector = (point[a] * 2.4 + .5, point[b] * 2.4 + .5)
+            continue
+
+        corners = [divmod(mesh.loops[loop].vertex_index, count) for loop in face.loop_indices]
+        seam = {column for _, column in corners} == {0, count - 1}
+        for loop, (row, column) in zip(face.loop_indices, corners):
+            u = 1 if seam and column == 0 else column / count
+            uv[loop].vector = (u, distances[row] / distances[-1])
 
 
 def lathe(name, at, profiles, colors, n=40, exponent=2, smooth=True, parent=None):
@@ -393,9 +522,7 @@ def ash_root():
         center = -.101*(1-z/.42)**1.7
         rings.append([(center+rx*math.cos(i*math.tau/28)*(1+.035*math.sin(5*i*math.tau/28)),
                        ry*math.sin(i*math.tau/28),z) for i in range(28)])
-    tones = [["RootKnot" if (i+band)%12==2 else "RootSkin" for i in range(28)]
-             for band in range(len(rings)-1)]
-    loft("Slate root skin",rings,tones,("RootKnot","RootFacet"))
+    loft("Slate root skin",rings,["RootSkin"]*(len(rings)-1),("RootKnot","RootFacet"))
     tube("Root amber seam",[(-.104,-.016,.033),(-.075,-.045,.098),(-.028,-.066,.141),
                             (-.037,-.083,.184),(.030,-.094,.231),(.009,-.092,.271),
                             (.035,-.074,.330),(.017,-.054,.380)],
@@ -541,11 +668,17 @@ def export(model, group, category, position):
     model.location = position
 
 
+arguments = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+food_export_only = "--food-only" in arguments
+if food_export_only:
+    arguments.remove("--food-only")
+
 for create in (molten,chimney,furnace,ash,cobalt,coin_box,scale_belly,visor,dusk_wick,rock_ear,
                ash_root,quail_meat,embercap):
     create()
 for model, group, category, position in roots:
-    export(model,group,category,position)
+    if not food_export_only or category == "Food":
+        export(model,group,category,position)
 
 def material_names(category):
     return {slot.material.name for _, group, kind, _ in roots if category == kind
@@ -562,6 +695,6 @@ gallery()
 bpy.ops.object.select_all(action="DESELECT")
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE/"EmberglassWildlife.blend"))
-if "--" in sys.argv:
-    scene.render.filepath = sys.argv[sys.argv.index("--")+1]
+if arguments:
+    scene.render.filepath = arguments[0]
     bpy.ops.render.render(write_still=True)

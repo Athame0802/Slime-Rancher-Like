@@ -24,26 +24,47 @@ namespace SlimeRancher
         Zone[] zones;
         Zone factory;
         FrontierRoutes frontierRoutes;
+        Collider plains;
+        PlayerController player;
+        internal GameAudio Audio { get; private set; }
 
         void Awake()
         {
             if (Instance != null && Instance != this) { enabled = false; return; }
             Instance = this;
-            var frontiers = GameObject.Find("SR_Frontiers");
-            if (frontiers != null) FrontierRoutes.MakeRoom(frontiers.transform);
             zones = FindObjectsByType<Zone>(FindObjectsSortMode.None);
             foreach (var zone in zones)
                 if (zone.ZoneType == ZoneType.Factory) factory = zone;
             Money = 100;
+            Audio = gameObject.AddComponent<GameAudio>();
         }
 
         void Start()
         {
             var ranch = GameObject.Find("SR_Rancher");
-            var frontiers = GameObject.Find("SR_Frontiers");
-            frontierRoutes = new FrontierRoutes(ranch != null ? ranch.transform : null,
-                frontiers != null ? frontiers.transform : null);
-            if (ranch != null) WorkshopAssets.DressMap(ranch.transform);
+            var crossings = FindObjectsByType<FrontierCrossing>(FindObjectsSortMode.None);
+            frontierRoutes = new FrontierRoutes(crossings);
+            foreach (var route in crossings)
+            {
+                string bed = route.name switch
+                {
+                    "Shellway stepping rocks" => "CoastBed",
+                    "Echolime stepping shelves" => "CaveBed",
+                    _ => "WindBed",
+                };
+                Vector3 center = Vector3.Lerp(route.StartPoint, route.EndPoint, bed == "CaveBed" ? .76f : .5f);
+                float range = Mathf.Max(17f, Vector3.Distance(route.StartPoint, route.EndPoint) * .68f);
+                GameAudio.PlaceAmbience(route.transform, bed, center, range, .29f, 60f);
+            }
+            var boardwalk = GameObject.Find("Wetland approach boardwalk");
+            if (boardwalk != null && boardwalk.TryGetComponent<Collider>(out var crossing))
+                GameAudio.PlaceAmbience(boardwalk.transform, "WindBed", crossing.bounds.center, 52f, .22f, 80f);
+            if (ranch != null)
+            {
+                var ground = ranch.transform.Find("Sculpted plains") ?? ranch.transform.Find("SR_Ground");
+                if (ground != null) plains = ground.GetComponentInChildren<Collider>();
+                WorkshopAssets.DressMap(ranch.transform);
+            }
             gameObject.AddComponent<RegionVisibility>();
         }
 
@@ -57,12 +78,25 @@ namespace SlimeRancher
         void LateUpdate()
         {
             if (Time.deltaTime > 0f) SlimeNavigation.ProcessPaths();
+            Audio.UpdateMusic(player != null && player.isActiveAndEnabled
+                ? MusicZoneAt(player.transform.position, player.FeetPosition, player.InDewwind)
+                : null);
         }
+
+        internal void FollowPlayer(PlayerController controller) => player = controller;
+
+        internal void PlaySoundAt(GameSound sound, Vector3 position, float pitch, float volume = .62f)
+        {
+            if (player != null && player.isActiveAndEnabled && player.CameraTransform != null)
+                Audio.PlaySpatial(sound, position, player.CameraTransform.position, pitch, volume);
+        }
+
+        internal static void PlayWorldSound(GameSound sound, Vector3 position, float volume = .62f) =>
+            Instance?.PlaySoundAt(sound, position, 1f, volume);
 
         void OnDestroy()
         {
             if (Instance == this) SlimeNavigation.ResetRequests();
-            frontierRoutes?.Dispose();
             if (Instance == this) Instance = null;
         }
 
@@ -70,6 +104,28 @@ namespace SlimeRancher
         {
             recovery = default;
             return frontierRoutes != null && frontierRoutes.CheckCrossings(feet, grounded, out recovery);
+        }
+
+        internal bool TryGetFactoryEntrance(out Vector3 ground, out Quaternion rotation)
+        {
+            ground = default;
+            rotation = Quaternion.identity;
+            if (factory == null || factory.transform.parent == null) return false;
+            var yard = factory.transform.parent;
+            Vector3 gate = Vector3.zero;
+            int pillars = 0;
+            foreach (Transform part in yard)
+            {
+                if (part.name != "Entrance pillar") continue;
+                gate += yard.InverseTransformPoint(part.position);
+                pillars++;
+            }
+            if (pillars == 0) return false;
+            gate /= pillars;
+            gate.y = 0f;
+            ground = yard.TransformPoint(gate + Vector3.forward * 2.2f);
+            rotation = Quaternion.LookRotation(-yard.forward, Vector3.up);
+            return true;
         }
 
         public static void AddMoney(int amount)
@@ -93,7 +149,8 @@ namespace SlimeRancher
 
         public static void Unlock(ZoneType zone)
         {
-            if (Instance != null) Instance.passes.Add(zone);
+            if (Instance != null && Instance.passes.Add(zone))
+                Instance.Audio.Play(GameSound.Unlock, .78f);
         }
 
         public static bool IsInsideFactory(Vector3 position) =>
@@ -108,24 +165,45 @@ namespace SlimeRancher
 
         public void UpdatePlayerZone(Vector3 position)
         {
-            ZoneType next = ZoneType.Grassland;
-            foreach (var zone in zones)
-            {
-                if (zone == null) continue;
-                if (zone.ZoneType == ZoneType.Grassland || !zone.Contains(position)) continue;
-                if (zone.ZoneType is ZoneType.Beach or ZoneType.Ember or ZoneType.Echolime or ZoneType.Wetland)
-                {
-                    if (!HasPass(zone.ZoneType)) continue;
-                    visited.Add(zone.ZoneType);
-                }
-                next = zone.ZoneType;
-                break;
-            }
+            ZoneType next = FindPlayerZone(position) ?? ZoneType.Grassland;
+            if (RequiresPass(next)) visited.Add(next);
             if (PlayerZone == next) return;
             if (PlayerZone == ZoneType.Factory && next != ZoneType.Factory) Outing++;
             PlayerZone = next;
             if (next != ZoneType.Factory && IsWorkMode) SetWorkMode(false);
+        }
 
+        ZoneType? FindPlayerZone(Vector3 position)
+        {
+            bool insideGrassland = false;
+            foreach (var zone in zones)
+            {
+                if (zone == null || !zone.Contains(position)) continue;
+                if (zone.ZoneType == ZoneType.Grassland)
+                {
+                    insideGrassland = true;
+                    continue;
+                }
+                if (!RequiresPass(zone.ZoneType) || HasPass(zone.ZoneType)) return zone.ZoneType;
+            }
+            return insideGrassland ? ZoneType.Grassland : null;
+        }
+
+        static bool RequiresPass(ZoneType zone) =>
+            zone is ZoneType.Beach or ZoneType.Ember or ZoneType.Echolime or ZoneType.Wetland;
+
+        internal ZoneType? MusicZoneAt(Vector3 position, Vector3 feet, bool inDewwind)
+        {
+            if (frontierRoutes != null && frontierRoutes.IsOnApproach(feet)) return null;
+            if (inDewwind) return ZoneType.Dewwind;
+            var region = FindPlayerZone(position);
+            if (region.HasValue) return region;
+
+            // The grassland floor extends beyond the small volume that places meadow grass.
+            if (plains != null && Physics.Raycast(feet + Vector3.up * .2f, Vector3.down, out var floor, 3f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && floor.collider == plains)
+                return ZoneType.Grassland;
+            return null;
         }
 
         public static void TryToggleWorkMode()

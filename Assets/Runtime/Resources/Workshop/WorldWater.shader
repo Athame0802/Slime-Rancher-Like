@@ -6,6 +6,7 @@ Shader "SlimeRancher/World Water"
         _Waves ("Wave strength", Range(0, 1)) = 1
         _LocalOpacity ("Opacity", Range(0, 1)) = 1
         [HideInInspector] _Tide ("Coast center and tide", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _RiverFlow ("River direction and midpoint", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -25,6 +26,7 @@ Shader "SlimeRancher/World Water"
             CBUFFER_START(UnityPerMaterial)
             half4 _Tint;
             float4 _Tide;
+            float4 _RiverFlow;
             half _Waves;
                 half _LocalOpacity;
             CBUFFER_END
@@ -65,6 +67,15 @@ Shader "SlimeRancher/World Water"
                 half3 color = lerp(_Tint.rgb * .73, _Tint.rgb * 1.18 + half3(.08, .13, .10),
                     saturate(shore * .8 + fresnel * .48 + ripple * .08));
                 color = lerp(color, half3(.78, .96, .92), saturate(crest + shore * .38));
+                if (_RiverFlow.w > .5)
+                {
+                    float along = abs(dot(input.world.xz, _RiverFlow.xy) - _RiverFlow.z);
+                    float across = dot(input.world.xz, float2(-_RiverFlow.y, _RiverFlow.x));
+                    float drift = along - phase * 1.7;
+                    float threads = smoothstep(.48, .96, sin(across * 12.4 + sin(drift * .71) * .75));
+                    float breaks = smoothstep(-.1, .84, sin(drift * 2.13 + across * 3.1));
+                    color = lerp(color, half3(.80, .96, .91), threads * breaks * (.17 + .11 * shore));
+                }
                 return half4(MixFogColor(color, unity_FogColor.rgb, input.fog), lerp(.88, .65, shore) * _LocalOpacity);
             }
             ENDHLSL

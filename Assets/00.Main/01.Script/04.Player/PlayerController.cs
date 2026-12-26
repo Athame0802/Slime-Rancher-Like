@@ -33,7 +33,6 @@ namespace SlimeRancher
         internal bool IsGrounded => controller.isGrounded;
         internal event System.Action<SlimeKind> SlimeDiscovered;
 
-        internal Vector3 AimPoint => aimHit.point;
         internal bool InInteractionRange => AimTarget != null && aimHit.distance <= 6f;
         readonly HashSet<SlimeKind> discoveredSlimes = new();
         HudController hud;
@@ -57,6 +56,13 @@ namespace SlimeRancher
         SlimeSkillFlash rockEarFlash;
         bool showingWindGlide;
         float pitch, fallSpeed, nextSuctionAt, nextShotAt;
+        const float FirstFootstepDistance = .31f;
+        const float MinimumLandingAirTime = .32f;
+        float distanceUntilStep = FirstFootstepDistance;
+        float airborneAudioSeconds;
+        bool jumpedForAudio, wasWading;
+        Collider stepSupport;
+        Vector3 stepContactPoint;
         const float WindGlideFallSpeed = 1.65f;
         bool blockedShot, usedAirJump, sprintExhausted, dewwindSliding;
         IFieldItem rejected;
@@ -84,6 +90,8 @@ namespace SlimeRancher
             ViewCamera = GetComponent<PlayerRigBuilder>().ViewCamera;
             WorldWaterSurface.RequestDepth(ViewCamera);
             CameraTransform = ViewCamera.transform;
+            GameManager.Instance?.FollowPlayer(this);
+            screenEffects = new PlayerScreenEffects(transform);
             ranchSpawn = spawn = transform.position;
             InDewwind = windCourse != null;
             windCourse?.Terrain?.ObserveWindFrom(this);
@@ -115,6 +123,7 @@ namespace SlimeRancher
             if (hud != null && hud.Menu != null && hud.Menu.IsOpen) hud.Menu.Close();
             if (hud != null && hud.Codex != null && hud.Codex.IsOpen) hud.Codex.Close();
             StopSuction();
+            ResetGroundAudio();
             windGlideVfx.Reset();
             FreeCursor();
         }
@@ -125,6 +134,7 @@ namespace SlimeRancher
             Inventory.ItemAdded -= DiscoverSlime;
             windGlideVfx.Dispose();
             inkTrail?.Dispose();
+            screenEffects?.Dispose();
         }
 
         internal void ResumeWorldInput()
@@ -140,6 +150,8 @@ namespace SlimeRancher
 
         void Update()
         {
+            if (IsRecovering) { TickRecovery(); return; }
+            if (TryBeginWaterRecovery()) return;
             if (hud != null && hud.Factory != null && hud.Factory.IsOpen) { hud.Factory.Tick(); return; }
             showingWindGlide = false;
             TickMistBeacon();
@@ -184,6 +196,7 @@ namespace SlimeRancher
             pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * mouseSensitivity, -85f, 85f);
             CameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
             Move();
+            if (IsRecovering) return;
             var gm = GameManager.Instance;
             if (gm == null) return;
             gm.UpdatePlayerZone(transform.position);
@@ -232,6 +245,12 @@ namespace SlimeRancher
 
         void LateUpdate()
         {
+            if (screenEffects != null)
+            {
+                Quaternion shake = screenEffects.TickImpact(Time.unscaledDeltaTime);
+                if (hud?.Factory?.IsOpen != true)
+                    CameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f) * shake;
+            }
             windGlideVfx.Tick(ViewCamera, showingWindGlide, Time.deltaTime);
             inkTrail?.Draw(Time.time);
         }
@@ -245,6 +264,7 @@ namespace SlimeRancher
 
         void Move(Vector3 input, bool sprint, bool jump, bool holdJump, float deltaTime, float now)
         {
+            if (IsRecovering) return;
             if (!sprint) sprintExhausted = false;
             sprint = sprint && input.sqrMagnitude > 0.01f && !sprintExhausted;
             bool guided = GameManager.Instance != null && GameManager.Instance.PlayerZone == ZoneType.Echolime &&
@@ -264,6 +284,10 @@ namespace SlimeRancher
             {
                 usedAirJump = !grounded;
                 fallSpeed = usedAirJump ? 5.55f : 5.10f;
+                jumpedForAudio = true;
+                var audio = GameManager.Instance?.Audio;
+                audio?.StopGroundSound();
+                audio?.Play(usedAirJump ? GameSound.AirJump : GameSound.Jump, usedAirJump ? .61f : .79f);
                 if (usedAirJump) Tutorials.Advance(TutorialId.DoubleJump, 1f);
             }
             fallSpeed += Physics.gravity.y * deltaTime;
@@ -285,21 +309,19 @@ namespace SlimeRancher
             if (gliding) fallSpeed = -WindGlideFallSpeed;
             float acceleration = grounded ? 34f : 18f;
             horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, movement, acceleration * deltaTime);
+            stepSupport = null;
             controller.Move((horizontalVelocity + canyonPush + Vector3.up * fallSpeed) * deltaTime);
             canyonPush = Vector3.MoveTowards(canyonPush, Vector3.zero, deltaTime * 16f);
-            float feetHeight = controller.bounds.min.y;
-            if (shellway != null && shellway.TryGetFloodRestart(FeetPosition, now, out var dryGround))
-            {
-                if (dryGround.HasValue) MoveToFeet(dryGround.Value);
-                else Respawn();
-                return;
-            }
+            if (TryBeginWaterRecovery(feet.y)) return;
             if (GameManager.Instance != null &&
-                GameManager.Instance.CheckFrontierCrossing(FeetPosition, controller.isGrounded, out var routeLanding))
+                GameManager.Instance.CheckFrontierCrossing(FeetPosition, controller.isGrounded, out var routeLanding) &&
+                !WorldWaterSurface.ExistsIn(gameObject.scene))
             {
-                MoveToFeet(routeLanding);
+                BeginRecovery(Recovery.Fall, routeLanding);
                 return;
             }
+            if (deltaTime > 0f) PlayGroundAudio(feet, input, sprint, deltaTime);
+            float feetHeight = controller.bounds.min.y;
             if (shellway != null) shellway.ObserveFeet(FeetPosition);
             if (controller.isGrounded)
             {
@@ -313,15 +335,68 @@ namespace SlimeRancher
                 float glideSeconds = Mathf.Clamp((feet.y - feetHeight) / WindGlideFallSpeed, 0f, deltaTime);
                 Tutorials.Advance(TutorialId.WindGlide, glideSeconds);
             }
-            if (windCourse != null && windCourse.BelowSea(feetHeight))
+            if (transform.position.y < -10f) BeginRecovery(Recovery.Fall);
+        }
+
+        void PlayGroundAudio(Vector3 previousFeet, Vector3 input, bool sprint, float deltaTime)
+        {
+            bool grounded = controller.isGrounded;
+            bool moving = dewwindSliding || input.sqrMagnitude > .01f;
+            Vector3 feet = FeetPosition;
+            if (moving) distanceUntilStep -= Vector3.ProjectOnPlane(feet - previousFeet, Vector3.up).magnitude;
+            else distanceUntilStep = FirstFootstepDistance;
+
+            // A downhill stride can lose capsule contact briefly without starting a jump or fall.
+            if ((!grounded && !dewwindSliding) || (jumpedForAudio && fallSpeed > 0f))
             {
-                if (windCourse.TryGetCoastRestart(transform.position, out var restartFeet))
-                {
-                    MoveToFeet(restartFeet);
-                }
-                else Respawn();
+                airborneAudioSeconds += deltaTime;
+                return;
             }
-            else if (transform.position.y < -10f) Respawn();
+
+            bool resumedContact = airborneAudioSeconds > 0f;
+            bool landed = grounded && (jumpedForAudio || airborneAudioSeconds >= MinimumLandingAirTime);
+            jumpedForAudio = false;
+            airborneAudioSeconds = 0f;
+            var audio = GameManager.Instance?.Audio;
+            float stride = dewwindSliding || sprint ? 2.35f : 1.62f;
+            bool wading = grounded && WorldWaterSurface.IsWading(gameObject.scene, feet);
+            bool enteredWater = wading && !wasWading;
+            wasWading = wading;
+            if (enteredWater) audio?.PlayGroundSound(GameSound.WadeEnter, .65f);
+            if (landed)
+            {
+                float weight = Mathf.InverseLerp(1f, 11f, -fallSpeed);
+                if (!enteredWater)
+                    audio?.PlayGroundSound(wading ? GameSound.WadeStep : GameSound.Landing, Mathf.Lerp(.56f, .92f, weight));
+                distanceUntilStep = stride;
+                return;
+            }
+            if (!moving || distanceUntilStep > 0f) return;
+            // Play only the contact we just made when a stride was due during the gap.
+            distanceUntilStep = resumedContact ? stride : Mathf.Max(.1f, distanceUntilStep + stride);
+            if (wading)
+            {
+                if (!enteredWater) audio?.PlayGroundSound(GameSound.WadeStep, sprint ? .70f : .52f);
+            }
+            else if (dewwindSliding) audio?.PlayGroundSound(GameSound.Slide, .56f);
+            else audio?.PlayFootstep(FootstepGround.At(feet, stepSupport, stepContactPoint), sprint);
+        }
+
+        void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (hit.normal.y < .5f || (stepSupport != null && hit.point.y < stepContactPoint.y)) return;
+            stepSupport = hit.collider;
+            stepContactPoint = hit.point;
+        }
+
+        void ResetGroundAudio()
+        {
+            jumpedForAudio = false;
+            airborneAudioSeconds = 0f;
+            wasWading = false;
+            distanceUntilStep = FirstFootstepDistance;
+            stepSupport = null;
+            GameManager.Instance?.Audio?.StopGroundSound();
         }
 
         internal int HealthUpgradeLevel { get; private set; }
@@ -341,6 +416,7 @@ namespace SlimeRancher
         }
         public void EnableDoubleJump()
         {
+            if (!HasDoubleJump) GameManager.Instance?.Audio.Play(GameSound.SkillLearned, .77f);
             HasDoubleJump = true;
             Tutorials.Begin(TutorialId.DoubleJump, "더블 점프", "SPACE → SPACE",
                 "공중에서 SPACE를 다시 눌러 점프하세요.", 1f);
@@ -350,6 +426,7 @@ namespace SlimeRancher
         {
             if (HasWindGlide) return false;
             HasWindGlide = true;
+            GameManager.Instance?.Audio.Play(GameSound.SkillLearned, .77f);
             Tutorials.Begin(TutorialId.WindGlide, "바람 타기", "SPACE",
                 "공중에서 길게 누르면\n천천히 내려와요.", 2f);
             return true;
@@ -393,6 +470,7 @@ namespace SlimeRancher
         {
             if (inkTrail != null) return;
             inkTrail = new InkFootprintTrail();
+            GameManager.Instance?.Audio.Play(GameSound.SkillLearned, .77f);
             DiscoverSlime(new ItemStack(ItemId.Slime, 1) { slimeKind = SlimeKind.FootprintInk });
         }
 
@@ -400,21 +478,24 @@ namespace SlimeRancher
         {
             if (HasRockEarBrace) return false;
             HasRockEarBrace = true;
+            GameManager.Instance?.Audio.Play(GameSound.SkillLearned, .77f);
             DiscoverSlime(new ItemStack(ItemId.Slime, 1) { slimeKind = SlimeKind.RockEar });
             return true;
         }
 
         internal void TakeCanyonBlast(Vector3 away)
         {
+            if (IsRecovering) return;
             canyonPush = Vector3.ProjectOnPlane(away, Vector3.up).normalized * 7f;
             TakeDamage(14f);
         }
 
-        internal void SetMeadowCourse(DewwindWindCourse course, Transform arrival)
+        internal void SetMeadowCourse(DewwindWindCourse course, Transform arrival, DewwindMeadow meadow)
         {
             windCourse?.Terrain?.ObserveWindFrom(null);
             windCourse = course;
             InDewwind = course != null;
+            visitedMeadow = InDewwind ? meadow : null;
             windCourse?.Terrain?.ObserveWindFrom(this);
             spawn = InDewwind ? arrival.position : ranchSpawn;
         }
@@ -433,11 +514,12 @@ namespace SlimeRancher
             windGlideVfx.Reset();
             inkTrail?.Reset();
             StopSuction();
+            ResetGroundAudio();
         }
 
         public void TakeDamage(float amount)
         {
-            if (amount <= 0f) return;
+            if (IsRecovering || !(amount > 0f)) return;
             float now = Time.time;
             if (HasRockEarBrace && now - lastDamageAt >= 20f)
             {
@@ -447,26 +529,15 @@ namespace SlimeRancher
             }
             lastDamageAt = now;
             Health = Mathf.Max(0f, Health - amount);
-            if (Health <= 0f)
-            {
-                Respawn();
-
-            }
+            GameManager.Instance?.Audio.Play(GameSound.Damage, Mathf.Lerp(.34f, .86f, Mathf.Clamp01(amount / 14f)));
+            screenEffects?.Impact(amount, MaxHealth);
+            if (Health <= 0f) BeginRecovery(Recovery.Collapse);
         }
 
-        void Respawn()
-        {
-            MoveTo(spawn, transform.rotation);
-            Health = MaxHealth;
-            Stamina = MaxStamina;
-        }
-
-        void MoveToFeet(Vector3 ground)
+        void MoveToFeet(Vector3 ground, Quaternion rotation)
         {
             float offset = controller.height * .5f - controller.center.y + controller.skinWidth;
-            MoveTo(ground + Vector3.up * offset, transform.rotation);
-            Stamina = MaxStamina;
-            sprintExhausted = false;
+            MoveTo(ground + Vector3.up * offset, rotation);
         }
 
         void SelectSlot()
@@ -504,6 +575,7 @@ namespace SlimeRancher
 
         void StopSuction()
         {
+            GameManager.Instance?.Audio.SetSuction(false);
             vortex?.Hide();
             pulledPile?.CancelPull();
             pulledPile = null;
@@ -522,6 +594,7 @@ namespace SlimeRancher
 
         void Suction()
         {
+            GameManager.Instance?.Audio.SetSuction(true);
             vortex.Show(suctionRange, suctionConeDeg);
             if (Time.time < nextSuctionAt) return;
             if (suctionTarget is Component existing && existing != null)
@@ -564,8 +637,12 @@ namespace SlimeRancher
 
             if (!suctionTarget.PullTowards(hand, suctionSpeed)) return;
             Component collected = (Component)suctionTarget;
-            if (Inventory.Add(suctionTarget.GetItem()))
+            var itemStack = suctionTarget.GetItem();
+            if (Inventory.Add(itemStack))
             {
+                bool slime = itemStack.id == ItemId.Slime;
+                GameManager.Instance?.Audio.Play(slime ? GameSound.SlimeCapture : GameSound.ItemPickup,
+                    slime ? .84f : .52f);
                 collected.gameObject.SetActive(false);
                 Destroy(collected.gameObject);
                 pulledCollider = null;
@@ -577,6 +654,7 @@ namespace SlimeRancher
                 var spat = suctionTarget;
                 ReleaseSuctionTarget();
                 spat.Reject(SpitVelocity());
+                GameManager.Instance?.Audio.Play(GameSound.Reject, .63f);
                 rejected = spat;
                 rejectedUntil = Time.time + 1.1f;
             }
@@ -671,6 +749,7 @@ namespace SlimeRancher
                 if (!Inventory.TryTake(item.id)) return;
                 blockedShot = false;
                 FieldPickup.DropLoose(item, landing, Vector3.down * .35f);
+                GameManager.Instance?.Audio.Play(GameSound.Launch, .44f);
                 return;
             }
 
@@ -689,7 +768,10 @@ namespace SlimeRancher
                     return;
                 }
                 var food = FoodItem.Create(muzzle - Vector3.up * 0.25f, item);
-                if (food.TryFeed(recipient)) Inventory.TryTake(item.id);
+                if (food.TryFeed(recipient))
+                {
+                    if (Inventory.TryTake(item.id)) GameManager.Instance?.Audio.Play(GameSound.Launch, .48f);
+                }
                 else Destroy(food.gameObject);
                 return;
             }
@@ -711,10 +793,13 @@ namespace SlimeRancher
                 : null;
             if (!Inventory.TryTake(item.id)) return;
             blockedShot = false;
+            var audio = GameManager.Instance?.Audio;
+            audio?.Play(GameSound.Launch, slime ? .45f : .69f);
             if (slime)
             {
                 var actor = SlimeAgent.Create(slimeBase, item);
                 actor.Launch(direction * (launchSpeed * 0.65f));
+                audio?.Play(GameSound.SlimeRelease, .78f);
             }
             else
             {

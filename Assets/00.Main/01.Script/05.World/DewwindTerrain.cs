@@ -30,6 +30,7 @@ namespace SlimeRancher
         WindRibbonVfx windVfx;
         Quaternion[] sockRest;
         Vector3[] rotorAxes;
+        bool warnedOfGust;
 
         void Awake()
         {
@@ -45,7 +46,16 @@ namespace SlimeRancher
         {
             float time = Time.time;
             bool gust = course.IsTailwind(time);
-            float agitation = gust ? 1f : course.IsWarning(time) ? .5f : .18f;
+            bool warning = course.IsWarning(time);
+            if (warning && !warnedOfGust && windObserver != null && windObserver.isActiveAndEnabled)
+            {
+                GameManager.PlayWorldSound(GameSound.GustWarning,
+                    windObserver.FeetPosition - transform.right * 2.5f, .78f);
+                warnedOfGust = true;
+            }
+            else if (!warning)
+                warnedOfGust = false;
+            float agitation = gust ? 1f : warning ? .5f : .18f;
             AdvanceRotors(gust, Time.deltaTime);
             for (int i = 0; i < windsocks.Length; i++)
             {

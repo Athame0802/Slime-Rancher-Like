@@ -33,18 +33,17 @@ namespace SlimeRancher
         internal bool HasWindEcho => echoOwner != null;
         float EchoPower => HasWindEcho ? 0.60f * WorkRate(echoOwner) : 0f;
 
-        internal string OutingReport
+        internal void AddOutingReport(List<string> notes)
         {
-            get
+            var game = GameManager.Instance;
+            if (game == null || game.Outing == 0 || !HasWorker(SlimeKind.FurrowPencil)) return;
+            if (reportOuting != game.Outing || outingOutput.Count == 0)
             {
-                var game = GameManager.Instance;
-                if (game == null || game.Outing == 0 || !HasWorker(SlimeKind.FurrowPencil)) return "";
-                if (reportOuting != game.Outing || outingOutput.Count == 0) return "이번 외출 생산 0개";
-                var parts = new List<string>(outingOutput.Count);
-                foreach (var entry in outingOutput)
-                    parts.Add(ItemCatalog.DisplayName(entry.Key) + " " + entry.Value + "개");
-                return "이번 외출 생산 · " + string.Join(" · ", parts);
+                notes.Add("이번 외출 생산 0개");
+                return;
             }
+            foreach (var entry in outingOutput)
+                notes.Add($"이번 외출 생산 · {ItemCatalog.DisplayName(entry.Key)} {entry.Value}개");
         }
 
         bool HasWorker(SlimeKind species) => WorkerOf(species) != null;
@@ -227,6 +226,7 @@ namespace SlimeRancher
             int readyBatches = CanFitProduction ? ReadyBatches() : 1;
             double roomForLabor = Math.Max(0d, threshold * (double)readyBatches - labor);
             double nativeLabor = Math.Min(proposedLabor, Math.Min(frameBudget, roomForLabor));
+            if (nativeLabor > 0d) PlayWorkSound(now);
             double hammerLabor = 0d;
             if (proposedLabor > 0d)
             {
@@ -327,14 +327,25 @@ namespace SlimeRancher
             var output = Output;
             var product = new ItemStack(output, BatchOutputCount);
             int inputCount = BatchInputCount;
+            GameSound batchSound = kind switch
+            {
+                StationKind.Farm => GameSound.ProduceFarm,
+                StationKind.Quarry => GameSound.ProduceQuarry,
+                StationKind.Smelter => GameSound.ProduceSmelter,
+                StationKind.Laundry => GameSound.ProduceLaundry,
+                StationKind.Ranch => GameSound.ProduceRanch,
+                _ => GameSound.ProduceCraft,
+            };
             if (!CanFitProduction)
             {
                 ProduceUnit(input, inputCount, product, intoGlass: true);
+                GameManager.PlayWorldSound(batchSound, transform.position, .57f);
                 foreach (var worker in producingWorkers)
                     if (worker.Kind == SlimeKind.GlassFilm) { worker.FlashSkill(); break; }
                 return;
             }
             ProduceUnit(input, inputCount, product);
+            GameManager.PlayWorldSound(batchSound, transform.position, .57f);
             if (kind == StationKind.Quarry)
             {
                 foreach (var miner in producingWorkers)

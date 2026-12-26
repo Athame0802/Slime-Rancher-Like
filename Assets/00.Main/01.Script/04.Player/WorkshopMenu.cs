@@ -18,7 +18,7 @@ namespace SlimeRancher
         const float DetailX = 232f;
 
         static readonly string[] BuildingIcons =
-            { "BuildFarm", "BuildQuarry", "BuildSmelter", "BuildLaundry", "BuildSupply", "BuildStorage", "BuildShop", "BuildRanch", "BuildCrafting", "FactoryExpansion" };
+            { "BuildFarm", "BuildQuarry", "BuildSmelter", "BuildLaundry", "BuildSupply", "BuildStorage", "BuildShop", "BuildRanch", "BuildCrafting", "BuildManagement" };
         static readonly string[] BuildingInfo =
         {
             "과일, 채소, 생선, 버섯을 던져 심으면 마법 슬라임이 기른다.",
@@ -107,7 +107,7 @@ namespace SlimeRancher
                 choices[i] = cellFills[i].gameObject.AddComponent<Button>();
                 choices[i].targetGraphic = cellFills[i];
                 choices[i].colors = Tint();
-                choices[i].onClick.AddListener(() => Select(page * choices.Length + index));
+                choices[i].onClick.AddListener(() => Select(page * choices.Length + index, fromClick: true));
                 icons[i] = Box(cellFills[i].transform, "Icon", Vector2.one * 0.5f, Vector2.zero, new Vector2(70, 70));
                 badges[i] = UiShapes.Rounded(cellFills[i].transform, "Owned", new Vector2(0, -46), new Vector2(54, 22), UiPalette.MintDeep, 11);
                 Label(badges[i].transform, "Owned text", Vector2.zero, new Vector2(50, 18), 13, Color.white, true).text = "보유";
@@ -245,12 +245,12 @@ namespace SlimeRancher
             }
         }
 
-        string IconOf(int index) => IsShelfUpgrade(index) ? "Crate" : subject switch
+        string IconOf(int index) => IsShelfUpgrade(index) ? "OutputShelfExpansion" : subject switch
         {
             BuildSite => BuildingIcons[index],
             Shop => Shop.ProductIcon(index),
             WorkStation { Kind: StationKind.Crafting } => ItemIcon(CraftingRecipe.At(index).Output),
-            WorkStation { Kind: StationKind.Smelter } => index == 0 ? "BuildSmelter" :
+            WorkStation { Kind: StationKind.Smelter } => index == 0 ? "AutoSmelt" :
                 ItemIcon(new ItemStack(WorkStation.RefinedProduct(WorkStation.SmelterMaterials[index]), 1)),
             _ => ItemIcon(new ItemStack(WorkStation.QuarryMaterials[index], 1))
         };
@@ -317,8 +317,9 @@ namespace SlimeRancher
             }
         }
 
-        void Select(int index)
+        void Select(int index, bool fromClick = false)
         {
+            if (fromClick && index != selected) GameAudio.PlayUiSlot();
             selected = index;
             for (int i = 0; i < choices.Length; i++)
             {

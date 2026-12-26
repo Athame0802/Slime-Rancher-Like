@@ -32,6 +32,7 @@ namespace SlimeRancher
             turns = (turns + 1) % 4;
             targetAngle += 90f;
             SetAligned(false);
+            GameManager.PlayWorldSound(GameSound.Vane, swivel.position, .69f);
         }
 
         void Update()

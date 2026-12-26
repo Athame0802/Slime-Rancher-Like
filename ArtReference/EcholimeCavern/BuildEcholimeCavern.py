@@ -64,6 +64,9 @@ root['scale'] = '1 Blender unit = 1 metre'
 root['entry'] = 'D1 entrance faces south. The export origin is centered in the cave footprint.'
 root['geometry'] = 'Terrain_* meshes, including ceilings and cliff faces, are closed collision solids.'
 terrain = []
+portal_heads = {}
+PORTAL_JAMB_DEPTH = .62
+TUNNEL_CAP_INSET = .48
 
 
 def linear_rgb(hex_color):
@@ -196,6 +199,10 @@ class Portal:
     clearance: float = 3.6
 
 
+def portal_key(point):
+    return round(point.x, 4), round(point.y, 4)
+
+
 def wall_profile(point, outward, bottom, top, thickness, irregularity):
     span = top - bottom
     bulge = irregularity
@@ -208,7 +215,7 @@ def wall_profile(point, outward, bottom, top, thickness, irregularity):
     return section
 
 
-def wall_strip(name, a, b, outward, bottom, top, tones, irregularity=1.0):
+def wall_strip(name, a, b, outward, bottom, top, tones, irregularity=1.0, jambs=(False, False)):
     length = (b - a).length
     cuts = max(1, round(length / 2.5))
     sections = []
@@ -216,7 +223,10 @@ def wall_strip(name, a, b, outward, bottom, top, tones, irregularity=1.0):
     for i in range(cuts + 1):
         cut = a.lerp(b, i / cuts)
         variation = 0 if i in (0, cuts) else RNG.uniform(.55, 1.3) * irregularity
-        sections.append(wall_profile(cut, outward, bottom, top, 1.6, variation))
+        # Bevel the back of each jamb so it clears the connecting tunnel at a bend.
+        at_jamb = (i == 0 and jambs[0]) or (i == cuts and jambs[1])
+        thickness = PORTAL_JAMB_DEPTH if at_jamb else 1.6
+        sections.append(wall_profile(cut, outward, bottom, top, thickness, variation))
         if i == cuts:
             continue
         layers = list(tones)
@@ -271,42 +281,80 @@ def room(name, bounds, floor, ceiling, tone, strata, portals):
             center = (portal.center - start[axis]) / (end[axis] - start[axis])
             extent = portal.width / (end - start).length
             spans.append((center-extent, center+extent, portal.clearance))
+            portal_heads[portal_key(start.lerp(end, center))] = floor + portal.clearance
         cursor = 0.0
         for i, (low, high, clearance) in enumerate(sorted(spans)):
             assert cursor < low < high < 1, (name, side, spans)
-            wall_strip(f'{name}_{side}_{i}', start.lerp(end, cursor), start.lerp(end, low), outward, floor, ceiling, strata)
+            wall_strip(f'{name}_{side}_{i}', start.lerp(end, cursor), start.lerp(end, low), outward,
+                       floor, ceiling, strata, jambs=(i > 0, True))
             wall_strip(f'{name}_Lintel_{side}_{i}', start.lerp(end, low), start.lerp(end, high), outward,
                        floor + clearance + .14, ceiling, strata, .28)
             cursor = high
-        wall_strip(f'{name}_{side}_End', start.lerp(end, cursor), end, outward, floor, ceiling, strata)
+        wall_strip(f'{name}_{side}_End', start.lerp(end, cursor), end, outward,
+                   floor, ceiling, strata, jambs=(bool(spans), False))
 
 
 def stations(points, spacing=1.4):
-    """Quadratic corners with short intervals and straight portal approaches."""
+    """Sample straight legs with shared mitered cross sections at the bends."""
     controls = [Vector(p) for p in points]
-    result = [controls[0]]
-    def line_to(point):
-        previous = result[-1]
+    directions = [(b-a).xy.normalized() for a, b in zip(controls, controls[1:])]
+    normals = [Vector((-d.y, d.x)) for d in directions]
+    # The miter projects to unit width on both legs. Rotating a fixed-width
+    # section through a tight inside bend folds the wall and roof over themselves.
+    miters = [normals[0]]
+    miters.extend((a+b)/(1+a.dot(b)) for a,b in zip(normals,normals[1:]))
+    miters.append(normals[-1])
+    result = [(controls[0], miters[0])]
+
+    def add(point, leg):
+        start = controls[leg]
+        delta = controls[leg+1] - start
+        t = (point-start).dot(delta) / delta.length_squared
+        result.append((point, miters[leg].lerp(miters[leg+1], t)))
+
+    def line_to(point, leg):
+        previous = result[-1][0]
         steps = max(1, math.ceil((point - previous).length / spacing))
-        result.extend(previous.lerp(point, i/steps) for i in range(1, steps+1))
-    for a, b, c in zip(controls[:-2], controls[1:-1], controls[2:]):
+        for i in range(1, steps+1):
+            add(previous.lerp(point, i/steps), leg)
+
+    for leg, (a, b, c) in enumerate(zip(controls[:-2], controls[1:-1], controls[2:])):
         cut = min((b-a).length*.35, (c-b).length*.35, 1.85)
         before, after = b+(a-b).normalized()*cut, b+(c-b).normalized()*cut
-        line_to(before)
-        for i in range(1, 5):
-            t = i / 4
-            result.append(before.lerp(b, t).lerp(b.lerp(after, t), t))
-    line_to(controls[-1])
+        line_to(before, leg)
+        add(before.lerp(b, .5), leg)
+        add(b, leg)
+        add(b.lerp(after, .5), leg+1)
+        add(after, leg+1)
+    line_to(controls[-1], len(controls)-2)
     return result
+
+
+def recess_tunnel_caps(track, shells):
+    for endpoint, neighbor in ((0,1),(-1,-2)):
+        origin = track[endpoint][0].xy
+        if portal_key(origin) not in portal_heads:
+            continue
+        outward = (track[neighbor][0].xy-origin).normalized()
+        # Recess the caps and compress the nearby shell along the portal axis.
+        # Moving only the cap can pass the next wall section on a tight bend.
+        blend_depth = 1.0
+        for sections in shells:
+            for i, section in enumerate(sections):
+                recessed = []
+                for x,y,z in section:
+                    point = Vector((x,y))
+                    depth = (point-origin).dot(outward)
+                    remaining = max(0, 1-depth/blend_depth)
+                    recessed.append((*(point+outward*TUNNEL_CAP_INSET*remaining), z))
+                sections[i] = recessed
 
 
 def tunnel(name, points, width, top, tone, strata):
     track = stations(points)
     bases, sides, lids = [], [[], []], []
     data = []
-    for i, position in enumerate(track):
-        direction = track[min(i+1, len(track)-1)] - track[max(0, i-1)]
-        lateral = Vector((-direction.y, direction.x)).normalized()
+    for i, (position, lateral) in enumerate(track):
         p = position.xy
         height = position.z
         endpoint = min(i, len(track)-1-i)
@@ -316,14 +364,23 @@ def tunnel(name, points, width, top, tone, strata):
         data.append((position, lateral, span))
         left, right = p + lateral * span, p - lateral * span
         bases.append([(*left, height-.83), (*right, height-.83), (*right, height), (*left, height)])
-        for j, sign in enumerate((1, -1)):
-            sides[j].append(wall_profile(p+sign*lateral*span, sign*lateral, height, height+top, 1.23, irregular))
         high = height + top
-        lids.append([(*(left+lateral*.17), high-.035), (*p, high+.32), (*(right-lateral*.17), high-.035),
+        wall_top, roof_edge, roof_ridge = high, high-.035, high+.32
+        if endpoint == 0 and (head := portal_heads.get(portal_key(p))) is not None:
+            # Keep the reveal slightly wider than the tunnel and the tunnel
+            # ceiling above the lintel where their surfaces overlap.
+            span -= .018
+            left, right = p + lateral * span, p - lateral * span
+            high = head
+            wall_top, roof_edge, roof_ridge = head+.06, head+.02, head+.04
+        for j, sign in enumerate((1, -1)):
+            sides[j].append(wall_profile(p+sign*lateral*span, sign*lateral, height, wall_top, 1.23, irregular))
+        lids.append([(*(left+lateral*.17), roof_edge), (*p, roof_ridge), (*(right-lateral*.17), roof_edge),
                      (*(right-lateral*.17), high+1.03), (*(left+lateral*.17), high+1.03)])
+    recess_tunnel_caps(track, [*sides, lids])
     # Overlap each portal floor slightly below room grade, so the join has neither a falling gap nor coplanar faces.
     for endpoint, neighbor in ((0,1),(-1,-2)):
-        direction = (track[endpoint]-track[neighbor]).xy.normalized()*.17
+        direction = (track[endpoint][0]-track[neighbor][0]).xy.normalized()*.17
         end_section = [(x,y,z-.012) for x,y,z in bases[endpoint]]
         lip = [(x+direction.x,y+direction.y,z-.018) for x,y,z in end_section]
         bases[endpoint] = end_section
@@ -710,6 +767,14 @@ def jump_height(hertz, double):
 
 
 def verify():
+    for obj in terrain:
+        if not obj.name.startswith(('Terrain_TunnelWall_', 'Terrain_TunnelRoof_', 'Terrain_Path_')):
+            continue
+        solid, _ = mesh_bvh([obj])
+        faces = [set(polygon.vertices) for polygon in obj.data.polygons]
+        for a, b in solid.overlap(solid):
+            assert not faces[a].isdisjoint(faces[b]), ('self-intersecting tunnel mesh', obj.name, a, b)
+
     field, owners = mesh_bvh(terrain)
     floor_samples = 0
     routes = (entry,upper_in,lower_in,upper_out,lower_out,compass,door_approach,door_sill,vault_return)

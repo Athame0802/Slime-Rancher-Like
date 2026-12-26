@@ -179,7 +179,7 @@ namespace SlimeRancher
                 var dot = UiShapes.Shape(rim.transform,"Route badge",new(0,size*.5f),Vector2.one*diameter,UiShapes.Disc,Rim(slime));
                 UiShapes.Shape(dot.transform,"Route color",default,Vector2.one*(diameter-4),UiShapes.Disc,group.color);
             }
-            Click(rim,()=>Select(slime));
+            Click(rim,()=>Select(slime, fromClick: true));
             var events = rim.gameObject.AddComponent<EventTrigger>();
             Bind(events,EventTriggerType.BeginDrag,e =>
             {
@@ -227,8 +227,9 @@ namespace SlimeRancher
             });
         }
 
-        void Select(SlimeAgent slime)
+        void Select(SlimeAgent slime, bool fromClick = false)
         {
+            if (fromClick && selected != slime) GameAudio.PlayUiSlot();
             inspected = null;
             foodOpen = false;
             selected = slime;
@@ -270,6 +271,7 @@ namespace SlimeRancher
             var stock = plot.Stock;
             if (!routing)
             {
+                if (inspected != plot) GameAudio.PlayUiSlot();
                 inspected = plot;
                 selected = null;
                 foodOpen = false;
@@ -282,8 +284,15 @@ namespace SlimeRancher
                 notice.text = "강조된 건물 중에서 선택하세요.";
                 return;
             }
-            if (pickup == null) { pickup = stock; DrawDesk(); return; }
+            if (pickup == null)
+            {
+                GameAudio.PlayUiSlot();
+                pickup = stock;
+                DrawDesk();
+                return;
+            }
             if (!selected.AssignRoute(pickup,stock)) { notice.text = "운반지를 다시 선택하세요."; return; }
+            GameAudio.PlayUiSlot();
             Select(selected);
         }
     }

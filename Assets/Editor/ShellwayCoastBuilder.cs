@@ -41,6 +41,7 @@ public static class ShellwayCoastBuilder
         var beach = GameObject.Find("SR_Frontiers")?.transform.Find("Beach");
         if (beach == null) throw new InvalidOperationException("The Beach frontier is missing from Demo.");
         Build(beach);
+        SlimeRancher.EditorTools.FrontierRouteBuilder.Bake(beach.parent.parent);
         EditorSceneManager.SaveScene(scene);
     }
 
@@ -53,6 +54,7 @@ public static class ShellwayCoastBuilder
         if (beach == null) throw new InvalidOperationException("The Beach frontier is missing from Demo.");
         PositionBeach(beach);
         ShellwayApproachBuilder.AddCauseway(beach, PalettePath);
+        SlimeRancher.EditorTools.FrontierRouteBuilder.Bake(beach.parent.parent);
         EditorSceneManager.SaveScene(scene);
     }
 

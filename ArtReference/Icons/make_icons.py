@@ -6,76 +6,9 @@ The PNG counterparts under Assets/Runtime/Resources/WorkshopUI are loaded by Uni
 import argparse
 from pathlib import Path
 
-
-IVORY = "#fff9ee"
-INK = "#342446"
-GLINT = "#fffdfa"
-
-
-def oval(x, y, rx, ry):
-    return f"M {x-rx} {y} A {rx} {ry} 0 1 0 {x+rx} {y} A {rx} {ry} 0 1 0 {x-rx} {y} Z"
-
-
-def round_rect(x, y, w, h, r):
-    return (
-        f"M {x+r} {y} H {x+w-r} Q {x+w} {y} {x+w} {y+r} V {y+h-r} "
-        f"Q {x+w} {y+h} {x+w-r} {y+h} H {x+r} Q {x} {y+h} {x} {y+h-r} "
-        f"V {y+r} Q {x} {y} {x+r} {y} Z"
-    )
-
-
-def path(d, fill, stroke=None, width=1):
-    edge = (
-        f' stroke="{stroke}" stroke-width="{width}" stroke-linejoin="round" stroke-linecap="round"'
-        if stroke else ""
-    )
-    return f'<path d="{d}" fill="{fill}"{edge}/>'
-
-
-class Sticker:
-    def __init__(self, name):
-        self.name = name
-        self.rim = []
-        self.layers = []
-
-    def part(self, d, color, edge=INK, *, width=5, rim=True):
-        if rim:
-            self.rim.append(path(d, IVORY, IVORY, 20))
-        self.layers.append(path(d, color, edge, width))
-
-    def fill(self, d, color):
-        self.layers.append(path(d, color))
-
-    def line(self, d, color=INK, width=7):
-        self.layers.append(path(d, "none", color, width))
-
-    def dot(self, x, y, rx, ry, color):
-        self.fill(oval(x, y, rx, ry), color)
-
-    def sparkle(self, x, y, size, color=GLINT, rim=False):
-        r = size / 3
-        d = (
-            f"M {x} {y-size} Q {x+r} {y-r} {x+size} {y} Q {x+r} {y+r} {x} {y+size} "
-            f"Q {x-r} {y+r} {x-size} {y} Q {x-r} {y-r} {x} {y-size} Z"
-        )
-        if rim:
-            self.part(d, color, "#d38c36", width=4)
-        else:
-            self.fill(d, color)
-
-    def write(self, folder):
-        svg = (
-            '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">'
-            + '<g id="sticker-rim">' + "".join(self.rim) + "</g>"
-            + f'<g id="{self.name}">' + "".join(self.layers) + "</g></svg>\n"
-        )
-        (folder / f"{self.name}.svg").write_text(svg, encoding="utf-8")
-
-
-def eyes(icon, points, color=INK):
-    for x, y in points:
-        icon.dot(x, y, 7, 10, color)
-        icon.dot(x - 2, y - 3, 2, 2.7, GLINT)
+from moonmist_stickers import live_animals, moonmist_slimes, wetland_food
+from sticker import GLINT, INK, IVORY, Sticker, eyes, oval, round_rect
+from workshop_stickers import hardware, minerals as raw_materials, prepared_goods, workshop_symbols
 
 
 def slimes():
@@ -1055,6 +988,8 @@ def main():
     scope.add_argument("--echolime-only", action="store_true", help="Export the ten Echolime Cavern slime icons.")
     scope.add_argument("--echolime-food-only", action="store_true", help="Export the three Echolime Cavern food icons.")
     scope.add_argument("--passes-only", action="store_true", help="Export region passes and the factory expansion icon.")
+    scope.add_argument("--workshop-additions-only", action="store_true",
+                       help="Export the illustrated replacements and new workshop symbols.")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     if args.stats_only:
@@ -1068,8 +1003,11 @@ def main():
     elif args.passes_only:
         icons = passes_and_expansion()
     else:
-        icons = (*slimes(), *produce(), *echolime_food(), *minerals(), *linens(), *buildings(), *symbols(), *work_stats(),
-                 *passes_and_expansion())
+        additions = (*moonmist_slimes(), *wetland_food(), *live_animals(), *raw_materials(), *hardware(),
+                     *prepared_goods(), *workshop_symbols())
+        icons = additions if args.workshop_additions_only else (
+            *slimes(), *produce(), *echolime_food(), *minerals(), *linens(), *buildings(), *symbols(),
+            *work_stats(), *passes_and_expansion(), *additions)
     for icon in icons:
         icon.write(args.out)
     print(f"{len(icons)} SVGs written to {args.out}")

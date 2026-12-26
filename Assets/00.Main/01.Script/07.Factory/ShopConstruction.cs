@@ -23,18 +23,21 @@ namespace SlimeRancher
         [SerializeField] Vector2 guardOffset = new Vector2(3.05f, 1.96f);
         Transform worksite;
         ParticleSystem dust;
-        float elapsed;
+        float elapsed, finishTime;
 
         public bool IsBuilding { get; private set; }
+        internal float Progress => finishTime > 0f ? Mathf.Clamp01(elapsed / finishTime) : 0f;
 
         internal void Begin()
         {
             if (IsBuilding) return;
             IsBuilding = true;
             elapsed = 0f;
+            finishTime = 0f;
             MarkWorksite();
             foreach (var stage in stages)
             {
+                finishTime = Mathf.Max(finishTime, stage.start + stage.travel + SettleTime);
                 stage.position = stage.part.localPosition;
                 stage.rotation = stage.part.localRotation;
                 stage.scale = stage.part.localScale;
@@ -68,6 +71,7 @@ namespace SlimeRancher
                 if (age >= stage.travel + SettleTime)
                 {
                     Restore(stage);
+                    Land(stage);
                     stage.settled = true;
                     continue;
                 }
@@ -85,11 +89,7 @@ namespace SlimeRancher
                     continue;
                 }
 
-                if (!stage.landed)
-                {
-                    stage.landed = true;
-                    EmitDust(stage);
-                }
+                Land(stage);
 
                 float settle = Mathf.Clamp01((age - stage.travel) / SettleTime);
                 float rebound = Mathf.Sin(settle * Mathf.PI) * (1f - settle);
@@ -102,9 +102,14 @@ namespace SlimeRancher
             if (complete) Finish();
         }
 
-        void EmitDust(Stage stage)
+        void Land(Stage stage)
         {
-            ConstructionDust.Emit(dust, stage.part.parent.TransformPoint(stage.position), stage.dustRadius);
+            if (stage.landed) return;
+            stage.landed = true;
+            if (stage.dustRadius <= 0f) return;
+            Vector3 position = stage.part.parent.TransformPoint(stage.position);
+            ConstructionDust.Emit(dust, position, stage.dustRadius);
+            GameAudio.PlayConstructionImpact(position, Mathf.InverseLerp(.2f, 2.8f, stage.dustRadius));
         }
 
         void Finish()
@@ -113,6 +118,8 @@ namespace SlimeRancher
             foreach (var stage in stages) Restore(stage);
             Destroy(worksite.gameObject);
             if (dust != null) Destroy(dust.gameObject, ConstructionDust.Lifetime);
+            if (isActiveAndEnabled)
+                GameManager.PlayWorldSound(GameSound.ConstructionComplete, transform.position, .76f);
         }
 
         static void Restore(Stage stage)

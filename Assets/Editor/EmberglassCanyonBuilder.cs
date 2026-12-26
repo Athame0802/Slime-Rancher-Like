@@ -41,8 +41,9 @@ namespace SlimeRancher.EditorTools
             {
                 ApplyMaterials();
                 ReplaceLegacyRegion(ember);
-                canyon.position = Origin;
+                canyon.position = ember.TransformPoint(Origin);
             }
+            FrontierRouteBuilder.Bake(ember.parent.parent);
             EditorSceneManager.SaveScene(scene);
         }
 
@@ -68,6 +69,7 @@ namespace SlimeRancher.EditorTools
 
         internal static void Build(Transform ember)
         {
+            ember.localPosition = Vector3.right * FrontierRouteBuilder.EastMargin;
             ApplyMaterials();
             ReplaceLegacyRegion(ember);
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Model);
@@ -75,7 +77,7 @@ namespace SlimeRancher.EditorTools
             var oldCanyon = ember.Find(CanyonName);
             if (oldCanyon != null) Object.DestroyImmediate(oldCanyon.gameObject);
 
-            var canyon = Node(ember, CanyonName, Origin);
+            var canyon = Node(ember, CanyonName, ember.TransformPoint(Origin));
             var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab, canyon);
             var bounds = Node(canyon, "Canyon region", canyon.TransformPoint(new Vector3(55f, 2f, 0f)));
             var volume = bounds.gameObject.AddComponent<BoxCollider>();
@@ -114,7 +116,7 @@ namespace SlimeRancher.EditorTools
 
             if (ember.Find("Pass Gate") == null)
             {
-                var gate = Node(ember, "Pass Gate", GatePosition);
+                var gate = Node(ember, "Pass Gate", ember.TransformPoint(GatePosition));
                 gate.rotation = Quaternion.Euler(0f, 90f, 0f);
                 gate.gameObject.AddComponent<RegionGate>().destination = ZoneType.Ember;
             }

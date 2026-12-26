@@ -39,6 +39,7 @@ namespace SlimeRancher
 
         internal static MagicFarmVisuals Prefab => Resources.Load<GameObject>("Buildings/MagicFarm")?.GetComponent<MagicFarmVisuals>();
         internal bool IsBuilding => construction.IsBuilding;
+        internal float ConstructionProgress => construction.Progress;
         internal Vector3 LanternPosition => lampCenter.position;
         internal Transform StockAnchor => stockAnchor;
 

@@ -25,7 +25,12 @@ namespace SlimeRancher
             Pose();
         }
 
-        internal void Deploy() => deploying = !IsOpen;
+        internal void Deploy()
+        {
+            if (deploying || IsOpen) return;
+            deploying = true;
+            GameManager.PlayWorldSound(GameSound.Gate, deck.position, .66f);
+        }
 
         internal void Retire()
         {

@@ -101,7 +101,7 @@ namespace SlimeRancher
             foreach (SlimeKind kind in SlimeGuide.Entries.Keys)
             {
                 var tile = UiShapes.Rounded(entries, kind.ToString(), Vector2.zero, grid.cellSize, UiPalette.Beige, 18);
-                AddButton(tile).onClick.AddListener(() => Select(kind));
+                AddButton(tile).onClick.AddListener(() => Select(kind, fromClick: true));
                 Box(tile.transform, "Icon", Center, new Vector2(0, 9), new Vector2(55, 55), SlimeIcon(kind));
                 Label(tile.transform, "Name", new Vector2(0, -29), new Vector2(89, 23), 13, Ink, true).text = ItemCatalog.SlimeName(kind);
                 tiles.Add(kind, tile);
@@ -236,8 +236,9 @@ namespace SlimeRancher
                 Select(selected is SlimeKind last && tiles[last].gameObject.activeSelf ? last : kindToShow);
         }
 
-        void Select(SlimeKind kind)
+        void Select(SlimeKind kind, bool fromClick = false)
         {
+            if (fromClick && selected != kind) GameAudio.PlayUiSlot();
             if (selected is SlimeKind previous) tiles[previous].color = UiPalette.Beige;
             selected = kind;
             tiles[kind].color = UiPalette.YellowSoft;

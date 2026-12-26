@@ -116,29 +116,57 @@ namespace SlimeRancher
             Box(card,"Building",Mid,new(-162,35),new(60,60),inspected.Icon);
             var workers = new List<SlimeAgent>();
             var notes = new List<string>();
-            if (stock is WorkStation w)
+            if (stock != null && !stock.IsReady)
+            {
+                Text(card,"공사 중",32,46,280,19,true);
+                Text(card,$"진행 {stock.ConstructionProgress:0%}",32,14,280,16,true,Soft);
+            }
+            else if (stock is WorkStation w)
             {
                 var r = reports[w];
-                string output = w.Output == ItemId.None ? "생산품 미정" : ItemCatalog.DisplayName(w.Output);
-                if (w.Kind == StationKind.Ranch && w.Output != ItemId.None) output = "고기 합계";
-                Text(card,output+"  ·  "+r.state,32,48,285,18,true);
+                Text(card,w.ProductionJob,32,48,285,18,true);
                 Text(card,$"예상 {r.units:0.00}개/분   ·   최근 60초 {r.recent}개",32,16,285,16,true);
-                Text(card,$"진행 {w.ProductionProgress:P0}    작업량 {r.speed:0.##}/초    수령함 {w.Count}/{w.Capacity}",0,-36,378,16,true,Soft);
+                Text(card,$"{w.ProductionWork}   ·   {r.speed:0.##}/초",0,-16,378,16,true,Soft);
+                Text(card,$"재료 {w.MaterialCount}   ·   수령함 {w.Count}/{w.Capacity}   ·   입고 예약 {w.ReservedIncoming}개",0,-46,378,15,true,Soft);
                 for (int i=0;i<w.Assigned;i++) workers.Add(w.AssignedWorker(i));
+                notes.Add($"{r.state}  ·  {w.RequiredSkillName} 필요  ·  가동 {r.active}/{w.Assigned}마리");
+                if (w.Kind == StationKind.Farm)
+                {
+                    string balance = w.FarmBalance;
+                    notes.Add(balance.Length > 0 ? balance : "재배할 식량을 농장에 던지세요.");
+                }
+                else if (w.Kind == StationKind.Ranch) notes.Add(w.RanchStockSummary);
+                w.AddOutingReport(notes);
                 notes.AddRange(r.effects);
-                if (notes.Count==0) notes.Add("현재 적용 중인 추가 효과가 없습니다.");
-                notes.Add($"필요 능력  ·  {w.RequiredSkillName}     가동 {r.active}/{w.Assigned}마리");
-
+                notes.Add(w.Kind == StationKind.Quarry ? "일반 모드 · E 광종 선택" : "일반 모드 · E 작업장 설정");
             }
             else
             {
-                Text(card,stock == null ? "공장 작업 관리" : stock.IsReady ? "가동 중" : "공사 중",32,46,280,19,true);
+                Text(card,stock == null ? "공장 작업 관리" : "가동 중",32,46,280,19,true);
                 Text(card,"생산 기능 없음",32,14,280,16,true,Soft);
-                Text(card,stock == null ? $"관리 중인 슬라임 {roster.Count}마리" :
-                    $"보관 {stock.Count}/{stock.Capacity}    입고 예약 {stock.ReservedIncoming}개",0,-37,370,17,true);
-                if (stock is SupplyDepot depot && !depot.HasFood) notes.Add("배급할 식량이 없습니다.");
-                if (stock == null) notes.Add("건물과 슬라임을 선택해 작업을 관리합니다.");
+                if (stock == null)
+                {
+                    Text(card,$"관리 중인 슬라임 {roster.Count}마리",0,-37,370,17,true);
+                    notes.Add("일반 모드 · 관리 테이블을 조준하고 E 작업 관리");
+                }
+                else if (stock is Shop)
+                {
+                    ItemStack item = player.Inventory.SelectedItem;
+                    if (Shop.CanSell(item))
+                        Text(card,$"{ItemCatalog.DisplayName(item)} · 개당 {ItemCatalog.SalePrice(item.id)}코인",0,-37,370,17,true);
+                    else if (item.id == ItemId.Slime)
+                        notes.Add("슬라임을 놓아줄 바닥을 조준하세요.");
+                    notes.Add("일반 모드 · E 상점 열기");
+                }
+                else
+                    Text(card,$"보관 {stock.Count}/{stock.Capacity}    입고 예약 {stock.ReservedIncoming}개",0,-37,370,17,true);
+                if (stock is SupplyDepot depot)
+                {
+                    string food = depot.AvailableFoodSummary();
+                    notes.Add(food.Length > 0 ? "배급 가능 · " + food : "배급할 식량이 없습니다.");
+                }
             }
+            if (stock == null || stock.IsReady) notes.Add("작업 모드 · E 건물 관리");
             int incoming=0,outgoing=0;
             foreach (var s in roster)
             {
@@ -148,7 +176,9 @@ namespace SlimeRancher
                 else continue;
                 if (stock is not WorkStation) workers.Add(s);
             }
-            Text(page,(stock is WorkStation ? "배정 슬라임  " : "운반 슬라임  ")+workers.Count,297,23,160,18,true);
+            string workerCount = stock is WorkStation station
+                ? $"배정 슬라임  {workers.Count}/{station.WorkerCapacity}" : $"운반 슬라임  {workers.Count}";
+            Text(page,workerCount,310,23,185,18,true);
             Text(page,$"입고 {incoming}   ·   출고 {outgoing}",527,23,177,15,false,Soft);
             var strip = Tile(page,"Building workers",415,-29,414,61,Ivory,16);
             if (workers.Count==0) Text(strip.transform,"배정된 슬라임이 없습니다.",0,0,370,16,false,Soft);

@@ -40,6 +40,7 @@ namespace SlimeRancher
         readonly bool[] walkingToNextMiningSpot = new bool[5];
         readonly Vector3[] miningDeparture = new Vector3[5];
         readonly float[] miningUntil = new float[5];
+        float nextWorkSoundAt;
         double labor;
         bool buildFarm;
         MagicFarmVisuals farm;
@@ -59,6 +60,8 @@ namespace SlimeRancher
             StationKind.Crafting => crafting != null,
             _ => true
         });
+        internal override float ConstructionProgress => farm != null && farm.IsBuilding
+            ? farm.ConstructionProgress : base.ConstructionProgress;
         protected override float GatheringRadius => kind == StationKind.Smelter ? 3.45f : 4.05f;
         public Vector3 WorkFacing => farm != null ? farm.LanternPosition : ranch != null ? ranch.LanternPosition : transform.position;
         public WorkSkill RequiredSkill => kind switch
@@ -91,16 +94,32 @@ namespace SlimeRancher
             StationKind.Laundry => ItemId.Laundry, StationKind.Ranch => FirstAvailableMaterial, _ => ItemId.None
         };
         public override string StockName => NameOf(kind);
-        public string Status => kind switch
+        internal string ProductionJob
         {
-            StationKind.Farm => FirstMaterial == ItemId.None ? "재배할 식량 던지기" : $"{ItemCatalog.DisplayName(FirstMaterial)} 재배 {ProductionProgress:P0}\n{FarmBalance}",
-            StationKind.Quarry => ItemCatalog.DisplayName(Output) + $" {ProductionProgress:P0} · E 광종 선택",
-            StationKind.Smelter => Output == ItemId.None ? "제련 재료 대기" : $"{ItemCatalog.DisplayName(Output)} {ProductionProgress:P0}",
-            StationKind.Laundry => "빨랫감 " + CountOf(ItemId.Laundry),
-            StationKind.Ranch => $"동물 {ranchResidents}/{RanchCapacity} · 채소 {MaterialCount} · 고기 {Count}{(ranchResidents > 0 ? $" · {ItemCatalog.DisplayName(RanchAnimal)} 사육 {ProductionProgress:P0}" : "")}",
-            StationKind.Crafting => $"{ItemCatalog.DisplayName(Output)} · {CraftStatus}",
-            _ => ""
-        };
+            get
+            {
+                ItemId output = Output;
+                if (output == ItemId.None) return kind switch
+                {
+                    StationKind.Farm => "작물 대기",
+                    StationKind.Ranch => "동물 대기",
+                    _ => "제련 재료 대기"
+                };
+                string job = kind switch
+                {
+                    StationKind.Farm => $"{ItemCatalog.DisplayName(output)} 재배",
+                    StationKind.Quarry => $"{ItemCatalog.DisplayName(output)} 채광",
+                    StationKind.Smelter => $"{ItemCatalog.DisplayName(output)} 제련",
+                    StationKind.Laundry => "빨랫감 세탁",
+                    StationKind.Ranch => $"{ItemCatalog.DisplayName(RanchAnimal)} 사육",
+                    _ => $"{SelectedRecipe.Name} 제작"
+                };
+                return HasRecipe && (producingWorkers.Count > 0 || HasWindEcho) ? job : job + " 대기";
+            }
+        }
+
+        internal string ProductionWork => Output == ItemId.None ? "진행 0%" :
+            $"작업량 {labor:0.#}/{BatchLabor:0.#} ({ProductionProgress:0%})";
 
         public static string NameOf(StationKind type) => type switch
         {
@@ -424,6 +443,25 @@ namespace SlimeRancher
             if (kind != StationKind.Farm) UpdateVisuals();
             UpdateEchoVisual(now, seconds);
             if (farm != null) farm.UpdateMagic(workSlots, farmPowers, productivity, echoFigure, EchoPower, seconds);
+        }
+
+        void PlayWorkSound(float now)
+        {
+            if (now < nextWorkSoundAt) return;
+            var soundingWorkers = kind == StationKind.Quarry ? activeWorkers : producingWorkers;
+            if (soundingWorkers.Count == 0) return;
+
+            var (sound, interval) = kind switch
+            {
+                StationKind.Farm => (GameSound.WorkFarm, 1.85f),
+                StationKind.Quarry => (GameSound.WorkQuarry, 1.25f),
+                StationKind.Smelter => (GameSound.WorkSmelter, 2.25f),
+                StationKind.Laundry => (GameSound.WorkLaundry, 1.7f),
+                StationKind.Ranch => (GameSound.WorkRanch, 1.95f),
+                _ => (GameSound.WorkCraft, 1.55f),
+            };
+            nextWorkSoundAt = now + interval;
+            GameManager.PlayWorldSound(sound, soundingWorkers[0].PickupCenter, .50f);
         }
 
         bool ChangeMiningSpot(SlimeAgent worker, int slot)

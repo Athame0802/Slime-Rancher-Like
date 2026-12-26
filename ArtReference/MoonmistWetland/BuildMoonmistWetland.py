@@ -267,14 +267,29 @@ def shelter(name,x,z,h,width,depth):
             rod('stilt',(x+u*w*.84,z+v*d*.83,h),(x+u*w*.84,z+v*d*.83,h-1.9),.18,.21,'DeckDeep')
     for u in (-1,1):
         rod('eaves',(x+u*w*1.08,z-d*1.1,h+2.6),(x+u*w*1.08,z+d*1.1,h+2.6),.13,.13,'Copper',7)
+    # Share the ridge and tile edges, then close the roof with an underside and fascia.
+    profile=[(-1.11,2.59),(-.69,3.14),(0,3.88),(.69,3.14),(1.11,2.59)]
+    p=[(x+offset*w,z-d*1.11+i*depth*2.22/26,h+rise)
+       for i in range(14) for offset,rise in profile]
+    f,keys=[],[]
     for i in range(13):
-        za=z-d*1.11+i*depth*2.22/26; zb=za+depth*2.22/26
-        for u in (-1,1):
-            p=[(x,za,h+3.88),(x+u*w*.69,za,h+3.14),(x+u*w*1.11,za,h+2.59),
-               (x,zb,h+3.88),(x+u*w*.69,zb,h+3.14),(x+u*w*1.11,zb,h+2.59)]
-            f=[(0,1,4,3),(1,2,5,4)]
-            if u<0: f=[tuple(reversed(face)) for face in f]
-            mesh('roof tiles',p,f,[rng.choice(('Cypress','SlateBlue','Needles')),rng.choice(('SlateBlue','Violet','Needles'))])
+        for j in (1,0,2,3):
+            a=i*5+j
+            f.append((a,a+1,a+6,a+5))
+            keys.append(rng.choice(('Cypress','SlateBlue','Needles') if j in (1,2) else ('SlateBlue','Violet','Needles')))
+    count=len(p)
+    p.extend((px,pz,ph-.09) for px,pz,ph in p[:count])
+    f.extend(tuple(index+count for index in reversed(face)) for face in f[:])
+    keys.extend(keys[:])
+    last_row=count-5
+    rim=list(range(5))
+    rim.extend(range(9,count,5))
+    rim.extend(range(count-2,last_row-1,-1))
+    rim.extend(range(last_row-5,0,-5))
+    for a,b in zip(rim,rim[1:]+rim[:1]):
+        f.append((b,a,a+count,b+count))
+        keys.append('SlateEdge')
+    mesh('roof tiles',p,f,keys)
     rod('roof ridge',(x,z-d*1.15,h+3.87),(x,z+d*1.15,h+3.87),.127,.135,'Copper',8)
     for u in (-1,1):
         box('bench',x+u*w*.64,z+.17,h+.32,.80,depth*.66,.16,'DeckPale')

@@ -10,6 +10,7 @@ namespace SlimeRancher
         readonly ItemId[] ranchAnimals = new ItemId[RanchCapacity];
         int ranchTurn;
         ItemId RanchAnimal => ranchAnimals[ranchTurn];
+        internal string RanchStockSummary => $"동물 {ranchResidents}/{RanchCapacity} · 채소 {MaterialCount} · 고기 {Count}";
 
         void AdvanceRanchTurn()
         {

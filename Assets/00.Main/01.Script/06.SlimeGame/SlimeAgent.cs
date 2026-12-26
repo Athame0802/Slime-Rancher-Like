@@ -74,6 +74,8 @@ namespace SlimeRancher
         Vector3 wobble, wobbleVelocity, lastSlide, splatNormal = Vector3.up, contactNormal = Vector3.up;
         float splatStrength, splatTime = -10f, stuckFor, slipUntil;
         Vector3 slipDirection;
+        Collider lastWallCollider;
+        float lastWallContactAt, nextWallSoundAt, nextSlimeCallAt, soundVariation;
         int bounces;
         int routeIndex;
         bool wantsMove, hasRouteGoal, moveAside, triedDetour, replanForStall;
@@ -175,7 +177,15 @@ namespace SlimeRancher
             if (hunger >= 100f) fullUntil = Time.time + fullRestSeconds;
         }
 
-        void OnEnable() => fullnessDepleted = hunger <= 0f;
+        void OnEnable()
+        {
+            fullnessDepleted = hunger <= 0f;
+            uint soundSeed = unchecked((uint)GetInstanceID() * 2654435761u);
+            soundVariation = (soundSeed >> 24) / 255f;
+            nextSlimeCallAt = Time.time + Mathf.Lerp(2f, 10f, soundVariation);
+            lastWallCollider = null;
+            nextWallSoundAt = 0f;
+        }
 
         bool wildSleeping;
         Animator sleepingAnimator;
@@ -309,6 +319,7 @@ namespace SlimeRancher
                 cargoVisual = null;
                 return true;
             }
+            int offered = cargo.count;
             if (cargoDestination.TryStore(cargo)) cargo.count = 0;
             else
             {
@@ -316,6 +327,8 @@ namespace SlimeRancher
                 unit.count = 1;
                 while (cargo.count > 0 && cargoDestination.TryStore(unit)) cargo.count--;
             }
+            if (cargo.count < offered && cargoDestination is not Shop)
+                GameManager.PlayWorldSound(GameSound.Deposit, cargoDestination.transform.position, .51f);
             if (cargo.count < before && cargoDestination is WorkStation station)
                 station.NoteRouteDelivery(cargo.id);
             if (cargo.count > 0 && cargoDestination is WorkStation { Kind: StationKind.Crafting } crafting &&
@@ -540,6 +553,8 @@ namespace SlimeRancher
             if (!airborneLaunch) FaceDirection(food.PickupCenter - PickupCenter, true);
             rig.Play(SlimeMotion.Eat, true);
             body.SetExpression(SlimeExpression.Chewing);
+            GameManager.Instance?.PlaySoundAt(GameSound.SlimeEat, PickupCenter,
+                kind == SlimeKind.Rock ? .89f : 1.04f);
             return true;
         }
 
@@ -715,6 +730,12 @@ namespace SlimeRancher
             else MoveOnGround(dt);
             // A collision during Move can deposit this slime in a chest.
             if (!isActiveAndEnabled) return;
+            if (!IsEating && !airborneLaunch && motor.isGrounded && now >= nextSlimeCallAt)
+            {
+                nextSlimeCallAt = now + Mathf.Lerp(11f, 23f, soundVariation);
+                float callPitch = Mathf.Lerp(.97f, 1.19f, soundVariation);
+                GameManager.Instance?.PlaySoundAt(GameSound.SlimeVoice, PickupCenter, callPitch, .55f);
+            }
             if (!IsEating && now >= fullUntil)
             {
                 // Productive seconds are already billed by WorkStation.
@@ -839,7 +860,8 @@ namespace SlimeRancher
             bool waiting = passing ? step == Vector3.zero : wantsMove && route.Count == 0;
             slideVelocity = IsEating || seated || waiting
                 ? Vector3.zero : Vector3.MoveTowards(slideVelocity, step / dt, Acceleration * dt);
-            if (motor.isGrounded && velocity.y < 0f) velocity.y = -1f;
+            bool wasGrounded = motor.isGrounded;
+            if (wasGrounded && velocity.y < 0f) velocity.y = -1f;
             velocity += Physics.gravity * dt;
             Vector3 previousPosition = transform.position;
             // Jelly on jelly doesn't hold: slide straight off another slime instead of stacking up.
@@ -847,6 +869,8 @@ namespace SlimeRancher
             motor.Move((slideVelocity + slip + Vector3.up * velocity.y) * dt);
             float travelled = motor.isGrounded
                 ? Vector3.ProjectOnPlane(transform.position - previousPosition, Vector3.up).magnitude : 0f;
+            if (!wasGrounded && motor.isGrounded && isActiveAndEnabled && velocity.y < -1.4f)
+                PlayJellyImpact(GameSound.SlimeHop, PickupCenter, -velocity.y);
             groundTravelSpeed = travelled / dt;
             hauling = IsCarrying && CanPerformWork && wantsMove && step != Vector3.zero &&
                 (!passing || !moveAside) && travelled > .001f;
@@ -1274,6 +1298,8 @@ namespace SlimeRancher
             }
             float fall = -before.y;
             Splat(Vector3.up, fall);
+            if (fall > 1.4f && isActiveAndEnabled)
+                PlayJellyImpact(GameSound.SlimeHop, PickupCenter, fall);
             if (fall > 4.2f && bounces < 2)
             {
                 // A hard landing squashes flat and bounces back up a little.
@@ -1573,7 +1599,32 @@ namespace SlimeRancher
                 slipUntil = Time.time + 0.3f;
             }
             if (IsLaunched && hit.collider.GetComponentInParent<StockPoint>() is StorageChest chest && chest.TryReceive(this)) return;
+            if (Mathf.Abs(hit.normal.y) < .42f && hit.collider is not CharacterController)
+                PlayWallContact(hit);
             if (hit.collider.TryGetComponent(out FoodItem carrot)) carrot.TryFeed(this);
+        }
+
+        void PlayWallContact(ControllerColliderHit hit)
+        {
+            float now = Time.time;
+            bool firstContact = hit.collider != lastWallCollider || now - lastWallContactAt > .14f;
+            lastWallCollider = hit.collider;
+            lastWallContactAt = now;
+            if (!firstContact || now < nextWallSoundAt) return;
+
+            Vector3 motion = SlimeNavigation.Flat(IsLaunched ? velocity : slideVelocity);
+            float speed = -Vector3.Dot(motion, hit.normal);
+            if (speed < .6f) return;
+            nextWallSoundAt = now + .22f;
+            PlayJellyImpact(GameSound.SlimeWall, hit.point, speed);
+        }
+
+        void PlayJellyImpact(GameSound sound, Vector3 position, float speed)
+        {
+            float impactPitch = Mathf.Lerp(.94f, 1.11f, soundVariation);
+            if (kind == SlimeKind.Rock) impactPitch *= .91f;
+            float volume = Mathf.Lerp(.43f, .86f, Mathf.InverseLerp(.6f, 8f, speed));
+            GameManager.Instance?.PlaySoundAt(sound, position, impactPitch, volume);
         }
 
         internal static bool HasSpawnClearance(SlimeAgent prefab, Vector3 position)

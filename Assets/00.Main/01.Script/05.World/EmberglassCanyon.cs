@@ -13,6 +13,7 @@ namespace SlimeRancher
             public ParticleSystem plume;
             public float offset;
             [NonSerialized] public int lastHit = int.MinValue;
+            [NonSerialized] public int lastWarning = int.MinValue;
             [NonSerialized] public int lastVisual = -1;
         }
 
@@ -100,6 +101,11 @@ namespace SlimeRancher
                 if (shown == 2 && vent.plume.isPlaying) vent.plume.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             }
             int cycle = Mathf.FloorToInt((now - started + vent.offset) / VentCycle);
+            if (phase is >= 2f and < 3f && vent.lastWarning != cycle && contact.sqrMagnitude < 18f * 18f)
+            {
+                vent.lastWarning = cycle;
+                GameManager.PlayWorldSound(GameSound.VentWarning, vent.opening.position, .85f);
+            }
             if (visual != 1 || vent.lastHit == cycle || Mathf.Abs(contact.y) > 1.15f ||
                 SlimeNavigation.Flat(contact).sqrMagnitude >= EmberglassCrater.HazardRadius * EmberglassCrater.HazardRadius) return;
             vent.lastHit = cycle;
@@ -154,11 +160,16 @@ namespace SlimeRancher
             }
             if (action != EmberglassControl.Action.Lever)
             {
-                valves[(int)action] = true;
+                int index = (int)action;
+                valves[index] = true;
+                GameManager.PlayWorldSound(GameSound.Valve, valveWheels[index].position, .72f);
                 return;
             }
             summoning = opened = true;
+            GameManager.PlayWorldSound(GameSound.Lever, leverHandle.position, .76f);
             foreach (var barrier in heatBarriers) barrier.SetActive(false);
+            if (heatBarriers.Length > 0)
+                GameManager.PlayWorldSound(GameSound.Gate, heatBarriers[0].transform.position, .62f);
         }
 
         void AnimateHardware(float seconds)

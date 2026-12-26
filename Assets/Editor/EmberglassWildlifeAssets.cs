@@ -14,6 +14,7 @@ namespace SlimeRancher.EditorTools
         // Unity uses the file name as the main material's name on reimport.
         const string Palette = Art + "EmberglassWildlife_Jelly.mat";
         const string Definition = Art + "Emberglass Wildlife Palette.json";
+        internal const string FoodSurfaces = Art + "FoodSurfaces/";
         const string SlimeVisuals = "Assets/00.Main/04.Prefab/EmberglassWildlife";
         const string WorkshopKit = "Assets/00.Main/02.Art/Models/Resources/WorkshopKit/";
         const string SmokeMaterialName = "Emberglass chimney vapour";
@@ -26,7 +27,7 @@ namespace SlimeRancher.EditorTools
 
         [Serializable] sealed class Style
         {
-            public string name;
+            public string name, texture;
             public float opacity, emission;
             public bool foodOnly;
         }
@@ -65,6 +66,17 @@ namespace SlimeRancher.EditorTools
             {
                 var material = materials[style.name];
                 if (style.opacity is > 0f and < 1f) SetTransparent(material, style.opacity);
+                if (!string.IsNullOrEmpty(style.texture))
+                {
+                    var albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(FoodSurfaces + style.texture + ".png");
+                    var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(FoodSurfaces + style.texture + "_Normal.png");
+                    if (albedo == null || normal == null)
+                        throw new InvalidOperationException("Missing Emberglass food texture pair " + style.texture);
+                    material.SetTexture("_BaseMap", albedo);
+                    material.SetTexture("_BumpMap", normal);
+                    material.SetFloat("_BumpScale", .45f);
+                    material.EnableKeyword("_NORMALMAP");
+                }
                 if (style.emission > 0f)
                 {
                     var glow = material.GetColor("_BaseColor") * style.emission;

@@ -107,10 +107,6 @@ namespace SlimeRancher
                     case "Paving seam":
                         ReplaceAt(part, "PavingInsert", part.localScale);
                         break;
-                    case "Cliff north":
-                    case "Cliff south":
-                        ReplaceCliff(part);
-                        break;
                     case "Shell":
                         ReplaceAt(part, "Shell", Vector3.Scale(part.localScale, new Vector3(1.65f, 2.8f, 1.62f)));
                         break;
@@ -180,22 +176,6 @@ namespace SlimeRancher
             if (instance == null) return;
             instance.localScale = scale;
             foreach (var renderer in old) renderer.enabled = false;
-        }
-
-        static void ReplaceCliff(Transform part)
-        {
-            float length = part.localScale.z;
-            int blocks = Mathf.CeilToInt(length / 4.2f);
-            for (int i = 0; i < blocks; i++)
-            {
-                var point = part.localPosition + Vector3.forward * ((i + 0.5f) * length / blocks - length * 0.5f);
-                var section = Place("CliffFace", part.parent, point);
-                if (section == null) return;
-                section.localScale = new Vector3(part.localScale.x * 1.4f, part.localScale.y * (0.92f + 0.08f * (i % 3)),
-                    length / blocks * 1.24f);
-                if (i % 2 == 0) section.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            }
-            Hide(part);
         }
 
         internal static void ReplaceWall(Transform part)

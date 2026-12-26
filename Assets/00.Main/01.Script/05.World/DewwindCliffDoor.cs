@@ -36,7 +36,12 @@ namespace SlimeRancher
 
         void OnDestroy() => sunbeam?.Dispose();
 
-        internal void Open() => opening = true;
+        internal void Open()
+        {
+            if (opening) return;
+            opening = true;
+            GameManager.PlayWorldSound(GameSound.Gate, handle.position, .70f);
+        }
 
         internal bool TryClose()
         {

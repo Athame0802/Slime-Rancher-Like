@@ -20,6 +20,7 @@ namespace SlimeRancher
             bool entranceLocked = !player.HasDoubleJump;
             if (entranceLock != null && entranceLock.enabled != entranceLocked)
                 entranceLock.enabled = entranceLocked;
+            if (player.IsRecovering) return;
             Vector3 feet = cliffLip.InverseTransformPoint(player.FeetPosition);
             if (player.InDewwind)
             {

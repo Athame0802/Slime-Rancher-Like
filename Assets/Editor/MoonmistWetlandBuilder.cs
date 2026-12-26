@@ -25,6 +25,7 @@ namespace SlimeRancher.EditorTools
             var scene = SceneManager.GetActiveScene().path == Demo ? SceneManager.GetActiveScene() : EditorSceneManager.OpenScene(Demo);
             var frontiers = GameObject.Find("SR_Frontiers")?.transform;
             BuildOnFactoryLayout(frontiers, GameObject.Find("SR_Zone_Factory").GetComponent<Zone>());
+            FrontierRouteBuilder.Bake(frontiers.parent);
             EditorSceneManager.SaveScene(scene);
         }
 
@@ -137,6 +138,7 @@ namespace SlimeRancher.EditorTools
                 AddHabitats(clean, model.transform, markers);
                 var prior = frontiers.Find(Root);
                 if (prior != null) Object.DestroyImmediate(prior.gameObject);
+                clean.position += Vector3.back * FrontierRouteBuilder.SouthMargin;
                 clean.name = Root;
             }
             catch
@@ -151,8 +153,9 @@ namespace SlimeRancher.EditorTools
 
         static void AddApproach(Transform root, Vector3 end, Vector3 forward, GameObject model)
         {
-            var worldGround = GameObject.Find("SR_Ground").GetComponent<Collider>().bounds;
-            Vector3 start = new Vector3(28f, worldGround.max.y - .035f, worldGround.min.z + 1.85f);
+            var ground = root.parent.parent.Find("SR_Ground").GetComponent<BoxCollider>();
+            Vector3 edge = ground.transform.TransformPoint(ground.center + new Vector3(0f, ground.size.y * .5f, -ground.size.z * .5f));
+            Vector3 start = new Vector3(28f, edge.y - .035f, edge.z + 1.85f);
             var approach = Node(root, "Wetland approach boardwalk", start);
             approach.rotation = Quaternion.identity;
             var vertices = new List<Vector3>();

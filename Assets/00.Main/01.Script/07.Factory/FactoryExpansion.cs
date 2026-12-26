@@ -20,7 +20,7 @@ namespace SlimeRancher
             {
                 WorkStation station => "Build" + station.Kind,
                 SupplyDepot => "BuildSupply", StorageChest => "BuildStorage", Shop => "BuildShop",
-                _ => Table != null ? "FactoryExpansion" : "Hammer"
+                _ => Table != null ? "BuildManagement" : "Hammer"
             };
         }
 

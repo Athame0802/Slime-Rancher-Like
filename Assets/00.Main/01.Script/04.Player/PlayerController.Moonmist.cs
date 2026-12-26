@@ -70,6 +70,7 @@ namespace SlimeRancher
         {
             if (HasMistLantern) return false;
             HasMistLantern = true;
+            GameManager.Instance?.Audio.Play(GameSound.SkillLearned, .77f);
             Tutorials.Begin(TutorialId.MistLantern, "작은 등대", "Q",
                 "가까운 바닥을 겨누고 Q를 눌러\n돌아올 자리에 등대를 놓으세요.", 1f);
             return true;

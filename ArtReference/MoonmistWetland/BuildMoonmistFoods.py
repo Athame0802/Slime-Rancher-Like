@@ -7,7 +7,7 @@ exec(compile(preamble,__file__,"exec"))
 import bpy
 from mathutils import Vector
 
-ICON=ROOT/'Assets/Runtime/Resources/WorkshopUI'
+MODEL_PREVIEWS=SRC/'ModelPreviews'
 def join(label, recipe): return bundle(label, recipe)
 def cap_cut(part,a,b,r):
     tool=rod('Lotus hollow cutter',a,b,r,r,'LotusHole',12,True)
@@ -131,6 +131,7 @@ scene.world=bpy.data.worlds.new('Moonmist food studio')
 scene.world.color=(.24,.25,.25)
 bpy.data.libraries.write(str(SRC/'MoonmistFoods.blend'),{scene},fake_user=True,compress=True)
 # Render each model on a transparent background from the stock/inventory viewing angle.
+MODEL_PREVIEWS.mkdir(exist_ok=True)
 bpy.ops.object.camera_add(location=(1.5,-2.65,2.21))
 camera=bpy.context.object
 camera.data.type='ORTHO'
@@ -154,9 +155,9 @@ for name in ('LanternLotus','ReedDuckMeat','MoonScaleCrucian'):
     saved=obj.location.copy()
     obj.location=(0,0,0)
     camera.rotation_euler=(xyz((0,0,.135))-camera.location).to_track_quat('-Z','Y').to_euler()
-    scene.render.filepath=str(ICON/(name+'.png'))
+    scene.render.filepath=str(MODEL_PREVIEWS/(name+'.png'))
     bpy.ops.render.render(write_still=True)
     obj.location=saved
 for candidate in scene.objects:
     candidate.hide_render=False
-print('Exported three harvest items, live reed duck, lotus substrate, fish basin, and three UI renders.')
+print('Exported three harvest items, live reed duck, lotus substrate, fish basin, and three model previews.')

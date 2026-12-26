@@ -178,6 +178,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "RootRind",
       "foodOnly": true
     },
     {
@@ -187,6 +188,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "RootRind",
       "foodOnly": true
     },
     {
@@ -196,6 +198,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "RootRind",
       "foodOnly": true
     },
     {
@@ -205,6 +208,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "RootLeaf",
       "foodOnly": true
     },
     {
@@ -214,6 +218,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "RootLeaf",
       "foodOnly": true
     },
     {
@@ -223,6 +228,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0.18,
+      "texture": "RootRind",
       "foodOnly": true
     },
     {
@@ -232,6 +238,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "QuailMeat",
       "foodOnly": true
     },
     {
@@ -241,6 +248,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "QuailMeat",
       "foodOnly": true
     },
     {
@@ -250,6 +258,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "QuailMeat",
       "foodOnly": true
     },
     {
@@ -259,6 +268,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "QuailSkin",
       "foodOnly": true
     },
     {
@@ -268,6 +278,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "QuailSkin",
       "foodOnly": true
     },
     {
@@ -277,6 +288,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "MushroomStem",
       "foodOnly": true
     },
     {
@@ -286,6 +298,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "MushroomStem",
       "foodOnly": true
     },
     {
@@ -295,6 +308,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "MushroomStem",
       "foodOnly": true
     },
     {
@@ -304,6 +318,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "MushroomCap",
       "foodOnly": true
     },
     {
@@ -313,6 +328,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "MushroomCap",
       "foodOnly": true
     },
     {
@@ -322,6 +338,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "MushroomCap",
       "foodOnly": true
     },
     {
@@ -331,6 +348,7 @@
       "metallic": 0,
       "opacity": 1,
       "emission": 0,
+      "texture": "MushroomCap",
       "foodOnly": true
     }
   ],

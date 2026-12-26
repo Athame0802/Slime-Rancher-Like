@@ -50,6 +50,7 @@ namespace SlimeRancher.EditorTools
             carrots.AddComponent<CarrotFactory>().area = foodArea;
             BuildFactory(Node(ranch, "SR_Factory", Vector3.zero).transform);
             BuildFrontiers(ranch);
+            FrontierRouteBuilder.Bake(ranch);
             BuildPlayer(ranch);
             new GameObject("SR_GameManager").AddComponent<GameManager>();
             EditorSceneManager.MarkSceneDirty(scene);

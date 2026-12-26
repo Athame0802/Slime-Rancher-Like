@@ -78,6 +78,7 @@ namespace SlimeRancher
         {
             if ((uint)index >= alignment.Length || !CanUseValve(now)) return;
             alignment[index] = (alignment[index] + 1) % 4;
+            GameManager.PlayWorldSound(GameSound.Valve, valveHandles[index].position, .72f);
         }
 
         internal void PullLever(float now)
@@ -85,6 +86,8 @@ namespace SlimeRancher
             if (!CanUseLever(now)) return;
             unfold = true;
             summoning = true;
+            GameManager.PlayWorldSound(GameSound.Lever, leverHandle.position, .76f);
+            GameManager.PlayWorldSound(GameSound.Gate, bridge.position, .66f);
         }
 
         internal void Bond(PlayerController player)
@@ -126,11 +129,10 @@ namespace SlimeRancher
                 coastal.z is >= -36f and <= 19f;
         }
 
-        internal bool TryGetFloodRestart(Vector3 feet, float now, out Vector3? dryGround)
+        internal bool TryGetCoastalRecovery(Vector3 feet, out Vector3? dryGround)
         {
             dryGround = null;
-            float height = WaterHeight(now);
-            if (height <= Low + .04f || feet.y > height - .06f || !IsCoastalWater(feet)) return false;
+            if (!IsCoastalWater(feet)) return false;
             if (floodRestart != null && TryDryGround(floodRestart.position, out var entry))
             {
                 dryGround = entry;

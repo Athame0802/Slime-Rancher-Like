@@ -14,7 +14,7 @@ namespace SlimeRancher.EditorTools
         void OnPreprocessTexture()
         {
             var texture = (TextureImporter)assetImporter;
-            if (assetPath.StartsWith(Surfaces))
+            if (assetPath.StartsWith(Surfaces) || assetPath.StartsWith(EmberglassWildlifeAssets.FoodSurfaces))
             {
                 texture.npotScale = TextureImporterNPOTScale.None;
                 texture.wrapMode = TextureWrapMode.Repeat;

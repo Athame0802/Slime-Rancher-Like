@@ -59,7 +59,7 @@ namespace SlimeRancher
                 if (clearSky != null) RenderSettings.skybox = clearSky;
             }
             else RenderSettings.skybox = ranchSky;
-            player.SetMeadowCourse(visiting ? course : null, arrival);
+            player.SetMeadowCourse(visiting ? course : null, arrival, this);
         }
 
         internal void SetVane(int index, bool aligned)
@@ -73,6 +73,8 @@ namespace SlimeRancher
         internal void PullWindmillLever()
         {
             if (!CanPullWindmillLever) return;
+            var mechanism = legendDoor != null ? legendDoor.transform : bridge != null ? bridge.transform : transform;
+            GameManager.PlayWorldSound(GameSound.Lever, mechanism.position, .76f);
             if (legendDoor != null) legendDoor.Open();
             else bridge?.Deploy();
             openingReward = true;

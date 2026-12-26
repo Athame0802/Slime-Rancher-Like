@@ -71,7 +71,6 @@ namespace SlimeRancher
         internal ItemId First => goods.Count == 0 ? ItemId.None : goods[0].item.id;
         internal ItemId FirstAvailable => goods.Find(unit => !Reserved(unit))?.item.id ?? ItemId.None;
         internal bool IsStreaming => streaming;
-        internal bool IsPlanted => plants != null;
         internal Vector3 Position => display.position;
         internal bool HasDisplay => display != null;
 
@@ -405,7 +404,9 @@ namespace SlimeRancher
             {
                 streaming = false;
                 pausedAfterSpit = true;
+                GameManager.Instance?.Audio.Play(GameSound.Reject, .58f);
             }
+            if (collected) GameManager.Instance?.Audio.Play(GameSound.ItemPickup, .42f);
             return collected;
         }
 

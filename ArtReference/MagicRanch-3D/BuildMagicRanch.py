@@ -1,7 +1,7 @@
-"""Build editable ranch and prop scenes, a Unity FBX, and the construction icon.
+"""Build editable ranch and prop scenes and a Unity FBX.
 
 Run from Blender in background mode with --python pointing to this file.
-Pass -- --render to render the previews and transparent icon as well.
+Pass -- --render to render the previews, including a transparent building view.
 """
 
 import json
@@ -19,7 +19,6 @@ HERE = Path(__file__).resolve().parent
 MODELS = HERE / "Models"
 GAME = HERE.parents[1] / "Assets"
 UNITY = GAME / "00.Main/02.Art/Models/MagicRanch"
-UI = GAME / "Runtime/Resources/WorkshopUI"
 TAU = math.tau
 
 PALETTE = {
@@ -619,7 +618,9 @@ def main():
         icon=bpy.data.scenes.new("Transparent construction icon")
         icon.collection.children.link(assembly.users_collection[0])
         setup_studio(icon,(0,-.30,.43),(4.3,-8.4,8.2),7.65,True)
-        render(icon,UI / "BuildRanch.png",320,320)
+        destination = MODELS / "ModelPreviews"
+        destination.mkdir(exist_ok=True)
+        render(icon,destination / "BuildRanch.png",320,320)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ namespace SlimeRancher
         static readonly int[] StaminaPrices = { 115, 165, 225 };
         static readonly ZoneType[] PassZones = { ZoneType.Beach, ZoneType.Ember, ZoneType.Echolime, ZoneType.Wetland };
         static readonly string[] ProductIcons =
-            { "Heart", "Energy", "Jump", "PassShellway", "PassEmberglass", "PassEcholime", "Laundry", "Crate", "PassWetland" };
+            { "Heart", "Energy", "Jump", "PassShellway", "PassEmberglass", "PassEcholime", "Laundry", "InventoryExpansion", "PassWetland" };
 
         internal const int LaundryOffer = 6;
         internal const int InventoryOffer = 7;
@@ -69,6 +69,8 @@ namespace SlimeRancher
 
         public static Shop Prefab => Resources.Load<GameObject>("Buildings/WorkshopShop")?.GetComponent<Shop>();
         public override bool IsReady => base.IsReady && (construction == null || !construction.IsBuilding);
+        internal override float ConstructionProgress => construction != null && construction.IsBuilding
+            ? construction.Progress : base.ConstructionProgress;
 
         ShopConstruction construction;
         ShopIntake intake;
@@ -119,6 +121,7 @@ namespace SlimeRancher
             if (!CanStore(item) || GameManager.Instance == null) return false;
             int payment = ItemCatalog.SalePrice(item.id) * item.count;
             GameManager.AddMoney(payment);
+            GameManager.PlayWorldSound(GameSound.Sale, transform.position, .78f);
 
             return true;
         }

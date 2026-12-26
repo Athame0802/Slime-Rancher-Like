@@ -27,11 +27,6 @@ namespace SlimeRancher
                 {
                     if (marker.name == "Bond_CompassFlower")
                         EcholimeHabitats.CreateCompassNook(transform.parent.Find("Cave habitats"), marker);
-                    if (marker.name != "Entry_AbandonedHaulway") continue;
-                    var gate = new GameObject("Haulway gate");
-                    gate.transform.SetParent(transform.parent, false);
-                    gate.transform.position = marker.position - transform.parent.forward * .9f;
-                    gate.AddComponent<RegionGate>().destination = ZoneType.Echolime;
                 }
             }
             if (zoneType != ZoneType.Grassland) return;

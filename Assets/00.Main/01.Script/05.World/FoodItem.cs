@@ -15,6 +15,7 @@ namespace SlimeRancher
         const float CarrotExtractionSeconds = 0.12f;
         internal enum Attachment { Soil, Branch, Stump }
         bool pulling, reserved, tugging, growing, uprootedByPlayer;
+        byte impactContacts;
         Attachment attachment;
         Vector3 growthAnchor, growthPivot;
         float growthStartsAt, growthDuration, autoDropAt, expiresAt, extractionLift;
@@ -47,6 +48,7 @@ namespace SlimeRancher
             if (animal == ItemId.None || !player.Inventory.Add(new ItemStack(animal, 1))) return false;
             reserved = true;
             player.Tutorials.CompleteCapture();
+            GameManager.Instance?.Audio.Play(GameSound.AnimalCapture, .72f);
             Destroy(gameObject);
             return true;
         }
@@ -178,6 +180,9 @@ namespace SlimeRancher
             if (visual != null) visual.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
 
             FitLooseCollider();
+            if (byPlayer)
+                GameManager.PlayWorldSound(attachment == Attachment.Soil ? GameSound.HarvestRoot : GameSound.HarvestBranch,
+                    growthAnchor, .75f);
             if (attachment == Attachment.Soil)
             {
                 // Clear buried roots before activating their full collider.
@@ -395,13 +400,15 @@ namespace SlimeRancher
         public void Launch(Vector3 velocity)
         {
             IsLaunched = velocity.sqrMagnitude > 0.01f;
+            impactContacts = 0;
             physicsBody.linearVelocity = velocity;
         }
 
         protected void OnCollisionEnter(Collision collision)
         {
             if (collision.collider.GetComponentInParent<StockPoint>() is StockPoint point && point.TryReceive(this)) return;
-            if (collision.collider.TryGetComponent(out SlimeAgent slime)) TryFeed(slime);
+            if (collision.collider.TryGetComponent(out SlimeAgent slime) && TryFeed(slime)) return;
+            if (IsLaunched && !reserved) GameAudio.PlayThrownImpact(collision, false, ref impactContacts);
         }
 
         public bool TryFeed(SlimeAgent slime) => TryFeed(slime, null);

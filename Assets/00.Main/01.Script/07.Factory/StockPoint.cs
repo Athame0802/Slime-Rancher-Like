@@ -48,6 +48,7 @@ namespace SlimeRancher
         protected virtual void MaterialsChanged() { }
         internal virtual bool CanSend => true;
         public virtual bool IsReady => isActiveAndEnabled && !BuildingAssembly.IsRunning(this);
+        internal virtual float ConstructionProgress => BuildingAssembly.Progress(this);
 
         public int CountOf(ItemId id) => stock.CountOf(id) + materials.CountOf(id);
         internal int ReceivingCount(ItemId id) => (SeparateMaterials ? materials : stock).CountOf(id);
@@ -118,6 +119,7 @@ namespace SlimeRancher
         internal virtual bool TryReceive(IFieldItem item)
         {
             if (this is Shop || !item.CanCollect || !item.IsLaunched || !TryStore(item.GetItem())) return false;
+            GameManager.PlayWorldSound(GameSound.Deposit, item.PickupCenter, .72f);
             var actor = ((Component)item).gameObject;
             actor.SetActive(false);
             Destroy(actor);
@@ -134,14 +136,6 @@ namespace SlimeRancher
             if (materials.Owns(surface)) return materials;
             if (stock.IsNear(hit)) return stock;
             return materials.IsNear(hit) ? materials : null;
-        }
-
-        internal string PileHint(Transform surface, Vector3 hit)
-        {
-            var pile = PileAt(surface, hit);
-            if (pile == null) return $"재료 {materials.Count} · 수령 {stock.Count}";
-            string label = pile == materials ? (pile.IsPlanted ? "심은 작물" : "재료") : "수령";
-            return pile.Count == 0 ? label + " 비어 있음" : $"{label} {pile.Count}";
         }
 
         internal bool PileReachable(StockPile pile, Vector3 eye, float range)

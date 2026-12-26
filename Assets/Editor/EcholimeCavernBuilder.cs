@@ -25,6 +25,7 @@ namespace SlimeRancher.EditorTools
             var scene = EditorSceneManager.OpenScene("Assets/00.Main/06.Scene/Demo.unity");
             var frontiers = GameObject.Find("SR_Frontiers").transform;
             Build(frontiers, GameObject.Find("SR_Zone_Factory").GetComponent<Zone>());
+            FrontierRouteBuilder.Bake(frontiers.parent);
             EditorSceneManager.SaveScene(scene);
         }
 
@@ -82,6 +83,7 @@ namespace SlimeRancher.EditorTools
             AddRegion(cavern, terrain);
             AddHabitats(cavern, markers);
             AddLighting(cavern);
+            cavern.position += Vector3.left * FrontierRouteBuilder.WestMargin;
         }
 
         static void AddCollider(MeshFilter filter) => filter.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;

@@ -11,8 +11,6 @@ namespace SlimeRancher
         internal int RecipeIndex => recipeIndex;
         CraftingRecipe SelectedRecipe => CraftingRecipe.At(recipeIndex);
         bool CanFitProduction => OutputSpace >= BatchOutputCount;
-        string CraftStatus => !CanFitProduction ? "수령함 가득 참" :
-            !CraftMaterialsReady() ? "재료 대기" : $"제작 {ProductionProgress:P0}";
 
         bool CraftMaterialsReady()
         {
@@ -117,6 +115,6 @@ namespace SlimeRancher
         internal bool CraftingInProgress => (producingWorkers.Count > 0 || HasWindEcho) && HasRecipe;
 
         internal string CraftingStateIcon => CraftingInProgress ? null :
-            !CraftMaterialsReady() ? "Hammer" : !CanFitProduction && !HasRecipe ? "Crate" : "SlimePink";
+            !CraftMaterialsReady() ? "MaterialsNeeded" : !CanFitProduction && !HasRecipe ? "OutputFull" : "WorkerNeeded";
     }
 }

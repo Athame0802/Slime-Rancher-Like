@@ -17,7 +17,7 @@ namespace SlimeRancher
 
         readonly List<Part> parts = new List<Part>();
         ParticleSystem dust;
-        float elapsed;
+        float elapsed, finishTime;
         bool initialized, complete;
         const float Settle = 0.26f;
 
@@ -26,6 +26,13 @@ namespace SlimeRancher
         {
             var animation = building.GetComponent<BuildingAssembly>();
             return animation != null && !animation.complete;
+        }
+
+        internal static float Progress(Component building)
+        {
+            var animation = building.GetComponent<BuildingAssembly>();
+            return animation != null && animation.finishTime > 0f
+                ? Mathf.Clamp01(animation.elapsed / animation.finishTime) : 0f;
         }
 
         internal static void ApplyIfRequested(Component building, Transform[] order = null)
@@ -77,6 +84,7 @@ namespace SlimeRancher
                 float weight = Mathf.Clamp01(part.Width / 2.5f);
                 part.Start = i * duration / Mathf.Max(1, parts.Count - 1);
                 part.Travel = 0.34f + 0.23f * weight + 0.04f * Mathf.Cos(seed);
+                finishTime = Mathf.Max(finishTime, part.Start + part.Travel + Settle);
                 part.Tilt = Mathf.Cos(seed) * Mathf.Lerp(18f, 6f, weight);
                 Vector3 offset = new Vector3(Mathf.Sin(seed) * (0.40f - weight * 0.18f),
                     Mathf.Lerp(1.44f, 2.80f, weight), Mathf.Cos(seed) * 0.39f);
@@ -141,15 +149,21 @@ namespace SlimeRancher
                     new Vector3(1f + (1f - settle) * 0.028f, 1f - (1f - settle) * 0.065f, 1f + (1f - settle) * 0.028f));
                 if (!part.Transform.gameObject.activeSelf) part.Transform.gameObject.SetActive(true);
             }
-            if (complete) Destroy(this);
+            if (complete)
+            {
+                GameManager.PlayWorldSound(GameSound.ConstructionComplete, transform.position, .76f);
+                Destroy(this);
+            }
         }
 
         void Land(Part part)
         {
             if (part.Landed) return;
             part.Landed = true;
-            if (part.Width > 0.28f)
-                ConstructionDust.Emit(dust, transform.TransformPoint(part.Foot), Mathf.Min(1.45f, part.Width * 0.42f));
+            if (part.Width <= 0.28f) return;
+            Vector3 position = transform.TransformPoint(part.Foot);
+            ConstructionDust.Emit(dust, position, Mathf.Min(1.45f, part.Width * 0.42f));
+            GameAudio.PlayConstructionImpact(position, Mathf.InverseLerp(.28f, 2.5f, part.Width));
         }
 
         static void Restore(Part part)

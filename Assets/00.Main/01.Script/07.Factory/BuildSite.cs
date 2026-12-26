@@ -73,7 +73,11 @@ namespace SlimeRancher
             built = true;
             marker.SetActive(false);
             Destroy(marker);
-            if (selection == BuildKind.Management) gameObject.AddComponent<ManagementTable>();
+            if (selection == BuildKind.Management)
+            {
+                gameObject.AddComponent<ManagementTable>();
+                GameManager.PlayWorldSound(GameSound.ConstructionComplete, transform.position, .76f);
+            }
             else if (selection == BuildKind.Supply) gameObject.AddComponent<SupplyDepot>();
             else if (selection == BuildKind.Storage) gameObject.AddComponent<StorageChest>();
             else if (shopPrefab != null) Instantiate(shopPrefab, transform, false).StartConstruction();

@@ -10,6 +10,7 @@ namespace SlimeRancher
         Vector3 hand;
         float pullSpeed, collectAfter;
         bool pulling;
+        byte impactContacts;
         public Vector3 PickupCenter => transform.position;
         public bool CanCollect => isActiveAndEnabled && Time.time >= collectAfter;
         public bool IsLaunched { get; private set; }
@@ -53,7 +54,9 @@ namespace SlimeRancher
         void OnCollisionEnter(Collision collision)
         {
             if (pulling || !CanCollect) return;
-            collision.collider.GetComponentInParent<StockPoint>()?.TryReceive(this);
+            if (collision.collider.GetComponentInParent<StockPoint>() is StockPoint point && point.TryReceive(this)) return;
+            if (IsLaunched)
+                GameAudio.PlayThrownImpact(collision, stack.id is not (ItemId.Laundry or ItemId.CleanLaundry), ref impactContacts);
         }
 
         public static void Drop(ItemStack item, Vector3 position, Vector3 velocity)

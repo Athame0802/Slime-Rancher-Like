@@ -7,7 +7,7 @@ namespace SlimeRancher
     internal sealed class MoonmistEncounters : MonoBehaviour
     {
         MoonmistAtmosphere atmosphere;
-        Transform model, bridgeFrom, bridgeTo, pavilion;
+        Transform model, bridgeFrom, bridgeTo, pavilion, bridge;
         readonly MoonmistLandmark[] lamps = new MoonmistLandmark[6];
         int entryProgress, islandSignals;
         bool opened, transferAppeared;
@@ -20,6 +20,7 @@ namespace SlimeRancher
             bridgeFrom = Marker("Feature_BridgeFrom");
             bridgeTo = Marker("Feature_BridgeTo");
             pavilion = Marker("Feature_Legend");
+            bridge = transform.Find("Raised moonstone crossing");
             if (bridgeFrom == null || bridgeTo == null || pavilion == null) { enabled = false; return; }
             string[] names = { "Light_EntryLeft", "Light_EntryRight", "Light_Reed", "Light_Stone", "Light_Moss", "Feature_Bell" };
             for (int i = 0; i < names.Length; i++)
@@ -65,6 +66,8 @@ namespace SlimeRancher
         internal void Use(int index)
         {
             if (!CanUse(index)) return;
+            GameManager.PlayWorldSound(index == 5 ? GameSound.Bell : GameSound.Lantern, lamps[index].transform.position,
+                index == 5 ? .86f : .65f);
             if (index <= 1)
             {
                 entryProgress++;
@@ -102,7 +105,11 @@ namespace SlimeRancher
             }
             opened = true;
             lamps[5].Accent(new Color(1f,.81f,.43f));
-            RaiseBridge();
+            if (bridge != null)
+            {
+                bridge.gameObject.SetActive(true);
+                GameManager.PlayWorldSound(GameSound.Gate, bridgeFrom.position, .64f);
+            }
             SpawnEncounter(SlimeKind.DawnBell, pavilion.position).FlashSkill();
         }
 
@@ -115,58 +122,6 @@ namespace SlimeRancher
                 Vector3.ProjectOnPlane(-transform.forward, Vector3.up)), null);
             agent.wanderRadius = Mathf.Min(agent.wanderRadius, .72f);
             return agent;
-        }
-
-        void RaiseBridge()
-        {
-            var walkway = new GameObject("Raised moonstone crossing");
-            walkway.transform.SetParent(transform, false);
-            Vector3 from = bridgeFrom.position, to = bridgeTo.position;
-            var art = model.GetComponentsInChildren<MeshRenderer>().FirstOrDefault(r => r.name.StartsWith("Walk_MossFerry_", StringComparison.Ordinal));
-            float segment = Vector3.Distance(from,to) / 7f;
-            Vector3 forward = Vector3.ProjectOnPlane(to-from, Vector3.up).normalized;
-            for (int i = 0; i <= 7; i++)
-            {
-                var stone = new GameObject("Raised moss stone", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
-                stone.transform.SetParent(walkway.transform, false);
-                stone.transform.SetPositionAndRotation(Vector3.Lerp(from,to,i/7f), Quaternion.LookRotation(forward));
-                var mesh = StoneMesh(segment * .73f);
-                stone.GetComponent<MeshFilter>().sharedMesh = mesh;
-                stone.GetComponent<MeshCollider>().sharedMesh = mesh;
-                if (art != null) stone.GetComponent<MeshRenderer>().sharedMaterial = art.sharedMaterial;
-                bridgeMeshes.Add(mesh);
-            }
-        }
-
-        readonly System.Collections.Generic.List<Mesh> bridgeMeshes = new();
-        void OnDestroy()
-        {
-            foreach (var mesh in bridgeMeshes) Destroy(mesh);
-        }
-
-        static Mesh StoneMesh(float depth)
-        {
-            const int count = 10;
-            var vertices = new Vector3[count * 2 + 2];
-            var faces = new int[count * 12];
-            for (int i = 0; i < count; i++)
-            {
-                float angle = i * Mathf.PI * 2f / count;
-                float rim = 1f + .07f * Mathf.Sin(i * 5.31f);
-                var point = new Vector3(Mathf.Cos(angle) * 1.51f * rim, 0f, Mathf.Sin(angle) * depth);
-                vertices[i] = point;
-                vertices[count+i] = point * .83f - Vector3.up * .30f;
-                int next = (i+1)%count, j = i*12;
-                faces[j] = 2*count; faces[j+1] = next; faces[j+2] = i;
-                faces[j+3] = i; faces[j+4] = next; faces[j+5] = count+next;
-                faces[j+6] = i; faces[j+7] = count+next; faces[j+8] = count+i;
-                faces[j+9] = 2*count+1; faces[j+10] = count+i; faces[j+11] = count+next;
-            }
-            vertices[2*count+1] = Vector3.down * .30f;
-            var mesh = new Mesh { name = "Faceted moonstone step", vertices = vertices, triangles = faces };
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
         }
     }
 }

@@ -212,7 +212,12 @@ namespace SlimeRancher
                 {
                     marker.color = p == purchase ? Yellow : new Color(.93f,1f,.93f,.89f);
                     Text(marker.transform,p == purchase ? "선택됨" : "+ 부지",0,0,96,17);
-                    Click(marker,() => { purchase = p; DrawOverhead(false); });
+                    Click(marker, () =>
+                    {
+                        if (purchase != p) GameAudio.PlayUiSlot();
+                        purchase = p;
+                        DrawOverhead(false);
+                    });
                 }
             }
             Text(page,move ? source.Name+" 이동" : $"공장 확장   {Plan.Purchased} / {FactoryExpansion.Capacity}",-353,17,237,21,true);

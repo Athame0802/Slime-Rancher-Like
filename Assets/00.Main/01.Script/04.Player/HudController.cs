@@ -270,56 +270,11 @@ namespace SlimeRancher
                         hint += slime.EchoStation == null ? " · 두 번째 작업장 Shift+클릭" : " · 보조 " + slime.EchoStation.StockName;
                 }
                 else if (target.GetComponentInParent<ManagementTable>() != null)
-                    hint = !near ? "관리 테이블" : gm.IsWorkMode ? "관리 테이블 · E 건물 관리" : "관리 테이블 · E 작업 관리";
+                    hint = "관리 테이블";
                 else if (target.GetComponentInParent<BuildSite>() != null)
                     hint = near ? "건축 부지 · E 건축" : "건축 부지";
                 else if (target.GetComponentInParent<StockPoint>() is StockPoint stock)
-                {
-                    hint = stock.StockName;
-                    if (!stock.IsReady) hint += " · 공사 중";
-                    else if (stock is Shop shop)
-                    {
-                        ItemStack item = player.Inventory.SelectedItem;
-                        int price = ItemCatalog.SalePrice(item.id);
-                        if (!gm.IsWorkMode && item.id == ItemId.Slime &&
-                            shop.Intake is ShopIntake chute && chute.IsAimingIntoOpening(target))
-                            hint = "슬라임을 놓아줄 바닥을 조준하세요.";
-                        else if (!gm.IsWorkMode && Shop.CanSell(item) &&
-                            shop.Intake is ShopIntake intake && intake.IsAimingIntoOpening(target))
-                            hint = $"{ItemCatalog.DisplayName(item)} · 개당 {price}코인";
-                    }
-                    else if (stock is WorkStation station)
-                    {
-                        if (station.HasWindEcho) hint += " · 바람 분신 작업 중";
-                        if (gm.IsWorkMode)
-                        {
-                            hint += $" · 일꾼 {station.Assigned}/{station.WorkerCapacity}";
-                            if (station.Kind == StationKind.Farm && station.FarmBalance is { Length: > 0 } farmBalance)
-                                hint += "\n" + farmBalance;
-                        }
-                        else if (station.Kind == StationKind.Quarry)
-                            hint += $" · {ItemCatalog.DisplayName(station.Output)}";
-                        else if (station.Kind is StationKind.Farm or StationKind.Ranch or StationKind.Crafting or StationKind.Smelter)
-                            hint += " · " + station.Status;
-                        else hint += " · " + stock.PileHint(target, player.AimPoint);
-                        if (station.OutingReport is { Length: > 0 } report) hint += "\n" + report;
-                        if (station.ThermometerHint is { Length: > 0 } reason) hint += "\n빈칸 눈금 · " + reason;
-                        if (station.GlassOutputCount > 0) hint += $"\n유리막 {station.GlassOutputCount}/2";
-                    }
-                    else
-                    {
-                        hint += $" · {stock.Count}/{stock.Capacity}";
-                        if (stock is SupplyDepot depot && depot.AvailableFoodSummary() is { Length: > 0 } food)
-                            hint += "\n" + food;
-                    }
-                    if (near && stock.IsReady)
-                    {
-                        if (gm.IsWorkMode) hint += " · E 건물 관리";
-                        else if (stock is Shop) hint += " · E 상점";
-                        else if (stock is WorkStation) hint += " · E 작업장 설정";
-                    }
-                    if (stock.ReservedIncoming > 0) hint += $" · 입고 예약 {stock.ReservedIncoming}";
-                }
+                    hint = BuildingHint(stock);
                 else if (target.GetComponentInParent<RegionGate>() is RegionGate gate) hint = gate.Hint;
                 else if (target.GetComponentInParent<IFieldItem>() is IFieldItem item)
                 {
@@ -342,6 +297,19 @@ namespace SlimeRancher
                 }
             }
             reticle.enabled = !IsPanelOpen;
+        }
+
+        static string BuildingHint(StockPoint stock)
+        {
+            if (!stock.IsReady) return $"{stock.StockName} · 공사 중 · {stock.ConstructionProgress:0%}";
+            return stock switch
+            {
+                WorkStation station => $"{station.StockName} · {station.ProductionJob} · {station.ProductionWork}",
+                SupplyDepot depot => $"{depot.StockName} · {(depot.HasFood ? "식량 배급" : "식량 대기")}",
+                StorageChest => $"{stock.StockName} · 물품 보관",
+                Shop => $"{stock.StockName} · 물품 거래",
+                _ => stock.StockName
+            };
         }
 
         void UpdateHammer()
@@ -388,17 +356,9 @@ namespace SlimeRancher
         internal static string ItemIcon(ItemStack item) => item.id switch
         {
             ItemId.Slime => SlimeIcon(item.slimeKind),
-            var id when ItemCatalog.IsFood(id) => id.ToString(),
             ItemId.CopperOre => "Ore",
-            ItemId.IronOre => "IronOre",
             ItemId.CopperIngot => "Ingot",
-            ItemId.IronIngot => "IronIngot",
-            ItemId.CleanLaundry => "CleanLaundry",
-            ItemId.LiveFieldRabbit => "LiveFieldRabbit",
-            ItemId.LiveStonebackQuail or ItemId.LiveReedDuck => item.id.ToString(),
-            ItemId.Sand or ItemId.Clay or ItemId.RockSalt or ItemId.Glass or ItemId.FiredClay => item.id.ToString(),
-            _ when CraftingRecipe.IsProduct(item.id) => item.id.ToString(),
-            _ => "Laundry"
+            _ => item.id.ToString()
         };
 
         internal static string SlimeIcon(SlimeKind kind) => "Slime" + kind;
@@ -450,7 +410,11 @@ namespace SlimeRancher
             return label;
         }
 
-        void OnSelected(int index) => RedrawSlots();
+        void OnSelected(int index)
+        {
+            GameAudio.PlayUiSlot();
+            RedrawSlots();
+        }
         void OnMoney(int amount)
         {
             money.text = $"{amount:N0}";
