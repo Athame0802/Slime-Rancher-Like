@@ -604,6 +604,7 @@ namespace SlimeRancher
 
         public void BeginWork(WorkStation station, Vector3 seat)
         {
+            belongsToPlayer = true;
             SlimeSpawner.ReleaseFromWildPopulation(this);
             CancelPull();
             ClearRoute();
@@ -660,6 +661,7 @@ namespace SlimeRancher
         {
             if (carrying <= 0 || source == null || destination == null || !source.CanSend || source == destination || IsSucked)
                 return false;
+            belongsToPlayer = true;
             SlimeSpawner.ReleaseFromWildPopulation(this);
             if (Station != null) Station.Release(this);
             ClearRoute();
@@ -1646,6 +1648,7 @@ namespace SlimeRancher
         public static SlimeAgent Create(Vector3 position, ItemStack item)
         {
             var slime = Instantiate(PrefabFor(item.slimeKind), position, Quaternion.identity);
+            slime.belongsToPlayer = true;
             slime.body.bodyColor = item.slimeColor;
             slime.hunger = Mathf.Clamp(item.fullness, 0f, 100f);
             slime.fullnessDepleted = slime.hunger <= 0f;

@@ -30,6 +30,23 @@ namespace SlimeRancher
             materials.CollectContents(result);
         }
 
+        internal void CaptureSave(PlotSave saved)
+        {
+            var items = new List<ItemStack>();
+            stock.CollectContents(items);
+            saved.stock = items.ToArray();
+            items.Clear();
+            materials.CollectContents(items);
+            saved.materials = items.ToArray();
+        }
+
+        internal void RestoreSave(PlotSave saved)
+        {
+            stock.RestoreContents(saved.stock);
+            materials.RestoreContents(saved.materials);
+            MaterialsChanged();
+        }
+
         public int Count => stock.Count;
         protected virtual int OutputCapacity => capacity;
         protected int OutputSpace => OutputCapacity - Count - (SeparateMaterials ? 0 : incomingCount);
@@ -106,6 +123,8 @@ namespace SlimeRancher
         {
             if (incoming != null && incoming.Remove(carrier, out var reserved)) incomingCount -= reserved.count;
         }
+
+        internal bool HasIncomingReservation(SlimeAgent carrier) => incoming?.ContainsKey(carrier) == true;
 
         protected void ReleaseIncompatibleIncoming()
         {

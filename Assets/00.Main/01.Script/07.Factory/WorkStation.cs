@@ -52,6 +52,17 @@ namespace SlimeRancher
             StationKind.Farm => FarmSeats.Length, StationKind.Laundry or StationKind.Ranch or StationKind.Crafting => 3,
             StationKind.Smelter => 1, _ => 5
         };
+        internal int AvailableWorkerSlots
+        {
+            get
+            {
+                if (!isActiveAndEnabled || !IsReady) return 0;
+                int available = 0;
+                for (int slot = 0; slot < WorkerCapacity; slot++)
+                    if (IsVacantWorkSlot(slot)) available++;
+                return available;
+            }
+        }
         public bool IsOccupied => Assigned > 0;
         public override bool IsReady => base.IsReady && (kind switch
         {
@@ -118,7 +129,7 @@ namespace SlimeRancher
             }
         }
 
-        internal string ProductionWork => Output == ItemId.None ? "진행 0%" :
+        internal string ProductionWork => Output == ItemId.None ? "작업량 0/0 (0%)" :
             $"작업량 {labor:0.#}/{BatchLabor:0.#} ({ProductionProgress:0%})";
 
         public static string NameOf(StationKind type) => type switch
@@ -188,7 +199,7 @@ namespace SlimeRancher
             if (!HasRequiredSkill(slime) || slime.IsSucked || !isActiveAndEnabled || !IsReady) return false;
             if (workers.Contains(slime)) return true;
             int slot = FindVacantWorkSlot();
-            if (slot < 0 || slot >= WorkerCapacity || slot == echoSlot || workSlots[slot] != null) return false;
+            if (slot < 0) return false;
             if (slime.Station != null) slime.Station.Release(slime);
             workSlots[slot] = slime;
             if (kind == StationKind.Quarry) miningNode[slot] = slot * 2;
@@ -202,9 +213,11 @@ namespace SlimeRancher
         int FindVacantWorkSlot()
         {
             for (int slot = 0; slot < WorkerCapacity; slot++)
-                if (slot != echoSlot && workSlots[slot] == null) return slot;
+                if (IsVacantWorkSlot(slot)) return slot;
             return -1;
         }
+
+        bool IsVacantWorkSlot(int slot) => slot != echoSlot && workSlots[slot] == null;
 
         public void Release(SlimeAgent slime)
         {

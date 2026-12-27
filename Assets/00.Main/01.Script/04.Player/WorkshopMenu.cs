@@ -168,28 +168,44 @@ namespace SlimeRancher
             return button;
         }
 
-        internal bool Open(Transform target)
+        static Component InteractionSubject(Transform target)
         {
             var plot = target.GetComponentInParent<BuildSite>();
+            if (plot != null) return plot;
             var shop = target.GetComponentInParent<Shop>();
+            if (shop != null && shop.IsReady) return shop;
             var station = target.GetComponentInParent<WorkStation>();
-            if (plot != null)
+            return station != null && station.IsReady ? station : null;
+        }
+
+        internal string InteractionLabel(Transform target) => InteractionSubject(target) switch
+        {
+            BuildSite => "건축",
+            Shop => "상점 열기",
+            WorkStation { Kind: StationKind.Quarry } => "광종 선택",
+            WorkStation { Kind: StationKind.Smelter } => "제련 재료 선택",
+            WorkStation { Kind: StationKind.Crafting } => "제작법 선택",
+            WorkStation => "작업장 설정",
+            _ => ""
+        };
+
+        internal bool Open(Transform target)
+        {
+            subject = InteractionSubject(target);
+            if (subject is BuildSite plot)
             {
-                subject = plot;
                 heading.text = "건축";
                 count = BuildingIcons.Length;
                 selected = (int)plot.Selection;
             }
-            else if (shop != null && shop.IsReady)
+            else if (subject is Shop)
             {
-                subject = shop;
                 heading.text = "상점";
                 count = Shop.ProductCount;
                 selected = 0;
             }
-            else if (station != null && station.IsReady)
+            else if (subject is WorkStation station)
             {
-                subject = station;
                 heading.text = station.StockName;
                 (count, selected) = station.Kind switch
                 {

@@ -53,6 +53,7 @@ namespace SlimeRancher
             StopSuction();
             AimTarget = null;
             horizontalVelocity = canyonPush = Vector3.zero;
+            sprintLatched = false;
             fallSpeed = 0f;
             ResetGroundAudio();
             showingWindGlide = false;

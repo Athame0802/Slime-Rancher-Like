@@ -8,7 +8,6 @@ namespace SlimeRancher
 {
     internal sealed class SlimeCodex
     {
-        internal const KeyCode ToggleKey = KeyCode.J;
         const float PopupSeconds = 6f;
         static readonly Vector2 Center = Vector2.one * 0.5f;
         static readonly Vector2 PopupSize = new Vector2(414, 152);
@@ -27,7 +26,7 @@ namespace SlimeRancher
         readonly RectTransform safe, shortcut, popup, panel;
         readonly RectTransform entries;
         readonly Image[] appetite = new Image[10];
-        readonly TMP_Text foodNeed;
+        readonly TMP_Text foodNeed, shortcutKey;
         readonly Image backdrop, popupIcon, detailIcon;
         readonly TMP_Text popupName, popupDescription, popupSkill;
         readonly TMP_Text progress, empty, detailName, detailDescription, detailSkill, detailHabitat;
@@ -41,15 +40,26 @@ namespace SlimeRancher
 
         internal bool IsOpen => backdrop.gameObject.activeSelf;
 
-        internal SlimeCodex(RectTransform safe, PlayerController player)
+        internal float ActiveCornerTop
+        {
+            get
+            {
+                var card = popup.gameObject.activeSelf ? popup : shortcut;
+                return card.gameObject.activeSelf
+                    ? card.anchoredPosition.y + card.rect.height * card.localScale.y * .5f
+                    : 0f;
+            }
+        }
+
+        internal SlimeCodex(RectTransform safe, PlayerController player, HudController hud)
         {
             this.safe = safe;
             this.player = player;
 
-            shortcut = Card(safe, "Slime codex shortcut", Vector2.right, Vector2.zero, new Vector2(162, 36), UiPalette.Ivory, 18).rectTransform;
-            var key = UiShapes.Rounded(shortcut, "Key", new Vector2(-57, 0), new Vector2(26, 26), UiPalette.YellowSoft, 8);
-            Label(key.transform, "Shortcut key", Vector2.zero, new Vector2(24, 24), 15, Ink, true).text = ToggleKey.ToString();
-            Label(shortcut, "Shortcut label", new Vector2(13, 0), new Vector2(102, 28), 16, Ink, true).text = "슬라임 도감";
+            shortcut = Card(safe, "Slime codex shortcut", Vector2.right, Vector2.zero, new Vector2(198, 36), UiPalette.Ivory, 18).rectTransform;
+            var key = UiShapes.Rounded(shortcut, "Key", new Vector2(-51, 0), new Vector2(72, 26), UiPalette.YellowSoft, 8);
+            shortcutKey = Label(key.transform, "Shortcut key", Vector2.zero, new Vector2(66, 24), 15, Ink, true);
+            Label(shortcut, "Shortcut label", new Vector2(40, 0), new Vector2(104, 28), 16, Ink, true).text = "슬라임 도감";
 
             popup = Card(safe, "Slime discovery", Vector2.right, Vector2.zero, PopupSize, UiPalette.Ivory, 26).rectTransform;
             var well = UiShapes.Shape(popup, "Icon well", new Vector2(-154, 24), new Vector2(74, 74), UiShapes.Disc, UiPalette.YellowSoft);
@@ -59,6 +69,8 @@ namespace SlimeRancher
             popupDescription = Label(popup, "Description", new Vector2(40, 5), new Vector2(288, 26), 15, Ink, false, false);
             var skillBar = UiShapes.Rounded(popup, "Skill card", new Vector2(0, -43), new Vector2(378, 48), UiPalette.Beige, 15);
             popupSkill = Label(skillBar.transform, "Skill", Vector2.zero, new Vector2(350, 44), 16, Ink, true, false);
+            hud.TrackHudText(shortcut);
+            hud.TrackHudText(popup);
             popup.gameObject.SetActive(false);
 
             backdrop = Box(safe, "Codex backdrop", Center, Vector2.zero, Vector2.zero);
@@ -196,7 +208,9 @@ namespace SlimeRancher
 
             // Keep the corner labels above the inventory when the available width is tight.
             float bottom = safe.rect.width < 820f ? 153f : 24f;
-            shortcut.anchoredPosition = new Vector2(-103, bottom + 18);
+            shortcut.anchoredPosition = new Vector2(-121, bottom + 18);
+            string key = player.Bindings.Display(PlayerCommand.Codex);
+            if (shortcutKey.text != key) shortcutKey.text = key;
             float scale = Mathf.Clamp01((safe.rect.width - 44f) / PopupSize.x);
             float popupBottom = Mathf.Max(bottom + 48f, safe.rect.width < 1320f ? 151f : 72f);
             popup.localScale = Vector3.one * scale;

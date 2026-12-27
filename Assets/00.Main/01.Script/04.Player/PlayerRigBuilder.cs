@@ -6,6 +6,7 @@ namespace SlimeRancher
 {
     public sealed class PlayerRigBuilder : MonoBehaviour
     {
+        internal const float DefaultFieldOfView = 66f;
         [Range(0.08f, 0.3f)] public float shoulderSlimeScale = 0.15f;
         public Vector3 shoulderLocalPos = new Vector3(0.36f, -0.32f, 0.66f);
         public Camera ViewCamera { get; private set; }
@@ -46,6 +47,7 @@ namespace SlimeRancher
             voice.playOnAwake = false;
             voice.spatialBlend = 0f;
             voice.volume = 0.25f;
+            foreman.AddComponent<EffectVolume>();
             call = CreateCall();
             SetVisible(game.IsWorkMode);
             game.WorkModeChanged += SetVisible;
@@ -70,7 +72,7 @@ namespace SlimeRancher
             go.tag = "MainCamera";
             var camera = go.AddComponent<Camera>();
             camera.nearClipPlane = 0.045f;
-            camera.fieldOfView = 66f;
+            camera.fieldOfView = DefaultFieldOfView;
             go.AddComponent<AudioListener>();
             return camera;
         }

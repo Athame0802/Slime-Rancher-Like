@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SlimeRancher
 {
-    public sealed class GameManager : MonoBehaviour
+    public sealed partial class GameManager : MonoBehaviour
     {
         public static GameManager Instance { get; private set; }
         public ZoneType PlayerZone { get; private set; } = ZoneType.Grassland;
@@ -66,6 +66,8 @@ namespace SlimeRancher
                 WorkshopAssets.DressMap(ranch.transform);
             }
             gameObject.AddComponent<RegionVisibility>();
+            var saved = GameSave.TakePending(gameObject.scene.path);
+            if (saved != null) StartCoroutine(RestoreProgress(saved));
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -77,6 +79,7 @@ namespace SlimeRancher
 
         void LateUpdate()
         {
+            TickAutoSave();
             if (Time.deltaTime > 0f) SlimeNavigation.ProcessPaths();
             Audio.UpdateMusic(player != null && player.isActiveAndEnabled
                 ? MusicZoneAt(player.transform.position, player.FeetPosition, player.InDewwind)

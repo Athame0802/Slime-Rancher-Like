@@ -70,9 +70,10 @@ namespace SlimeRancher
         readonly AudioClip[][] footsteps = { new AudioClip[2], new AudioClip[2] };
         readonly int[] nextFootsteps = new int[2];
         AudioSource music, playerEffects, groundEffects, suction;
+        EffectVolume groundVolume, suctionVolume;
         ZoneType? musicZone;
         bool suctionHeld;
-        float nextDamageAt, nextUiSlotAt;
+        float musicLevel, nextDamageAt, nextUiSlotAt;
 
         internal static void PlayUiSlot() => GameManager.Instance?.Audio.Play(GameSound.UiSlot, .55f);
 
@@ -90,6 +91,9 @@ namespace SlimeRancher
             playerEffects = CreateSource("Player effects", 60, 1f);
             groundEffects = CreateSource("Ground movement", 70, 1f);
             suction = CreateSource("Air suction", 90, 0f);
+            groundVolume = EffectChannel(groundEffects);
+            suctionVolume = EffectChannel(suction);
+            EffectChannel(playerEffects);
             suction.loop = true;
             suction.clip = Resources.Load<AudioClip>(SoundPath + "Suction");
             for (int i = 0; i < effects.Length; i++)
@@ -103,6 +107,7 @@ namespace SlimeRancher
                 voice.spatialBlend = 1f;
                 voice.rolloffMode = AudioRolloffMode.Linear;
                 voice.minDistance = 1.5f;
+                EffectChannel(voice);
                 spatialVoices[i] = voice;
             }
         }
@@ -124,23 +129,29 @@ namespace SlimeRancher
         static AudioClip LoadFootstep(int surface, int index) =>
             Resources.Load<AudioClip>(SoundPath + "Footstep" + (FootstepSurface)surface + (index + 1));
 
+        static EffectVolume EffectChannel(AudioSource source) =>
+            source.GetComponent<EffectVolume>() ?? source.gameObject.AddComponent<EffectVolume>();
+
         internal void UpdateMusic(ZoneType? zone)
         {
             float elapsed = Time.unscaledDeltaTime;
             if (musicZone == zone)
             {
                 if (music.clip != null)
-                    music.volume = Mathf.MoveTowards(music.volume, MusicVolume, MusicVolume * elapsed / FadeInSeconds);
-                return;
+                    musicLevel = Mathf.MoveTowards(musicLevel, MusicVolume, MusicVolume * elapsed / FadeInSeconds);
             }
-
-            music.volume = Mathf.MoveTowards(music.volume, 0f, MusicVolume * elapsed / FadeOutSeconds);
-            if (music.volume > 0f) return;
-
-            music.Stop();
-            musicZone = zone;
-            music.clip = zone.HasValue ? Resources.Load<AudioClip>(MusicPath + zone.Value) : null;
-            if (music.clip != null) music.Play();
+            else
+            {
+                musicLevel = Mathf.MoveTowards(musicLevel, 0f, MusicVolume * elapsed / FadeOutSeconds);
+                if (musicLevel <= 0f)
+                {
+                    music.Stop();
+                    musicZone = zone;
+                    music.clip = zone.HasValue ? Resources.Load<AudioClip>(MusicPath + zone.Value) : null;
+                    if (music.clip != null) music.Play();
+                }
+            }
+            music.volume = musicLevel * GameOptions.MusicVolume;
         }
 
         internal void SetSuction(bool active)
@@ -154,8 +165,8 @@ namespace SlimeRancher
             if (!suction.isPlaying) return;
             float target = suctionHeld ? SuctionVolume : 0f;
             float seconds = suctionHeld ? .075f : .12f;
-            suction.volume = Mathf.MoveTowards(suction.volume, target, SuctionVolume * Time.unscaledDeltaTime / seconds);
-            if (!suctionHeld && suction.volume <= 0f) suction.Stop();
+            suctionVolume.Level = Mathf.MoveTowards(suctionVolume.Level, target, SuctionVolume * Time.unscaledDeltaTime / seconds);
+            if (!suctionHeld && suctionVolume.Level <= 0f) suction.Stop();
         }
 
         internal void Play(GameSound sound, float volume)
@@ -196,7 +207,7 @@ namespace SlimeRancher
         {
             if (clip == null) return;
             groundEffects.clip = clip;
-            groundEffects.volume = volume;
+            groundVolume.Level = volume;
             groundEffects.Play();
         }
 
@@ -224,7 +235,7 @@ namespace SlimeRancher
                 voice.transform.position = position;
                 voice.clip = clip;
                 voice.pitch = pitch;
-                voice.volume = volume;
+                voice.GetComponent<EffectVolume>().Level = volume;
                 voice.maxDistance = range;
                 voice.Play();
                 spatialAvailableAt[index] = now + (sound switch
@@ -274,6 +285,7 @@ namespace SlimeRancher
             source.priority = 180;
             source.dopplerLevel = 0f;
             source.volume = volume;
+            EffectChannel(source);
             source.Play();
         }
     }

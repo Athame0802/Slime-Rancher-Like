@@ -70,26 +70,43 @@ namespace SlimeRancher
             }
             if (!GameManager.TrySpend(CostOf(selection))) { GameManager.ShowMessage("건축 비용이 부족합니다."); return false; }
             SlimeNavigation.LayoutChanged();
+            Construct(selection, shopPrefab, animate: true);
+            return true;
+        }
+
+        internal void RestoreBuilding(BuildKind choice) =>
+            Construct(choice, choice == BuildKind.Shop ? Shop.Prefab : null, animate: false);
+
+        void Construct(BuildKind choice, Shop shopPrefab, bool animate)
+        {
             built = true;
-            marker.SetActive(false);
-            Destroy(marker);
-            if (selection == BuildKind.Management)
+            enabled = false;
+            if (marker != null)
+            {
+                marker.SetActive(false);
+                Destroy(marker);
+            }
+            if (choice == BuildKind.Management)
             {
                 gameObject.AddComponent<ManagementTable>();
-                GameManager.PlayWorldSound(GameSound.ConstructionComplete, transform.position, .76f);
+                if (animate) GameManager.PlayWorldSound(GameSound.ConstructionComplete, transform.position, .76f);
             }
-            else if (selection == BuildKind.Supply) gameObject.AddComponent<SupplyDepot>();
-            else if (selection == BuildKind.Storage) gameObject.AddComponent<StorageChest>();
-            else if (shopPrefab != null) Instantiate(shopPrefab, transform, false).StartConstruction();
-            else gameObject.AddComponent<WorkStation>().Configure(selection switch
+            else if (choice == BuildKind.Supply) gameObject.AddComponent<SupplyDepot>();
+            else if (choice == BuildKind.Storage) gameObject.AddComponent<StorageChest>();
+            else if (choice == BuildKind.Shop)
+            {
+                var shop = Instantiate(shopPrefab, transform, false);
+                if (animate) shop.StartConstruction();
+            }
+            else gameObject.AddComponent<WorkStation>().Configure(choice switch
             {
                 BuildKind.Ranch => StationKind.Ranch,
                 BuildKind.Crafting => StationKind.Crafting,
-                _ => (StationKind)selection
-            }, selection == BuildKind.Farm);
-            if (selection is not (BuildKind.Shop or BuildKind.Farm or BuildKind.Management)) BuildingAssembly.Request(gameObject);
+                _ => (StationKind)choice
+            }, animate && choice == BuildKind.Farm);
+            if (animate && choice is not (BuildKind.Shop or BuildKind.Farm or BuildKind.Management))
+                BuildingAssembly.Request(gameObject);
             Destroy(this);
-            return true;
         }
     }
 }

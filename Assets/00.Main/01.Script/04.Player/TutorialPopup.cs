@@ -25,9 +25,9 @@ namespace SlimeRancher
                 new Vector2(6f, 24f), UiPalette.MintDeep, 3f);
             title = UiShapes.Emphasize(Label(card, "Tutorial title", new Vector2(-48f, 42f),
                 new Vector2(168f, 33f), 23, Ink, true, false));
-            var key = UiShapes.Rounded(card, "Tutorial keycap", new Vector2(101f, 42f),
-                new Vector2(92f, 32f), UiPalette.Yellow, 12f);
-            control = Label(key.rectTransform, "Tutorial control", Vector2.zero, new Vector2(78f, 24f), 16, Ink, true);
+            var key = UiShapes.Rounded(card, "Tutorial keycap", new Vector2(78f, 42f),
+                new Vector2(138f, 32f), UiPalette.Yellow, 12f);
+            control = Label(key.rectTransform, "Tutorial control", Vector2.zero, new Vector2(126f, 24f), 16, Ink, true);
             instruction = Label(card, "Tutorial instruction", new Vector2(0f, -3f),
                 new Vector2(BarWidth, 52f), 18, Ink, false, false);
             var track = UiShapes.Rounded(card, "Tutorial progress track", new Vector2(0f, -49f),
@@ -41,7 +41,7 @@ namespace SlimeRancher
             card.gameObject.SetActive(false);
         }
 
-        internal void Tick(TutorialQueue.Lesson lesson, bool hide)
+        internal void Tick(TutorialQueue.Lesson lesson, bool hide, GameplayBindings bindings)
         {
             bool visible = lesson != null && !hide;
             card.gameObject.SetActive(visible);
@@ -50,9 +50,16 @@ namespace SlimeRancher
             {
                 displayed = lesson;
                 title.text = lesson.Title;
-                control.text = lesson.Control;
                 instruction.text = lesson.Instruction;
             }
+            string shortcut = lesson.Id switch
+            {
+                TutorialId.CaptureAnimal => $"{bindings.Display(PlayerCommand.Sprint)}+{bindings.Display(PlayerCommand.Interact)}",
+                TutorialId.MistLantern => bindings.Display(PlayerCommand.Beacon),
+                TutorialId.DoubleJump => $"{bindings.Display(PlayerCommand.Jump)} → {bindings.Display(PlayerCommand.Jump)}",
+                _ => bindings.Display(PlayerCommand.Jump)
+            };
+            if (control.text != shortcut) control.text = shortcut;
             float scale = Mathf.Clamp01(Mathf.Min((safe.rect.width - 2f * Margin) / Size.x,
                 (safe.rect.height - 2f * Margin) / Size.y));
             card.localScale = Vector3.one * scale;

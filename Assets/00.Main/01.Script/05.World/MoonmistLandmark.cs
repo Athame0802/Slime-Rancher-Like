@@ -28,8 +28,8 @@ namespace SlimeRancher
         internal string Hint(bool near)
         {
             if (!near || owner == null) return "";
-            if (index == 6) return met ? "" : "E 교감";
-            return !owner.CanUse(index) ? "" : index == 5 ? "E 종 울리기" : "E 등불 켜기";
+            if (index == 6) return met ? "" : "교감";
+            return !owner.CanUse(index) ? "" : index == 5 ? "종 울리기" : "등불 켜기";
         }
 
         internal void Accent(Color color)

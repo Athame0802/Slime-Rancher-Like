@@ -12,9 +12,9 @@ namespace SlimeRancher
             if (!near) return "";
             return control switch
             {
-                0 or 1 when tide.CanUseValve(Time.time) => "E 돌리기",
-                2 when tide.CanUseLever(Time.time) => "E 당기기",
-                3 when tide.CanBond => "E 교감",
+                0 or 1 when tide.CanUseValve(Time.time) => "돌리기",
+                2 when tide.CanUseLever(Time.time) => "당기기",
+                3 when tide.CanBond => "교감",
                 _ => ""
             };
         }

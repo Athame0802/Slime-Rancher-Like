@@ -17,15 +17,20 @@ namespace SlimeRancher
             if (action == Action.Rabbit) rabbit = GetComponentInParent<DewwindRabbit>();
         }
 
-        internal string Hint(PlayerController player, bool near) => action switch
+        internal string Hint(PlayerController player, string key)
         {
-            Action.AirPouch when near && !player.HasWindGlide && NearAirPouch(player) => "E 교감",
-            Action.Vane when near => "E 돌리기",
-            Action.Lever when near && region.CanPullWindmillLever => "E 당기기",
-            Action.Rabbit when near && rabbit.CanCatch(player.transform.position) =>
-                player.Inventory.CanAdd(new ItemStack(ItemId.LiveFieldRabbit, 1)) ? "E 고기 채집 · Shift+E 생포" : "E 고기 채집",
-            _ => string.Empty
-        };
+            if (key.Length == 0) return "";
+            return action switch
+            {
+                Action.AirPouch when !player.HasWindGlide && NearAirPouch(player) => $"[{key}] 교감",
+                Action.Vane => $"[{key}] 돌리기",
+                Action.Lever when region.CanPullWindmillLever => $"[{key}] 당기기",
+                Action.Rabbit when rabbit.CanCatch(player.transform.position) =>
+                    $"[{key}] 고기 채집" + (player.Inventory.CanAdd(new ItemStack(ItemId.LiveFieldRabbit, 1))
+                        ? $" · {player.Bindings.Display(PlayerCommand.Sprint)}+{key} 생포" : ""),
+                _ => ""
+            };
+        }
 
         internal void Use(PlayerController player)
         {
@@ -41,7 +46,7 @@ namespace SlimeRancher
                     region.PullWindmillLever();
                     break;
                 case Action.Rabbit:
-                    if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+                    if (player.Bindings.Held(PlayerCommand.Sprint))
                         rabbit.TryCaptureAlive(player);
                     else rabbit.TryCatch(player.transform.position, Time.time);
                     break;

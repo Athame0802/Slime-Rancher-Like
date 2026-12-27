@@ -135,6 +135,14 @@ namespace SlimeRancher
             }
         }
 
+        internal bool SavedPassageOpen => opened;
+
+        internal void RestorePassage()
+        {
+            opened = true;
+            foreach (var barrier in heatBarriers) barrier.SetActive(false);
+        }
+
         internal bool CanUse(EmberglassControl.Action action, PlayerController observer, float now)
         {
             if (!GameManager.HasPass(ZoneType.Ember) || observer == null) return false;
@@ -165,9 +173,9 @@ namespace SlimeRancher
                 GameManager.PlayWorldSound(GameSound.Valve, valveWheels[index].position, .72f);
                 return;
             }
-            summoning = opened = true;
+            summoning = true;
             GameManager.PlayWorldSound(GameSound.Lever, leverHandle.position, .76f);
-            foreach (var barrier in heatBarriers) barrier.SetActive(false);
+            RestorePassage();
             if (heatBarriers.Length > 0)
                 GameManager.PlayWorldSound(GameSound.Gate, heatBarriers[0].transform.position, .62f);
         }

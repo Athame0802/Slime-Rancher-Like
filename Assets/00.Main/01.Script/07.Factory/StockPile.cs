@@ -59,6 +59,15 @@ namespace SlimeRancher
         {
             foreach (var unit in goods) result.Add(unit.item);
         }
+
+        internal void RestoreContents(ItemStack[] saved)
+        {
+            foreach (var unit in goods)
+                if (unit.model != null && plants == null) Object.Destroy(unit.model.gameObject);
+            goods.Clear();
+            foreach (var item in saved) Add(item);
+            dirty = true;
+        }
         readonly List<PlantPose> plantPoses = new();
         readonly List<Vector3> plantFrom = new();
         Transform display;

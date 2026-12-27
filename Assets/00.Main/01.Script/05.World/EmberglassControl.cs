@@ -13,9 +13,9 @@ namespace SlimeRancher
             if (!near || !canyon.CanUse(action, player, Time.time)) return "";
             return action switch
             {
-                Action.Lever => "E 당기기",
-                Action.Bond => "E 교감",
-                _ => "E 잠그기"
+                Action.Lever => "당기기",
+                Action.Bond => "교감",
+                _ => "잠그기"
             };
         }
 

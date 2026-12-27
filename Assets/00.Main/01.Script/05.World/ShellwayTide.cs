@@ -73,6 +73,16 @@ namespace SlimeRancher
         internal bool CanUseLever(float now) => alignment[0] == 1 && alignment[1] == 1 && IsUpperMark(now)
             && !summoning && legendary == null && now >= nextLegend;
         internal bool CanBond => shells == 3 && !inkLearned;
+        internal bool SavedBridgeOpen => unfold;
+
+        internal void RestoreAccess(bool bridgeOpen, bool learnedInk)
+        {
+            inkLearned |= learnedInk;
+            if (!bridgeOpen) return;
+            unfold = true;
+            opening = 1f;
+            SetBridgePose();
+        }
 
         internal void TurnValve(int index, float now)
         {

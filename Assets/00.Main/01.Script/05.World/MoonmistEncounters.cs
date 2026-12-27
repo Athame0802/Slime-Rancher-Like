@@ -52,6 +52,13 @@ namespace SlimeRancher
 
         PlayerController approachPlayer;
 
+        internal bool SavedBridgeOpen => bridge != null && bridge.gameObject.activeSelf;
+
+        internal void RestoreBridge()
+        {
+            if (bridge != null) bridge.gameObject.SetActive(true);
+        }
+
         internal bool CanUse(int index)
         {
             if (!GameManager.HasPass(ZoneType.Wetland)) return false;
