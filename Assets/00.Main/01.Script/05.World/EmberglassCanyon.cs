@@ -137,6 +137,12 @@ namespace SlimeRancher
 
         internal bool SavedPassageOpen => opened;
 
+        internal void RestoreBond()
+        {
+            bondReady = true;
+            bond.gameObject.SetActive(true);
+        }
+
         internal void RestorePassage()
         {
             opened = true;
@@ -148,7 +154,7 @@ namespace SlimeRancher
             if (!GameManager.HasPass(ZoneType.Ember) || observer == null) return false;
             return action switch
             {
-                EmberglassControl.Action.Bond => bondReady && !observer.HasRockEarBrace,
+                EmberglassControl.Action.Bond => bondReady && (!observer.HasRockEarBrace || observer.CanInvite(ZoneType.Ember)),
                 EmberglassControl.Action.Lever => valves[0] && valves[1] && !summoning && legendary == null && now >= nextLegendary,
                 _ => !valves[(int)action] && !summoning && legendary == null && now >= nextLegendary
             };
@@ -159,7 +165,7 @@ namespace SlimeRancher
             if (!CanUse(action, observer, now)) return;
             if (action == EmberglassControl.Action.Bond)
             {
-                if (observer.LearnRockEarBrace())
+                if (observer.LearnRockEarBrace() || observer.GiveInvitation(ZoneType.Ember))
                 {
                     bondBody = bond.GetComponentInChildren<SlimePrototypeBody>();
                     SlimeSkillFlash.Emit(bondBody, bond, ref bondFlash);

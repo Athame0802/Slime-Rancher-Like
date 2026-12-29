@@ -74,7 +74,7 @@ namespace SlimeRancher
 
         int ReadyBatches()
         {
-            if (kind is StationKind.Farm or StationKind.Quarry) return OutputSpace / BatchOutputCount;
+            if (kind is StationKind.Farm or StationKind.Quarry or StationKind.FishTank) return OutputSpace / BatchOutputCount;
             if (kind != StationKind.Crafting)
                 return Math.Min(OutputSpace / BatchOutputCount, AvailableMaterial(Input) / BatchInputCount);
             int batches = int.MaxValue;

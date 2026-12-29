@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SlimeRancher
 {
-    public enum StationKind { Farm, Quarry, Smelter, Laundry, Ranch, Crafting }
+    public enum StationKind { Farm, Quarry, Smelter, Laundry, Ranch, Crafting, FishTank }
 
     public sealed partial class WorkStation : StockPoint
     {
@@ -49,7 +49,7 @@ namespace SlimeRancher
         public int Assigned => workers.Count;
         public int WorkerCapacity => kind switch
         {
-            StationKind.Farm => FarmSeats.Length, StationKind.Laundry or StationKind.Ranch or StationKind.Crafting => 3,
+            StationKind.Farm => FarmSeats.Length, StationKind.Laundry or StationKind.Ranch or StationKind.Crafting or StationKind.FishTank => 3,
             StationKind.Smelter => 1, _ => 5
         };
         internal int AvailableWorkerSlots
@@ -69,6 +69,7 @@ namespace SlimeRancher
             StationKind.Farm => farm != null && !farm.IsBuilding,
             StationKind.Ranch => ranch != null,
             StationKind.Crafting => crafting != null,
+            StationKind.FishTank => fishTank != null,
             _ => true
         });
         internal override float ConstructionProgress => farm != null && farm.IsBuilding
@@ -78,7 +79,7 @@ namespace SlimeRancher
         public WorkSkill RequiredSkill => kind switch
         {
             StationKind.Quarry => WorkSkill.Mining, StationKind.Smelter => WorkSkill.Fire,
-            StationKind.Laundry => WorkSkill.Water, StationKind.Crafting => WorkSkill.Crafting, _ => WorkSkill.Magic
+            StationKind.Laundry or StationKind.FishTank => WorkSkill.Water, StationKind.Crafting => WorkSkill.Crafting, _ => WorkSkill.Magic
         };
         internal string RequiredSkillName => RequiredSkill switch
         {
@@ -88,7 +89,7 @@ namespace SlimeRancher
         public SlimeMotion Motion => kind switch
         {
             StationKind.Quarry or StationKind.Crafting => SlimeMotion.Mine, StationKind.Smelter => SlimeMotion.Smelt,
-            StationKind.Laundry => SlimeMotion.Wash, _ => SlimeMotion.Farm
+            StationKind.Laundry or StationKind.FishTank => SlimeMotion.Wash, _ => SlimeMotion.Farm
         };
         public ItemId Output => kind switch
         {
@@ -97,7 +98,8 @@ namespace SlimeRancher
             StationKind.Laundry => ItemId.CleanLaundry,
             StationKind.Ranch => ItemCatalog.RanchProduct(RanchAnimal),
             StationKind.Crafting => SelectedRecipe.Output.id,
-            _ => FirstMaterial
+            StationKind.Farm or StationKind.FishTank => Accepts(FirstMaterial) ? FirstMaterial : ItemId.None,
+            _ => ItemId.None
         };
         ItemId Input => kind switch
         {
@@ -114,6 +116,7 @@ namespace SlimeRancher
                 {
                     StationKind.Farm => "작물 대기",
                     StationKind.Ranch => "동물 대기",
+                    StationKind.FishTank => "생선 대기",
                     _ => "제련 재료 대기"
                 };
                 string job = kind switch
@@ -122,6 +125,7 @@ namespace SlimeRancher
                     StationKind.Quarry => $"{ItemCatalog.DisplayName(output)} 채광",
                     StationKind.Smelter => $"{ItemCatalog.DisplayName(output)} 제련",
                     StationKind.Laundry => "빨랫감 세탁",
+                    StationKind.FishTank => $"{ItemCatalog.DisplayName(output)} 양식",
                     StationKind.Ranch => $"{ItemCatalog.DisplayName(RanchAnimal)} 사육",
                     _ => $"{SelectedRecipe.Name} 제작"
                 };
@@ -135,7 +139,8 @@ namespace SlimeRancher
         public static string NameOf(StationKind type) => type switch
         {
             StationKind.Quarry => "채석장", StationKind.Smelter => "제련소",
-            StationKind.Laundry => "세탁소", StationKind.Ranch => "마법 목장", StationKind.Crafting => "제작소", _ => "마법 농장"
+            StationKind.Laundry => "세탁소", StationKind.Ranch => "마법 목장", StationKind.Crafting => "제작소",
+            StationKind.FishTank => "수조", _ => "마법 농장"
         };
 
         public void Configure(StationKind type, bool animateConstruction = false)
@@ -145,12 +150,13 @@ namespace SlimeRancher
         }
 
         protected override bool SeparateMaterials => kind != StationKind.Quarry;
-        protected override int MaterialCapacity => kind switch { StationKind.Farm => 1, StationKind.Ranch => 12, _ => base.OutputCapacity };
+        protected override int MaterialCapacity => kind switch { StationKind.Farm or StationKind.FishTank => 1, StationKind.Ranch => 12, _ => base.OutputCapacity };
         protected override bool Accepts(ItemId id) => kind switch
         {
             StationKind.Smelter => CanRefine(id),
             StationKind.Laundry => id == ItemId.Laundry,
             StationKind.Farm => ItemCatalog.IsFarmCrop(id),
+            StationKind.FishTank => ItemCatalog.CategoryOf(id) == FoodCategory.Fish,
             StationKind.Ranch => ItemCatalog.IsRanchFeed(id),
             StationKind.Crafting => SelectedRecipe.Uses(id),
             _ => false
@@ -158,9 +164,9 @@ namespace SlimeRancher
 
         protected override void MaterialsChanged()
         {
-            if (kind != StationKind.Farm) return;
+            if (kind is not (StationKind.Farm or StationKind.FishTank)) return;
             SyncProductionMode();
-            farm?.SetCrop(FirstMaterial);
+            if (kind == StationKind.Farm) farm?.SetCrop(Output);
         }
 
         public void SetOre(ItemId ore)
@@ -256,6 +262,8 @@ namespace SlimeRancher
         {
             if (kind == StationKind.Laundry)
                 return transform.TransformPoint(new Vector3((index - 1) * 1.93f, 0f, 1.52f));
+            if (kind == StationKind.FishTank)
+                return transform.TransformPoint(new Vector3((index - 1) * 1.48f, 0f, 2.15f));
             if (kind == StationKind.Ranch)
                 return transform.TransformPoint(new Vector3((index - 1) * 1.58f, 0f, index == 1 ? 2.85f : 3.34f));
             if (kind == StationKind.Crafting)
@@ -370,7 +378,7 @@ namespace SlimeRancher
 
         bool HasIngredients => kind switch
         {
-            StationKind.Farm => AvailableMaterial(FirstMaterial) > 0,
+            StationKind.Farm or StationKind.FishTank => Output != ItemId.None && AvailableMaterial(Output) > 0,
             StationKind.Quarry => true,
             StationKind.Crafting => CraftMaterialsReady(),
             StationKind.Ranch => ranchResidents > 0 && Input != ItemId.None,
@@ -383,7 +391,7 @@ namespace SlimeRancher
         {
             StationKind.Ranch => RanchBatchLabor,
             StationKind.Crafting => SelectedRecipe.Labor,
-            StationKind.Farm => ItemCatalog.FoodStats(FirstMaterial).labor,
+            StationKind.Farm or StationKind.FishTank => ItemCatalog.FoodStats(Output).labor,
             StationKind.Quarry => Output switch
             {
                 ItemId.IronOre => 50f, ItemId.Sand => 24f, ItemId.Clay => 36f, _ => 32f
@@ -413,7 +421,8 @@ namespace SlimeRancher
 
         void Update()
         {
-            if (kind == StationKind.Crafting) UpdateCraftingMaterials();
+            if (kind is StationKind.Crafting or StationKind.Farm) RetrySetAsideMaterials();
+            if (kind == StationKind.FishTank) UpdateFishTank();
             SyncProductionMode();
             ObserveEmberglassStation();
             int productivity = 0;
@@ -469,7 +478,7 @@ namespace SlimeRancher
                 StationKind.Farm => (GameSound.WorkFarm, 1.85f),
                 StationKind.Quarry => (GameSound.WorkQuarry, 1.25f),
                 StationKind.Smelter => (GameSound.WorkSmelter, 2.25f),
-                StationKind.Laundry => (GameSound.WorkLaundry, 1.7f),
+                StationKind.Laundry or StationKind.FishTank => (GameSound.WorkLaundry, 1.7f),
                 StationKind.Ranch => (GameSound.WorkRanch, 1.95f),
                 _ => (GameSound.WorkCraft, 1.55f),
             };
@@ -568,6 +577,9 @@ namespace SlimeRancher
             Vector3 stockPosition;
             switch (kind)
             {
+                case StationKind.FishTank:
+                    StartFishTank();
+                    return;
                 case StationKind.Crafting:
                     StartCrafting();
                     return;
@@ -582,7 +594,7 @@ namespace SlimeRancher
                         return;
                     }
                     farm = Instantiate(prefab, transform, false);
-                    farm.SetCrop(FirstMaterial);
+                    farm.SetCrop(Output);
                     // The seed crop is not shelved: it is the planted bed itself.
                     DisplayMaterialsPlanted(farm.PlantedCrops);
                     DisplayStockOn(farm.StockAnchor);

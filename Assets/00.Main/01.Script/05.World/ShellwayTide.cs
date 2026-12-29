@@ -78,6 +78,11 @@ namespace SlimeRancher
         internal void RestoreAccess(bool bridgeOpen, bool learnedInk)
         {
             inkLearned |= learnedInk;
+            if (inkLearned)
+            {
+                shells = shellTrail.Length;
+                inkEncounter.gameObject.SetActive(true);
+            }
             if (!bridgeOpen) return;
             unfold = true;
             opening = 1f;
@@ -102,9 +107,13 @@ namespace SlimeRancher
 
         internal void Bond(PlayerController player)
         {
-            if (!CanBond || player == null) return;
-            inkLearned = true;
-            player.EnableInkTrail();
+            if (player == null) return;
+            if (CanBond)
+            {
+                inkLearned = true;
+                player.EnableInkTrail();
+            }
+            else if (!inkLearned || !player.GiveInvitation(ZoneType.Beach)) return;
             SlimeSkillFlash.Emit(inkEncounter.GetComponentInChildren<SlimePrototypeBody>(), inkEncounter, ref inkFlash);
         }
 

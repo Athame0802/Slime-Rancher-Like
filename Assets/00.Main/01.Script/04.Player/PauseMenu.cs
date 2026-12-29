@@ -61,12 +61,16 @@ namespace SlimeRancher
 
             if (player != null)
             {
-                pause = Panel("일시 정지", new(406, 406));
-                AddButton(pause, "계속하기", new(0, 49), new(310, 54), Mint, () => Close());
-                AddButton(pause, "저장", new(0, -14), new(310, 54), YellowSoft, SaveGame);
-                AddButton(pause, "설정", new(0, -77), new(310, 54), Beige, OpenSettings);
-                saveNotice = Text(pause, "", new(0, -136), new(320, 30), 17);
-                Text(pause, "ESC · 계속하기", new(0, -173), new(280, 28), 16);
+                pause = Panel("일시 정지", new(406, 532));
+                AddButton(pause, "계속하기", new(0, 112), new(310, 54), Mint, () => Close());
+                AddButton(pause, "저장", new(0, 49), new(310, 54), YellowSoft, SaveGame);
+                AddButton(pause, "설정", new(0, -14), new(310, 54), Beige, OpenSettings);
+                returnToTitle = AddButton(pause, "타이틀로 나가기", new(0, -77), new(310, 54), Beige,
+                    () => OpenExitConfirmation(ExitAction.Title));
+                quitGame = AddButton(pause, "게임 종료", new(0, -140), new(310, 54), AlertFill,
+                    () => OpenExitConfirmation(ExitAction.Quit));
+                saveNotice = Text(pause, "", new(0, -199), new(320, 30), 17);
+                Text(pause, "ESC · 계속하기", new(0, -236), new(280, 28), 16);
             }
 
             settings = Panel("설정", new(782, 630));
@@ -78,11 +82,6 @@ namespace SlimeRancher
                 tabButtons[i] = AddButton(settings, tabNames[i], new(-270 + 180 * i, 192), new(172, 44), Beige,
                     () => ShowTab(tab)).image;
             }
-            if (player != null)
-                returnToTitle = AddButton(settings, "타이틀로 나가기", new(-26, -271), new(156, 44), Beige,
-                    () => OpenExitConfirmation(ExitAction.Title));
-            quitGame = AddButton(settings, "게임 종료", new(120, -271), new(120, 44), UiPalette.AlertFill,
-                () => OpenExitConfirmation(ExitAction.Quit));
             AddButton(settings, "뒤로 · ESC", new(279, -271), new(154, 44), Beige, Back);
             BuildOptions();
 
@@ -91,8 +90,9 @@ namespace SlimeRancher
             for (int i = 0; i < keyLabels.Length; i++)
             {
                 var command = (PlayerCommand)i;
-                float x = i < 9 ? -180f : 180f;
-                float y = 164f - i % 9 * 40f;
+                int rows = (keyLabels.Length + 1) / 2;
+                float x = i < rows ? -180f : 180f;
+                float y = 171f - i % rows * 39f;
                 var row = UiShapes.Rounded(bindings, GameplayBindings.Label(command),
                     new(x, y), new(352, 36), Beige, 12);
                 Text(row.transform, GameplayBindings.Label(command), new(-65, 0), new(194, 28), 17, false);
@@ -100,7 +100,7 @@ namespace SlimeRancher
                     () => BeginCapture(command));
                 keyLabels[i] = button.GetComponentInChildren<TMP_Text>();
             }
-            controlNotice = Text(bindings, "", new(0, -213), new(684, 34), 17);
+            controlNotice = Text(bindings, "", new(0, -222), new(684, 34), 17);
             AddButton(bindings, "기본 키 복원", new(-278, -271), new(156, 44), Beige, ResetKeys);
             AddButton(bindings, "뒤로 · ESC", new(279, -271), new(154, 44), Beige, Back);
 
@@ -278,7 +278,7 @@ namespace SlimeRancher
         void CancelExit()
         {
             if (exiting) return;
-            Show(settings);
+            Show(pause);
             Button previous = pendingExit == ExitAction.Title ? returnToTitle : quitGame;
             EventSystem.current?.SetSelectedGameObject(previous.gameObject);
         }
@@ -295,7 +295,7 @@ namespace SlimeRancher
                     return;
                 }
                 BeginExit();
-                SceneManager.LoadSceneAsync(sceneIndex);
+                LoadingScreen.Load(sceneIndex);
                 return;
             }
             BeginExit();

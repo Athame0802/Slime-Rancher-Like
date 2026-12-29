@@ -5,6 +5,16 @@ namespace SlimeRancher
 {
     public sealed partial class PlayerController
     {
+        internal bool HasBond(ZoneType region) => region switch
+        {
+            ZoneType.Dewwind => HasWindGlide,
+            ZoneType.Beach => inkTrail != null,
+            ZoneType.Ember => HasRockEarBrace,
+            ZoneType.Echolime => HasDiscoveredSlime(SlimeKind.CompassFlower),
+            ZoneType.Wetland => HasMistLantern,
+            _ => false
+        };
+
         internal PlayerSave CaptureSave(bool workMode) => new()
         {
             position = transform.position, yaw = transform.eulerAngles.y, pitch = pitch,

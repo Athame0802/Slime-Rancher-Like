@@ -14,6 +14,7 @@ namespace SlimeRancher
         float autoSaveRemaining = AutoSaveInterval;
         internal event Action ProgressSaved;
         internal bool IsRestoring { get; private set; }
+        internal WorkshopProgress Workshop { get; private set; } = new();
 
         void TickAutoSave()
         {
@@ -72,7 +73,7 @@ namespace SlimeRancher
             {
                 version = GameSave.Version, scene = gameObject.scene.path, money = Money, outings = Outing,
                 passes = passes.OrderBy(zone => zone).ToArray(), visited = visited.OrderBy(zone => zone).ToArray(),
-                player = player.CaptureSave(IsWorkMode), plots = plots, pickups = pickups,
+                player = player.CaptureSave(IsWorkMode), workshop = Workshop, plots = plots, pickups = pickups,
                 shellwayBridge = FindFirstObjectByType<ShellwayTide>()?.SavedBridgeOpen == true,
                 moonmistBridge = FindFirstObjectByType<MoonmistEncounters>()?.SavedBridgeOpen == true,
                 emberPassage = FindFirstObjectByType<EmberglassCanyon>()?.SavedPassageOpen == true,
@@ -100,19 +101,28 @@ namespace SlimeRancher
                         throw new InvalidOperationException("Saved factory is missing from the scene.");
                     plan?.RestoreLayout(saved.plots);
                     Money = saved.money;
+                    Workshop = saved.workshop;
                     passes.UnionWith(saved.passes);
                     visited.UnionWith(saved.visited);
                 })) yield break;
 
                 // Restored buildings initialize their stock displays and work positions in Start.
                 yield return null;
-                RunRestoreStep(() => ApplyProgress(saved));
+                if (!RunRestoreStep(() => ApplyProgress(saved))) yield break;
             }
             finally
             {
                 IsRestoring = false;
                 Time.timeScale = oldScale;
             }
+            if (Workshop.PartyInProgress || Workshop.Memory != null)
+                RunRestoreStep(() =>
+                {
+                    var yard = FindFirstObjectByType<PartyYard>();
+                    if (!yard) throw new InvalidOperationException("Party yard missing.");
+                    if (Workshop.PartyInProgress) StorybookIntro.BeginEnding(player, yard);
+                    else yard.RestoreMemory(Workshop.Memory);
+                });
         }
 
         static bool RunRestoreStep(Action restore)
@@ -127,7 +137,7 @@ namespace SlimeRancher
                 Debug.LogException(ex);
                 GameSave.MarkLoadFailed();
                 int title = SceneUtility.GetBuildIndexByScenePath(TitleScreen.ScenePath);
-                if (title >= 0) SceneManager.LoadSceneAsync(title);
+                if (title >= 0) LoadingScreen.Load(title);
                 return false;
             }
         }
@@ -148,6 +158,8 @@ namespace SlimeRancher
             if (saved.emberPassage) FindFirstObjectByType<EmberglassCanyon>()?.RestorePassage();
             Physics.SyncTransforms();
             player.RestoreSave(saved.player);
+            if (saved.player.rockEarBrace) FindFirstObjectByType<EmberglassCanyon>()?.RestoreBond();
+            if (saved.player.mistLantern) FindFirstObjectByType<MoonmistEncounters>()?.RestoreGuide();
             UpdatePlayerZone(player.transform.position);
             Outing = saved.outings;
             SetWorkMode(saved.player.workMode);

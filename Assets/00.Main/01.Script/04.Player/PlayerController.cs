@@ -80,11 +80,18 @@ namespace SlimeRancher
 
         void Awake()
         {
-            Inventory.ItemAdded += DiscoverSlime;
+            Inventory.ItemAdded += OnItemAdded;
             Bindings = new GameplayBindings();
         }
 
         internal bool HasDiscoveredSlime(SlimeKind kind) => discoveredSlimes.Contains(kind);
+
+        void OnItemAdded(ItemStack item)
+        {
+            if (pulledPoint is WorkStation station && station.IsOutputPile(pulledPile))
+                GameManager.Instance?.Workshop.CollectProduct(item.id);
+            DiscoverSlime(item);
+        }
 
         void DiscoverSlime(ItemStack item)
         {
@@ -130,6 +137,9 @@ namespace SlimeRancher
 
         void OnDisable()
         {
+            hud?.Training?.Close(false);
+            hud?.Party?.Close();
+            hud?.Dialogue?.Close(false);
             hud?.Pause?.Close(resume: false);
             if (hud != null) hud.Factory?.Close();
             if (hud != null && hud.Menu != null && hud.Menu.IsOpen) hud.Menu.Close();
@@ -143,7 +153,7 @@ namespace SlimeRancher
         void OnDestroy()
         {
             RemoveMistBeacon();
-            Inventory.ItemAdded -= DiscoverSlime;
+            Inventory.ItemAdded -= OnItemAdded;
             windGlideVfx.Dispose();
             inkTrail?.Dispose();
             screenEffects?.Dispose();
@@ -163,9 +173,17 @@ namespace SlimeRancher
 
         void Update()
         {
+            if (WatchingParty) return;
             if (GameManager.Instance?.IsRestoring == true) return;
             if (Time.frameCount == resumeFrame) return;
             bool escape = GameplayBindings.EscapePressed;
+            if (hud?.Party?.IsOpen == true)
+            {
+                if (escape || Bindings.Pressed(PlayerCommand.Party)) hud.Party.Close();
+                return;
+            }
+            if (hud?.Training?.IsOpen == true) { if (escape) hud.Training.Defer(); return; }
+            if (hud?.Dialogue?.IsOpen == true) { hud.Dialogue.Tick(escape); return; }
             if (hud?.Pause?.IsOpen == true) { hud.Pause.Tick(escape); return; }
             if (IsRecovering) { TickRecovery(); return; }
             if (TryBeginWaterRecovery()) return;
@@ -185,6 +203,11 @@ namespace SlimeRancher
                     if (toggleCodex || escape) hud.Codex.Close();
                     return;
                 }
+                if (!escape && !EditingDawnLink && Bindings.Pressed(PlayerCommand.Party) && hud.Party.Open())
+                {
+                    StopSuction();
+                    return;
+                }
                 if (toggleCodex && !escape)
                 {
                     StopSuction();
@@ -199,6 +222,11 @@ namespace SlimeRancher
                 ResetGroundAudio();
                 windGlideVfx.Reset();
                 hud?.Pause?.Open();
+                return;
+            }
+            if (hud != null && !EditingDawnLink && hud.Training.TryPrompt(GameManager.Instance, hud.Dialogue))
+            {
+                StopSuction();
                 return;
             }
             if (cursorWanted && Cursor.lockState != CursorLockMode.Locked) LockCursor();
@@ -236,7 +264,10 @@ namespace SlimeRancher
                 waitForRelease = false;
             }
             if (!EditingDawnLink && InInteractionRange && Bindings.Pressed(PlayerCommand.Interact) &&
-                (TryMeadowInteraction() || hud != null && (hud.Factory.Open(AimTarget) || hud.Menu.Open(AimTarget))))
+                (AimTarget.GetComponentInParent<PartyKeepsake>() is PartyKeepsake gift && gift.Open(this) ||
+                    TryMeadowInteraction() || hud != null && (hud.Dialogue.Open(AimTarget) ||
+                    AimTarget.GetComponentInParent<PartyStation>() is PartyStation station && hud.Party.OpenAt(station) ||
+                    hud.Factory.Open(AimTarget) || hud.Menu.Open(AimTarget))))
             {
                 StopSuction();
                 return;
@@ -261,8 +292,11 @@ namespace SlimeRancher
             else StopSuction();
         }
 
+        internal bool WatchingParty { get; set; }
+
         void LateUpdate()
         {
+            if (WatchingParty) return;
             if (screenEffects != null)
             {
                 Quaternion shake = screenEffects.TickImpact(Time.unscaledDeltaTime);
@@ -469,6 +503,17 @@ namespace SlimeRancher
             return true;
         }
 
+        internal bool CanInvite(ZoneType zone) => GameManager.Instance.Workshop.CanInvite(zone, this);
+
+        internal bool GiveInvitation(ZoneType zone)
+        {
+            var gm = GameManager.Instance;
+            if (!gm.Workshop.TryInvite(zone, this)) return false;
+            gm.Audio.Play(GameSound.SkillLearned, .77f);
+            GameManager.ShowMessage($"{GameManager.ZoneName(zone)} · 초대장 전달 완료  ({WorkshopProgress.InvitationCount - gm.Workshop.RemainingInvitations}/{WorkshopProgress.InvitationCount})");
+            return true;
+        }
+
         bool TryMeadowInteraction()
         {
             if (AimTarget.GetComponentInParent<SlimeAgent>() is { Kind: SlimeKind.CompassFlower } guide)
@@ -478,6 +523,7 @@ namespace SlimeRancher
                     DiscoverSlime(new ItemStack(ItemId.Slime, 1) { slimeKind = guide.Kind });
                     guide.FlashSkill();
                 }
+                else if (GiveInvitation(ZoneType.Echolime)) guide.FlashSkill();
                 return true;
             }
             if (Bindings.Held(PlayerCommand.Sprint) &&
@@ -673,11 +719,18 @@ namespace SlimeRancher
             }
 
             if (!suctionTarget.PullTowards(hand, suctionSpeed)) return;
+            FinishSuction();
+        }
+
+        void FinishSuction()
+        {
             Component collected = (Component)suctionTarget;
             var itemStack = suctionTarget.GetItem();
             if (Inventory.Add(itemStack))
             {
                 bool slime = itemStack.id == ItemId.Slime;
+                if (slime) GameManager.Instance?.Workshop.Complete(FactoryLesson.CaptureSlime);
+                if (itemStack.id == ItemId.Carrot) GameManager.Instance?.Workshop.Complete(FactoryLesson.CollectCarrot);
                 GameManager.Instance?.Audio.Play(slime ? GameSound.SlimeCapture : GameSound.ItemPickup,
                     slime ? .84f : .52f);
                 collected.gameObject.SetActive(false);
@@ -849,8 +902,14 @@ namespace SlimeRancher
                 else if (station != null && station.TryGetIntakeTarget(item, out var target))
                     velocity = AimThrow(pickupCenter, target, launchSpeed);
                 else if (recipient != null) velocity = AimThrow(pickupCenter, recipient.PickupCenter, launchSpeed);
-                if (food != null) food.Launch(velocity);
-                else FieldPickup.Drop(item, position, velocity);
+                if (food != null)
+                {
+                    food.LaunchedByPlayer = true;
+                    food.Launch(velocity);
+                    if (item.id == ItemId.Carrot && (station != null || saleIntake != null || depot != null))
+                        hud?.Training?.CarrotLaunched(aimHit.distance / launchSpeed + .1f);
+                }
+                else FieldPickup.DropSaleBundle(item, position, velocity).LaunchedByPlayer = true;
             }
         }
 

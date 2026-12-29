@@ -24,6 +24,8 @@ namespace SlimeRancher
         };
 
         readonly RectTransform safe, shortcut, popup, panel;
+        readonly RectTransform partyShortcut;
+        readonly TMP_Text partyKey;
         readonly RectTransform entries;
         readonly Image[] appetite = new Image[10];
         readonly TMP_Text foodNeed, shortcutKey;
@@ -44,7 +46,7 @@ namespace SlimeRancher
         {
             get
             {
-                var card = popup.gameObject.activeSelf ? popup : shortcut;
+                var card = popup.gameObject.activeSelf ? popup : partyShortcut.gameObject.activeSelf ? partyShortcut : shortcut;
                 return card.gameObject.activeSelf
                     ? card.anchoredPosition.y + card.rect.height * card.localScale.y * .5f
                     : 0f;
@@ -60,6 +62,11 @@ namespace SlimeRancher
             var key = UiShapes.Rounded(shortcut, "Key", new Vector2(-51, 0), new Vector2(72, 26), UiPalette.YellowSoft, 8);
             shortcutKey = Label(key.transform, "Shortcut key", Vector2.zero, new Vector2(66, 24), 15, Ink, true);
             Label(shortcut, "Shortcut label", new Vector2(40, 0), new Vector2(104, 28), 16, Ink, true).text = "슬라임 도감";
+            partyShortcut = Card(safe, "Party shortcut", Vector2.right, Vector2.zero, new Vector2(198, 36), UiPalette.Ivory, 18).rectTransform;
+            var partyCap = UiShapes.Rounded(partyShortcut, "Key", new Vector2(-51, 0), new Vector2(72, 26), UiPalette.Mint, 8);
+            partyKey = Label(partyCap.transform, "Party key", Vector2.zero, new Vector2(66, 24), 15, Ink, true);
+            Label(partyShortcut, "Party label", new Vector2(40, 0), new Vector2(106, 28), 16, Ink, true).text = "파티 준비 현황";
+            hud.TrackHudText(partyShortcut);
 
             popup = Card(safe, "Slime discovery", Vector2.right, Vector2.zero, PopupSize, UiPalette.Ivory, 26).rectTransform;
             var well = UiShapes.Shape(popup, "Icon well", new Vector2(-154, 24), new Vector2(74, 74), UiShapes.Disc, UiPalette.YellowSoft);
@@ -200,6 +207,8 @@ namespace SlimeRancher
 
             bool isPlaying = !IsOpen && !workshopOpen;
             shortcut.gameObject.SetActive(isPlaying);
+            bool showParty = isPlaying && GameManager.Instance != null && GameManager.Instance.Workshop.PartyUnlocked;
+            partyShortcut.gameObject.SetActive(showParty);
             if (!isPlaying)
             {
                 popup.gameObject.SetActive(false);
@@ -209,6 +218,12 @@ namespace SlimeRancher
             // Keep the corner labels above the inventory when the available width is tight.
             float bottom = safe.rect.width < 820f ? 153f : 24f;
             shortcut.anchoredPosition = new Vector2(-121, bottom + 18);
+            if (showParty)
+            {
+                partyShortcut.anchoredPosition = new Vector2(-121, bottom + 60);
+                partyKey.text = player.Bindings.Display(PlayerCommand.Party);
+                bottom += 42f;
+            }
             string key = player.Bindings.Display(PlayerCommand.Codex);
             if (shortcutKey.text != key) shortcutKey.text = key;
             float scale = Mathf.Clamp01((safe.rect.width - 44f) / PopupSize.x);

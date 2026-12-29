@@ -25,6 +25,8 @@ namespace SlimeRancher
             recipeIndex = saved.recipe;
             if (System.Array.IndexOf(QuarryMaterials, saved.ore) >= 0) quarryMaterial = saved.ore;
             RestoreSave(saved);
+            bool legacyFarmMaterial = kind == StationKind.Farm && FirstMaterial != ItemId.None && !Accepts(FirstMaterial);
+            if (legacyFarmMaterial) SetAsideUnusedMaterials();
             if (kind == StationKind.Ranch && ranch != null)
             {
                 foreach (var animal in saved.animals)
@@ -36,7 +38,7 @@ namespace SlimeRancher
             SyncProductionMode();
             modeProgress.Clear();
             for (int i = 0; i < saved.modeIds.Length; i++) modeProgress[saved.modeIds[i]] = saved.modeLabor[i];
-            labor = saved.labor;
+            labor = legacyFarmMaterial ? 0d : saved.labor;
         }
     }
 }

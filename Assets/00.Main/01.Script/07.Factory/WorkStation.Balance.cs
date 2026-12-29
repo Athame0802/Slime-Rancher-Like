@@ -70,8 +70,8 @@ namespace SlimeRancher
         {
             get
             {
-                if (FirstMaterial == ItemId.None) return "";
-                var food = ItemCatalog.FoodStats(FirstMaterial);
+                if (Output == ItemId.None) return "";
+                var food = ItemCatalog.FoodStats(Output);
                 double rate = 0;
                 foreach (var worker in workers)
                     if (worker != null) rate += WorkRate(worker);
@@ -118,6 +118,7 @@ namespace SlimeRancher
         int BatchOutputCount => kind switch
         {
             StationKind.Farm => 3,
+            StationKind.FishTank => 2,
             StationKind.Quarry => Output == ItemId.RockSalt ? 1 : 2,
             StationKind.Smelter when Input is ItemId.Sand or ItemId.Clay => 2,
             StationKind.Crafting => SelectedRecipe.Output.count,
@@ -128,7 +129,7 @@ namespace SlimeRancher
         {
             int mode = kind switch
             {
-                StationKind.Farm or StationKind.Quarry => (int)Output,
+                StationKind.Farm or StationKind.Quarry or StationKind.FishTank => (int)Output,
                 StationKind.Smelter => (int)Input,
                 StationKind.Crafting => RecipeIndex,
                 _ => 0

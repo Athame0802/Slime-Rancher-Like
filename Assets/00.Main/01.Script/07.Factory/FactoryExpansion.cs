@@ -61,6 +61,7 @@ namespace SlimeRancher
                     center.y = plan.Yard.min.y + .068f;
                     plan.plots.Add(new Plot { center = center, side = side, row = row, column = column });
                 }
+            PartyYard.Install(plan);
             // Keep the original fifteen plot numbers stable.
             plan.plots.Sort((a,b) => (a.column > 1) != (b.column > 1) ? a.column.CompareTo(b.column) : Mathf.Abs(a.center.z - b.center.z) < 3f
                 ? a.center.x.CompareTo(b.center.x) : b.center.z.CompareTo(a.center.z));
@@ -104,6 +105,7 @@ namespace SlimeRancher
         {
             WorkStation { Kind: StationKind.Ranch } => (int)BuildKind.Ranch,
             WorkStation { Kind: StationKind.Crafting } => (int)BuildKind.Crafting,
+            WorkStation { Kind: StationKind.FishTank } => (int)BuildKind.FishTank,
             WorkStation station => (int)station.Kind,
             SupplyDepot => (int)BuildKind.Supply,
             StorageChest => (int)BuildKind.Storage,

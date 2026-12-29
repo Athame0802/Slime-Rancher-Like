@@ -19,6 +19,8 @@ namespace SlimeRancher
             if (other.GetComponentInParent<IFieldItem>() is not MonoBehaviour actor || !actor.isActiveAndEnabled) return;
             var item = (IFieldItem)actor;
             if (!item.CanCollect || !item.IsLaunched || !shop.TrySell(item.GetItem())) return;
+            if (actor is FoodItem { LaunchedByPlayer: true } or FieldPickup { LaunchedByPlayer: true })
+                GameManager.Instance.Workshop.Deliver(item.GetItem().id, sale: true);
             actor.gameObject.SetActive(false);
             Destroy(actor.gameObject);
         }

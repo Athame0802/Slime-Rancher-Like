@@ -138,6 +138,13 @@ namespace SlimeRancher
         internal virtual bool TryReceive(IFieldItem item)
         {
             if (this is Shop || !item.CanCollect || !item.IsLaunched || !TryStore(item.GetItem())) return false;
+            if (item is FoodItem { LaunchedByPlayer: true } food)
+            {
+                var id = food.GetItem().id;
+                if (this is SupplyDepot) GameManager.Instance?.Workshop.Deliver(id, sale: false);
+                if (this is WorkStation { Kind: StationKind.Farm } && id == ItemId.Carrot)
+                    GameManager.Instance?.Workshop.Complete(FactoryLesson.PlantCarrot);
+            }
             GameManager.PlayWorldSound(GameSound.Deposit, item.PickupCenter, .72f);
             var actor = ((Component)item).gameObject;
             actor.SetActive(false);
@@ -163,6 +170,9 @@ namespace SlimeRancher
             return !Physics.Linecast(eye, pile.Position, out var hit, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Ignore) || hit.collider.GetComponentInParent<StockPoint>() == this;
         }
+
+        internal bool IsOutputPile(StockPile pile) => pile == stock;
+        internal bool HasOutput(ItemId id) => stock.CountOf(id) > 0;
 
         internal bool PullStock(StockPile pile, Inventory inventory, Vector3 hit, Vector3 hand, out bool full)
         {

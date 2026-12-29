@@ -23,6 +23,7 @@ namespace SlimeRancher
             return action switch
             {
                 Action.AirPouch when !player.HasWindGlide && NearAirPouch(player) => $"[{key}] 교감",
+                Action.AirPouch when NearAirPouch(player) && player.CanInvite(ZoneType.Dewwind) => $"[{key}] 초대장 건네기",
                 Action.Vane => $"[{key}] 돌리기",
                 Action.Lever when region.CanPullWindmillLever => $"[{key}] 당기기",
                 Action.Rabbit when rabbit.CanCatch(player.transform.position) =>
@@ -37,7 +38,7 @@ namespace SlimeRancher
             switch (action)
             {
                 case Action.AirPouch:
-                    if (NearAirPouch(player)) player.MeetAirPouch();
+                    if (NearAirPouch(player) && !player.MeetAirPouch()) player.GiveInvitation(ZoneType.Dewwind);
                     break;
                 case Action.Vane:
                     vane.Turn();

@@ -35,11 +35,14 @@ namespace SlimeRancher
         RectTransform saveSlime;
         float saveAnimationStarted;
         TutorialPopup tutorial;
+        internal WorkshopTutorial Training { get; private set; }
         internal WorkshopMenu Menu { get; private set; }
         internal SlimeCodex Codex { get; private set; }
         internal FactoryUI Factory { get; private set; }
         internal PauseMenu Pause { get; private set; }
-        bool IsPanelOpen => Menu.IsOpen || Codex.IsOpen || Factory.IsOpen || Pause.IsOpen;
+        internal ForemanDialogue Dialogue { get; private set; }
+        internal PartyStatus Party { get; private set; }
+        bool IsPanelOpen => Menu.IsOpen || Codex.IsOpen || Factory.IsOpen || Pause.IsOpen || Dialogue.IsOpen || Training.IsOpen || Party.IsOpen;
         RectTransform safe;
         GameManager gm;
         float messageUntil;
@@ -113,8 +116,11 @@ namespace SlimeRancher
             hammer.rectTransform.SetAsFirstSibling();
 
             tutorial = new TutorialPopup(safe);
+            Training = new WorkshopTutorial(safe, player, tutorial);
             TrackHudText(safe);
-            Menu = new WorkshopMenu(safe, player);
+            Party = new PartyStatus(safe, player);
+            Dialogue = new ForemanDialogue(safe, player, status.gameObject, Party);
+            Menu = new WorkshopMenu(safe, player, Dialogue);
             Codex = new SlimeCodex(safe, player, this);
             Factory = new FactoryUI(safe, player, status.gameObject);
             Pause = new PauseMenu(safe, player);
@@ -174,10 +180,12 @@ namespace SlimeRancher
             RefreshSafeArea();
             bool textResized = ApplyHudOptions();
             Pause.Fit();
-            Codex.Tick(Menu.IsOpen || Factory.IsOpen || Pause.IsOpen);
+            Party.Fit();
+            Codex.Tick(Menu.IsOpen || Factory.IsOpen || Pause.IsOpen || Dialogue.IsOpen || Training.IsOpen || Party.IsOpen);
             TickSaveAnimation();
             string interactionKey = player.InteractionKey;
-            tutorial.Tick(player.Tutorials.Current, IsPanelOpen, player.Bindings);
+            if (!Training.ShowLesson(gm, IsPanelOpen))
+                tutorial.Tick(player.Tutorials.Current, IsPanelOpen, player.Bindings);
             for (int i = 0; i < slotKeys.Length; i++)
             {
                 string key = player.Bindings.Display(PlayerCommand.Slot1 + i);
@@ -271,12 +279,18 @@ namespace SlimeRancher
             {
                 bool near = player.InInteractionRange && player.CanUseWorldControls;
                 string key = near ? interactionKey : "";
-                if (target.GetComponentInParent<MoonmistLandmark>() is MoonmistLandmark landmark)
-                    hint = ControlHint(key, landmark.Hint(near));
+                if (Dialogue.CanTalkTo(target))
+                    hint = ControlHint(key, "작업반장과 대화");
+                else if (target.GetComponentInParent<PartyKeepsake>() is PartyKeepsake gift)
+                    hint = ControlHint(key, gift.Hint);
+                else if (Party.Available && target.GetComponentInParent<PartyStation>() is PartyStation party)
+                    hint = ControlHint(key, party.Title + " 열기");
+                else if (target.GetComponentInParent<MoonmistLandmark>() is MoonmistLandmark landmark)
+                    hint = ControlHint(key, landmark.Hint(player, near));
                 else if (target.GetComponentInParent<EmberglassControl>() is EmberglassControl canyon)
                     hint = ControlHint(key, canyon.Hint(player, near));
                 else if (target.GetComponentInParent<ShellwayControl>() is ShellwayControl coast)
-                    hint = ControlHint(key, coast.Hint(near));
+                    hint = ControlHint(key, coast.Hint(player, near));
                 else if (target.GetComponentInParent<DewwindInteraction>() is DewwindInteraction interaction)
                     hint = interaction.Hint(player, key);
                 else if (target.GetComponentInParent<FoodItem>() is FoodItem foodItem)
@@ -300,6 +314,7 @@ namespace SlimeRancher
                 {
                     hint = ItemCatalog.SlimeName(guide.Kind);
                     if (key.Length > 0 && !player.HasDiscoveredSlime(guide.Kind)) hint += $" · [{key}] 교감";
+                    else if (key.Length > 0 && player.CanInvite(ZoneType.Echolime)) hint += $" · [{key}] 초대장 건네기";
                 }
                 else if (target.GetComponentInParent<SlimeAgent>() is SlimeAgent slime)
                 {
@@ -351,6 +366,7 @@ namespace SlimeRancher
                 hintPill.gameObject.SetActive(hint.Length > 0);
                 if (hint.Length > 0)
                 {
+                    hintPill.rectTransform.anchoredPosition = new Vector2(0, Dialogue.CanTalkTo(target) ? -164f : -30f);
                     Vector2 size = targetHint.GetPreferredValues(hint, 560f, 0f);
                     hintPill.rectTransform.sizeDelta = new Vector2(Mathf.Min(size.x, 560f) + 40f, size.y + 16f);
                     targetHint.rectTransform.sizeDelta = new Vector2(Mathf.Min(size.x, 560f) + 4f, size.y + 4f);
@@ -401,7 +417,7 @@ namespace SlimeRancher
             return stock switch
             {
                 WorkStation station => $"{station.StockName} · {station.ProductionJob}\n" +
-                    $"{station.ProductionWork} · 추가 배치 {station.AvailableWorkerSlots}마리",
+                    $"{station.ProductionWork} · 작업자 정원 {station.Assigned}/{station.WorkerCapacity}",
                 SupplyDepot depot => $"{depot.StockName} · {(depot.HasFood ? "식량 배급" : "식량 대기")}",
                 StorageChest => $"{stock.StockName} · 물품 보관",
                 Shop => $"{stock.StockName} · 물품 거래",
@@ -460,7 +476,7 @@ namespace SlimeRancher
 
         internal static string SlimeIcon(SlimeKind kind) => "Slime" + kind;
 
-        static RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 offset, Vector2 size)
+        internal static RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 offset, Vector2 size)
         {
             var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
             rect.SetParent(parent, false);

@@ -6,7 +6,6 @@ namespace SlimeRancher
     {
         MoonmistEncounters owner;
         int index;
-        bool met;
 
         internal void Configure(MoonmistEncounters parent, int slot)
         {
@@ -18,17 +17,16 @@ namespace SlimeRancher
         {
             if (owner == null) return;
             if (index != 6) { owner.Use(index); return; }
-            if (met || !player.MeetMistLantern()) return;
-            met = true;
+            if (!player.MeetMistLantern() && !player.GiveInvitation(ZoneType.Wetland)) return;
             var slime = GetComponent<SlimeAgent>();
             if (slime != null) slime.FlashSkill();
-            Destroy(gameObject, .80f);
         }
 
-        internal string Hint(bool near)
+        internal string Hint(PlayerController player, bool near)
         {
             if (!near || owner == null) return "";
-            if (index == 6) return met ? "" : "교감";
+            if (index == 6) return !player.HasMistLantern ? "교감" :
+                player.CanInvite(ZoneType.Wetland) ? "초대장 건네기" : "";
             return !owner.CanUse(index) ? "" : index == 5 ? "종 울리기" : "등불 켜기";
         }
 

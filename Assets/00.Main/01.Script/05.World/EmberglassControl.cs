@@ -14,7 +14,7 @@ namespace SlimeRancher
             return action switch
             {
                 Action.Lever => "당기기",
-                Action.Bond => "교감",
+                Action.Bond => player.HasRockEarBrace ? "초대장 건네기" : "교감",
                 _ => "잠그기"
             };
         }

@@ -14,6 +14,7 @@ namespace SlimeRancher
         public int money, outings;
         public ZoneType[] passes, visited;
         public PlayerSave player;
+        public WorkshopProgress workshop;
         public bool shellwayBridge, moonmistBridge, emberPassage;
         public PlotSave[] plots;
         public SlimeSave[] slimes;
@@ -81,7 +82,8 @@ namespace SlimeRancher
 
     internal static class GameSave
     {
-        internal const int Version = 1;
+        internal const int Version = 2;
+        static readonly int TutorialCount = Enum.GetValues(typeof(TutorialId)).Length;
         const int MaximumFileBytes = 8 * 1024 * 1024;
         static readonly UTF8Encoding Utf8 = new(false, true);
         static GameSaveData pending;
@@ -91,6 +93,7 @@ namespace SlimeRancher
             get
             {
 #if UNITY_EDITOR
+                if (TestFolder != null) return TestFolder;
                 return Path.Combine(Application.dataPath, "..", "UserSettings", "SlimeWorkshop");
 #else
                 return Application.persistentDataPath;
@@ -98,11 +101,17 @@ namespace SlimeRancher
             }
         }
         static string SavePath => Path.Combine(SaveDirectory, "progress.sav");
+#if UNITY_EDITOR
+        internal static string TestFolder { get; set; }
+#endif
         internal static bool Exists => File.Exists(SavePath) || File.Exists(SavePath + ".bak");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetPending()
         {
+#if UNITY_EDITOR
+            TestFolder = null;
+#endif
             pending = null;
             loadFailed = false;
         }
@@ -183,6 +192,7 @@ namespace SlimeRancher
         static bool Valid(GameSaveData data)
         {
             if (data == null || data.version != Version || data.scene != TitleScreen.GameScene || data.player == null ||
+                data.workshop == null || !data.workshop.Valid() ||
                 data.money < 0 || data.outings < 0 || !Defined(data.passes) || !Defined(data.visited) ||
                 data.plots == null || data.plots.Length > 100 || data.slimes == null || data.slimes.Length > 4000 ||
                 data.pickups == null || data.pickups.Length > 10000) return false;
@@ -195,7 +205,7 @@ namespace SlimeRancher
                 p.inventory.All(slot => slot != null && slot.items != null && slot.items.Length <= 1000 &&
                     slot.items.All(item => Item(item) && item.count == 1 && item.CanStackWith(slot.items[0])) &&
                     (slot.items.Length == 0 || slot.items.Length <= ItemCatalog.MaxStack(slot.items[0].id))) &&
-                Defined(p.discoveries) && p.tutorials != null && p.tutorials.Length <= 4 &&
+                Defined(p.discoveries) && p.tutorials != null && p.tutorials.Length <= TutorialCount &&
                 p.tutorials.All(t => t != null && Enum.IsDefined(typeof(TutorialId), t.id) &&
                     float.IsFinite(t.progress) && float.IsFinite(t.goal) && t.goal > 0f &&
                     !string.IsNullOrEmpty(t.title) && !string.IsNullOrEmpty(t.instruction)) &&

@@ -271,7 +271,7 @@ namespace SlimeRancher
         };
 
         public static bool IsFood(ItemId id) => CategoryOf(id) != FoodCategory.None;
-        internal static bool IsFarmCrop(ItemId id) => CategoryOf(id) is not (FoodCategory.None or FoodCategory.Meat);
+        internal static bool IsFarmCrop(ItemId id) => CategoryOf(id) is FoodCategory.Fruit or FoodCategory.Vegetable or FoodCategory.Mushroom;
         internal static bool IsRanchFeed(ItemId id) => CategoryOf(id) == FoodCategory.Vegetable;
 
         internal static ItemId RanchProduct(ItemId animal) => animal switch

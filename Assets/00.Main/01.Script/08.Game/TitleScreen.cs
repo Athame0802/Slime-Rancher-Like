@@ -13,7 +13,7 @@ namespace SlimeRancher
     {
         internal const string ScenePath = "Assets/00.Main/06.Scene/Title.unity";
         internal const string GameScene = "Assets/00.Main/06.Scene/Demo.unity";
-        const float FadeInSeconds = .65f, FadeOutSeconds = .35f;
+        const float FadeInSeconds = .65f;
         static readonly Vector2 Center = new(.5f, .5f);
         static readonly Vector2 MenuSize = new(552, 388);
         static readonly Color FadeColor = new(.09f, .14f, .13f);
@@ -101,7 +101,7 @@ namespace SlimeRancher
 
         void Update()
         {
-            if (settings == null || menu.gameObject.activeSelf) return;
+            if (loading || settings == null || menu.gameObject.activeSelf) return;
             if (settings.IsOpen) settings.Tick(GameplayBindings.EscapePressed);
             if (settings.IsOpen) return;
             menu.gameObject.SetActive(true);
@@ -148,20 +148,18 @@ namespace SlimeRancher
             settings.Open();
         }
 
-        void StartGame() => StartGame(null);
+        void StartGame() => EnterGame(false);
+        void ContinueGame() => EnterGame(true);
 
-        void ContinueGame()
+        void ReadFailed()
         {
-            if (loading || fade.enabled) return;
-            if (!GameSave.TryRead(out var saved))
-            {
-                saveNotice.text = "저장 파일을 불러올 수 없습니다.";
-                return;
-            }
-            StartGame(saved);
+            loading = false;
+            menu.gameObject.SetActive(true);
+            saveNotice.text = "저장 파일을 불러올 수 없습니다.";
+            EventSystem.current.SetSelectedGameObject(startButton.gameObject);
         }
 
-        void StartGame(GameSaveData saved)
+        void EnterGame(bool resume)
         {
             if (loading || fade.enabled) return;
             int sceneIndex = SceneUtility.GetBuildIndexByScenePath(GameScene);
@@ -170,9 +168,16 @@ namespace SlimeRancher
                 Debug.LogError($"Gameplay scene is missing from the build list: {GameScene}");
                 return;
             }
-            GameSave.QueueLoad(saved);
             loading = true;
-            StartCoroutine(EnterGame(sceneIndex));
+            EventSystem.current.SetSelectedGameObject(null);
+            menu.gameObject.SetActive(false);
+            if (resume)
+            {
+                LoadingScreen.Load(sceneIndex, ReadFailed);
+                return;
+            }
+            if (sceneCamera) sceneCamera.enabled = false;
+            StorybookIntro.Begin(transform, () => LoadingScreen.Load(sceneIndex));
         }
 
         IEnumerator FadeIn()
@@ -180,16 +185,6 @@ namespace SlimeRancher
             yield return Fade(1f, 0f, FadeInSeconds);
             fade.raycastTarget = false;
             fade.enabled = false;
-        }
-
-        IEnumerator EnterGame(int sceneIndex)
-        {
-            EventSystem.current.SetSelectedGameObject(null);
-            fade.transform.SetAsLastSibling();
-            fade.raycastTarget = true;
-            fade.enabled = true;
-            yield return Fade(fade.color.a, 1f, FadeOutSeconds);
-            yield return SceneManager.LoadSceneAsync(sceneIndex);
         }
 
         IEnumerator Fade(float from, float to, float duration)

@@ -250,6 +250,7 @@ namespace SlimeRancher
                 return;
             }
             if (!station.Assign(slime)) { ShowMessage("작업장에 빈 자리가 없습니다."); return; }
+            if (station.Kind == StationKind.Farm) Instance.Workshop.Complete(FactoryLesson.AssignFarm);
             ClearSelection();
             Instance.OrderAccepted?.Invoke();
 
@@ -306,6 +307,7 @@ namespace SlimeRancher
                 ShowMessage("서로 다른 건축물 두 곳을 골라야 합니다.");
                 return;
             }
+            Instance.Workshop.CompleteTransport();
             ClearSelection();
             Instance.OrderAccepted?.Invoke();
 

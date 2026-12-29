@@ -333,6 +333,7 @@ namespace SlimeRancher
                 StationKind.Quarry => GameSound.ProduceQuarry,
                 StationKind.Smelter => GameSound.ProduceSmelter,
                 StationKind.Laundry => GameSound.ProduceLaundry,
+                StationKind.FishTank => GameSound.ProduceRanch,
                 StationKind.Ranch => GameSound.ProduceRanch,
                 _ => GameSound.ProduceCraft,
             };
@@ -364,7 +365,7 @@ namespace SlimeRancher
             CompleteSunsetBatches(input, inputCount, product, now);
             // A seedless production batch can yield one extra unit. A recipe that
             // consumes ingredients keeps the normal ratio of inputs to output.
-            var rainbowProduct = kind is StationKind.Farm or StationKind.Quarry ? new ItemStack(output, 1) : product;
+            var rainbowProduct = kind is StationKind.Farm or StationKind.Quarry or StationKind.FishTank ? new ItemStack(output, 1) : product;
             bool bonusSpace = IsReady && HasIngredients && Input == input && Output == output &&
                 OutputSpace >= rainbowProduct.count;
             foreach (var worker in workers)

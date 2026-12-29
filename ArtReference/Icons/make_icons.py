@@ -787,7 +787,35 @@ def buildings():
     workshop.part("M 85 158 L 96 149 L 132 151 L 125 161 L 90 164 Z", "#8dbeb2", "#567c75", width=4, rim=False)
     workshop.part("M 145 157 L 157 151 Q 155 144 162 138 L 168 145 L 176 143 L 174 151 Q 168 159 161 156 L 151 165 Z", "#6a9ea0", "#456970", width=4, rim=False)
     workshop.line("M 75 179 V 192 M 184 179 V 191", "#3b7068", 9)
-    return farm, quarry, smelter, laundry, supply, storage, shop, ranch, workshop
+    tank = badge("BuildFishTank", "#abe3df", "#68b6bd", "#3f808d")
+    frame = "#3e6574"
+    copper = "#93634f"
+    tank.part("M 53 171 L 75 151 H 185 L 205 168 V 180 Q 204 188 193 190 H 66 Q 54 190 53 181 Z",
+              "#499b93", frame, rim=False)
+    tank.line("M 65 178 H 190", "#85c6af", 5)
+    tank.part("M 64 103 L 85 88 H 193 L 194 157 L 175 170 H 64 Z",
+              "#bcece1", frame, rim=False)
+    tank.fill("M 67 126 Q 89 118 109 125 Q 133 132 154 124 Q 167 120 176 123 V 166 H 67 Z",
+              "#6cc7d6")
+    tank.fill("M 69 153 Q 107 165 147 152 Q 159 148 176 151 V 167 H 67 Z",
+              "#56b2c2")
+    tank.part("M 176 105 L 193 92 V 157 L 176 170 Z", "#70b9c5", frame, width=4, rim=False)
+    tank.part("M 59 103 L 81 85 H 192 Q 199 85 197 92 L 179 108 H 62 Q 57 108 59 103 Z",
+              "#edb879", copper, width=4, rim=False)
+    tank.line("M 70 101 H 174", "#ffe2ab", 4)
+    tank.part(round_rect(167, 67, 23, 26, 6), "#72b0a4", frame, width=4, rim=False)
+    tank.part(round_rect(163, 65, 31, 9, 4), "#f6ce91", copper, width=4, rim=False)
+    tank.line("M 169 79 H 158 Q 151 79 151 88 V 93", copper, 6)
+    tank.line("M 169 78 H 158 Q 152 78 152 88", "#f3cd93", 3)
+    tank.part("M 105 137 Q 97 128 87 127 L 88 148 Q 98 148 106 143 "
+              "Q 123 157 143 143 Q 151 137 143 132 Q 123 119 105 137 Z",
+              "#ffc37e", "#925a57", width=4, rim=False)
+    tank.line("M 111 137 Q 121 130 129 132", "#ffe7aa", 3)
+    tank.dot(138, 136, 3, 3, "#4e465d")
+    tank.dot(154, 119, 3, 3, "#f5fff0")
+    tank.dot(161, 128, 2, 2, "#f5fff0")
+    tank.line("M 77 117 V 125", "#f5fff0", 4)
+    return farm, quarry, smelter, laundry, supply, storage, shop, ranch, workshop, tank
 
 
 def symbols():

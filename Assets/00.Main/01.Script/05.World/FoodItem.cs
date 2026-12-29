@@ -252,6 +252,7 @@ namespace SlimeRancher
         }
 
         public bool IsLaunched { get; private set; }
+        internal bool LaunchedByPlayer { get; set; }
         public ItemStack GetItem() => new ItemStack(id, 1) { playerHarvested = uprootedByPlayer };
         internal bool IsAvailableTo(SlimeAgent slime) => CanCollect && !IsPlanted && !uprootedByPlayer &&
             !pulling && extractionEndsAt == 0f && Time.time >= popEndsAt &&

@@ -18,10 +18,10 @@ namespace SlimeRancher
         const float DetailX = 232f;
 
         static readonly string[] BuildingIcons =
-            { "BuildFarm", "BuildQuarry", "BuildSmelter", "BuildLaundry", "BuildSupply", "BuildStorage", "BuildShop", "BuildRanch", "BuildCrafting", "BuildManagement" };
+            { "BuildFarm", "BuildQuarry", "BuildSmelter", "BuildLaundry", "BuildSupply", "BuildStorage", "BuildShop", "BuildRanch", "BuildCrafting", "BuildManagement", "BuildFishTank" };
         static readonly string[] BuildingInfo =
         {
-            "과일, 채소, 생선, 버섯을 던져 심으면 마법 슬라임이 기른다.",
+            "과일, 채소, 버섯을 던져 심으면 마법 슬라임이 기른다.",
             "채광 슬라임이 광석과 재료를 캔다. E로 캘 품목을 바꾼다.",
             "불 슬라임이 광석을 주괴로 제련하고 모래와 점토를 가공한다.",
             "물 슬라임이 세탁기 안에 들어가 빨랫감과 함께 빙글빙글 돌며 빨래를 한다.",
@@ -30,7 +30,8 @@ namespace SlimeRancher
             "업그레이드를 사고 농작물이나 제련한 광물을 팔 수 있다.",
             "생포한 동물을 최대 3마리까지 함께 키운다. 채소를 넣으면 마법 슬라임이 차례로 돌봐 고기를 생산한다.",
             "선택한 레시피의 재료를 넣으면 제작 스탯이 있는 슬라임이 제품을 만든다.",
-            "공장 지도에서 슬라임 위치와 경로를 보고 작업과 운반지를 지정한다."
+            "공장 지도에서 슬라임 위치와 경로를 보고 작업과 운반지를 지정한다.",
+            "생선 한 마리를 던져 넣으면 물 스탯이 있는 슬라임이 같은 종류의 생선을 기른다."
         };
         static readonly string[] OreInfo =
         {
@@ -43,6 +44,7 @@ namespace SlimeRancher
 
         readonly RectTransform safe;
         readonly PlayerController player;
+        readonly ForemanDialogue foreman;
         readonly Image overlay, panel;
         readonly TMP_Text heading, balance, title, description, costText, actionText;
         readonly Image previewIcon, costCoin, submitFill;
@@ -56,10 +58,11 @@ namespace SlimeRancher
         float openedAt;
         internal bool IsOpen => overlay.gameObject.activeSelf;
 
-        internal WorkshopMenu(RectTransform safe, PlayerController player)
+        internal WorkshopMenu(RectTransform safe, PlayerController player, ForemanDialogue foreman)
         {
             this.safe = safe;
             this.player = player;
+            this.foreman = foreman;
             if (EventSystem.current == null)
             {
                 var events = new GameObject("HUD input", typeof(EventSystem), typeof(StandaloneInputModule));
@@ -196,7 +199,7 @@ namespace SlimeRancher
             {
                 heading.text = "건축";
                 count = BuildingIcons.Length;
-                selected = (int)plot.Selection;
+                selected = (int)(GameManager.Instance.Workshop.ShopFunded ? BuildKind.Shop : plot.Selection);
             }
             else if (subject is Shop)
             {
@@ -354,6 +357,9 @@ namespace SlimeRancher
             UpdateAction();
         }
 
+        bool ForemanIntervenes => subject is BuildSite && (BuildKind)selected != BuildKind.Shop &&
+            GameManager.Instance.Workshop.ShopFunded;
+
         internal void UpdateAction()
         {
             if (!IsOpen || subject == null) return;
@@ -373,16 +379,22 @@ namespace SlimeRancher
             bool affordable = free || money >= price;
             bool kitMissing = expansion && !player.Inventory.Has(ItemId.AssemblyKit);
             bool locked = IsLocked(selected);
-            submit.interactable = !owned && affordable && !kitMissing && !locked;
+            submit.interactable = ForemanIntervenes || !owned && affordable && !kitMissing && !locked;
             submitFill.color = submit.interactable ? UiPalette.Yellow : UiPalette.BeigeDeep;
             actionText.color = submit.interactable ? Ink : Soft;
-            actionText.text = owned ? (free ? "선택됨" : expansion ? "확장 완료" : "보유 중") :
+            actionText.text = ForemanIntervenes ? "건축" : owned ? (free ? "선택됨" : expansion ? "확장 완료" : "보유 중") :
                 locked ? "잠김" : !affordable ? "코인 부족" : kitMissing ? "조립 키트 부족" :
                 expansion ? "확장" : subject is BuildSite ? "건축" : free ? "적용" : "구매";
         }
 
         void Confirm()
         {
+            if (ForemanIntervenes)
+            {
+                Close();
+                foreman.StopOtherConstruction();
+                return;
+            }
             if (subject is BuildSite plot)
             {
                 if (plot.Build((BuildKind)selected)) Close();

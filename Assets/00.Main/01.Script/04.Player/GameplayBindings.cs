@@ -7,7 +7,7 @@ namespace SlimeRancher
     internal enum PlayerCommand
     {
         Forward, Back, Left, Right, Jump, Sprint, Interact, Primary, Secondary,
-        WorkMode, Expand, Codex, Beacon, Slot1, Slot2, Slot3, Slot4, Slot5
+        WorkMode, Expand, Codex, Beacon, Slot1, Slot2, Slot3, Slot4, Slot5, Party
     }
 
     internal sealed class GameplayBindings
@@ -44,7 +44,8 @@ namespace SlimeRancher
             new("슬롯 2", Key.Digit2, Key.Numpad2),
             new("슬롯 3", Key.Digit3, Key.Numpad3),
             new("슬롯 4", Key.Digit4, Key.Numpad4),
-            new("슬롯 5", Key.Digit5, Key.Numpad5)
+            new("슬롯 5", Key.Digit5, Key.Numpad5),
+            new("파티 준비 현황", Key.P)
         };
 
         readonly int[] keys = new int[Defaults.Length];
@@ -58,6 +59,11 @@ namespace SlimeRancher
                 int key = PlayerPrefs.GetInt(PrefPrefix + command, Defaults[i].Default);
                 keys[i] = IsAssignable(key) ? key : Defaults[i].Default;
             }
+            // An older custom binding may already own P.
+            int party = (int)PlayerCommand.Party;
+            if (System.Array.IndexOf(keys, keys[party], 0, party) >= 0)
+                for (var key = Key.A; key <= Key.Z; key++)
+                    if (System.Array.IndexOf(keys, (int)key) < 0) { keys[party] = (int)key; break; }
         }
 
         internal static int Count => Defaults.Length;

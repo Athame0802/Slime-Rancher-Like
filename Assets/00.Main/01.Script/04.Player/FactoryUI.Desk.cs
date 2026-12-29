@@ -246,6 +246,7 @@ namespace SlimeRancher
             if (slime == null) { notice.text = "먼저 슬라임을 선택하세요."; return; }
             if (!station.HasRequiredSkill(slime)) { notice.text = station.RequiredSkillName+" 능력이 필요합니다."; return; }
             if (!station.Assign(slime)) { notice.text = "작업장과 빈자리를 확인하세요."; return; }
+            if (station.Kind == StationKind.Farm) GameManager.Instance.Workshop.Complete(FactoryLesson.AssignFarm);
             Select(slime);
         }
 
@@ -292,6 +293,7 @@ namespace SlimeRancher
                 return;
             }
             if (!selected.AssignRoute(pickup,stock)) { notice.text = "운반지를 다시 선택하세요."; return; }
+            GameManager.Instance.Workshop.CompleteTransport();
             GameAudio.PlayUiSlot();
             Select(selected);
         }
