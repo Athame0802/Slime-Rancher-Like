@@ -283,8 +283,8 @@ namespace SlimeRancher
                 opening=Mathf.SmoothStep(0,1,elapsed/1.45f);
                 if(opening>=1) Advance(Beat.Pull);
             }
-            if(beat==Beat.Reveal && elapsed>=.75f) Advance(Beat.Lunch);
-            if(beat==Beat.Gathering && elapsed>=6.5f) Advance(Beat.Turn);
+            if(beat==Beat.Reveal && elapsed>=3.6f) Advance(Beat.Lunch);
+            if(beat==Beat.Gathering && elapsed>=13.5f) Advance(Beat.Turn);
             if(beat==Beat.Turning)
             {
                 turn=Mathf.SmoothStep(turnFrom,1,elapsed/Mathf.Max(.01f,1.14f*(1-turnFrom)));
@@ -325,7 +325,7 @@ namespace SlimeRancher
             book.pull.localPosition=new(1.55f,-1.08f-.95f*pulled,-.16f);
             book.tab.localPosition=new(1.55f,book.pull.localPosition.y,-.12f);
             book.foreman.gameObject.SetActive(reveal>.001f);
-            float jump=beat==Beat.Reveal?Mathf.Sin(Mathf.PI*elapsed/.75f)*.28f:0;
+            float jump=beat==Beat.Reveal?Mathf.Sin(Mathf.PI*Mathf.Clamp01(elapsed/.75f))*.28f:0;
             book.foreman.localScale=Vector3.one*Mathf.Max(.001f,reveal);
             book.foreman.localPosition=new(1.55f,-.69f,-.12f-jump);
             bool delivered=beat>=Beat.Gathering;
@@ -358,11 +358,13 @@ namespace SlimeRancher
             string text=book.Page>1 ? Narration() : beat switch
             {
                 Beat.Pull => "초원에 도착한 첫날, 저는 나무 그늘에 앉아 도시락을 풀었습니다.",
-                Beat.Reveal or Beat.Lunch => "“실례지만, 그 당근 한 입만 얻어먹어도 될까요?”",
-                Beat.Gathering when elapsed<2.45f => "슬라임이 말을 걸다니! 얼떨결에 도시락을 통째로 건넸어요.",
-                Beat.Gathering when elapsed<4.55f => "“잠깐만요. 한 입이라면서요?”",
+                Beat.Reveal => "작업모를 쓴 연두색 슬라임이 고개를 쏙 내밀고 제게 물었어요.",
+                Beat.Lunch => "“실례지만, 그 당근 한 입만 얻어먹어도 될까요?”",
+                Beat.Gathering when elapsed<3.8f => "슬라임이 말을 걸다니! 얼떨결에 도시락을 통째로 건넸어요.",
+                Beat.Gathering when elapsed<6.4f => "친구들까지 몰려오자, 제가 다급히 물었어요.",
+                Beat.Gathering when elapsed<9 => "“잠깐만요. 한 입이라면서요?”",
+                Beat.Gathering when elapsed<11 => "슬라임이 씩 웃으며 대답했어요.",
                 Beat.Gathering or Beat.Turn => "“네. 한 입씩이요.”",
-                Beat.Shared => "그게 작업반장 슬라임과 저의 첫 만남이었습니다.",
                 _ => ""
             };
             line.transform.parent.gameObject.SetActive(text.Length>0);
@@ -370,41 +372,46 @@ namespace SlimeRancher
             line.text=text;
         }
 
+        // Keep page turns and gestures on real time. Only automatic narration uses this clock.
+        const float ReadingTime = 1.2f;
+        float StoryTime => elapsed / ReadingTime;
+        const float DemoLead = 2.4f;
+
         void UpdateChapter()
         {
             switch(beat)
             {
                 case Beat.Shared:
-                    book.Share(elapsed);
-                    if(elapsed>=10) Advance(Beat.Turn);
+                    book.Share(StoryTime);
+                    if(StoryTime>=10) Advance(Beat.Turn);
                     break;
                 case Beat.Split:
-                    book.Split(elapsed);
-                    if(elapsed>=11) Advance(Beat.Turn);
+                    book.Split(StoryTime);
+                    if(StoryTime>=12) Advance(Beat.Turn);
                     break;
                 case Beat.Demo:
-                    book.Demonstrate(job,elapsed,0);
-                    if(elapsed>=5) Advance(job<2?Beat.Dial:Beat.Turn);
+                    book.Demonstrate(job,Mathf.Max(0,StoryTime-DemoLead),0);
+                    if(StoryTime>=DemoLead+5+(job==2?5:0)) Advance(job<2?Beat.Dial:Beat.Turn);
                     break;
                 case Beat.Dial:
                     book.Demonstrate(job,5,drag);
                     break;
                 case Beat.Plans:
-                    if(elapsed>=4) Advance(Beat.Unroll);
+                    if(StoryTime>=4) Advance(Beat.Unroll);
                     break;
                 case Beat.Unroll:
                     book.Unroll(drag);
                     break;
                 case Beat.Decision:
                     book.Unroll(1);
-                    if(elapsed>=15) Advance(Beat.Turn);
+                    if(StoryTime>=19.5f) Advance(Beat.Turn);
                     break;
                 case Beat.Promise:
                     if(elapsed>=12) Advance(Beat.Stamp);
                     break;
                 case Beat.Signed:
-                    book.Sign(elapsed);
-                    if(elapsed>=6) Advance(Beat.Turn);
+                    book.Sign(StoryTime);
+                    if(StoryTime>=6) Advance(Beat.Turn);
                     break;
             }
         }
@@ -413,18 +420,27 @@ namespace SlimeRancher
         {
             bool done=beat==Beat.Turn;
             if(beat==Beat.Turning) return "";
+            float t=StoryTime;
             switch(book.Page)
             {
                 case 2:
-                    if(!done && elapsed<4) return "반장이 퐁, 하고 한 번 더 울자 다들 도시락 앞에 줄을 섰어요.";
-                    if(!done && elapsed<7) return "정말로 딱 한 입씩이었어요. 도시락이 금세 비었죠.";
+                    if(!done && t<4) return "슬라임이 퐁, 하고 한 번 더 울자 다들 도시락 앞에 줄을 섰어요.";
+                    if(!done && t<7) return "정말로 딱 한 입씩이었어요. 도시락이 금세 비었죠.";
                     return "그게 사람 말도 슬라임 말도 할 줄 아는 작업반장과의 첫 만남이었어요.";
                 case 3:
-                    if(!done && elapsed<3) return "제 몫으로 남은 건 당근 꼬다리 하나.";
-                    if(!done && elapsed<7) return "반장이 그걸 반으로 쪼개고는 제 옆에 앉았어요.";
+                    if(!done && t<3) return "제 몫으로 남은 건 당근 꼬다리 하나.";
+                    if(!done && t<7) return "반장이 그걸 반으로 쪼개더니, 한쪽을 제게 내밀며 말했어요.";
                     return "“다음엔 제가 대접할게요. 여기 친구들이 잘하는 게 참 많거든요.”";
                 case 4:
-                    if(done) return "“다 같이 일할 곳만 있으면 되는데……”";
+                    if(done || (job==2 && t>=DemoLead+7.4f)) return "“다 같이 일할 곳만 있으면 되는데……”";
+                    if(beat==Beat.Demo && t<DemoLead)
+                        return job switch
+                        {
+                            0=>"반장이 제게 분홍 슬라임을 가리키며 말했어요.",
+                            1=>"이번엔 반장이 바위 슬라임을 소개했어요.",
+                        _=>"반장이 불꽃 슬라임을 가리키며 말했어요."
+                        };
+                    if(job==2 && t>=DemoLead+5) return "친구들을 바라보던 반장이 나지막이 덧붙였어요.";
                     return job switch
                     {
                         0=>"“분홍이는 씨앗을 깨워요. 보세요, 벌써 당근이 쑥쑥 자라죠?”",
@@ -433,15 +449,17 @@ namespace SlimeRancher
                     };
                 case 5:
                     if(beat is Beat.Plans or Beat.Unroll) return "마침 저는 이 초원의 빈 공장 터를 보러 온 길이었습니다.";
-                    if(!done && elapsed<3.6f) return "“그럼 우리, 거기다 공장을 지을까요?”";
-                    if(!done && elapsed<7.4f) return "“먹을 건 직접 기르고, 필요한 도구도 만들고요.”";
-                    if(!done && elapsed<11.4f) return "“남는 물건을 팔면 다들 일한 만큼 벌 수도 있잖아요.”";
+                    if(!done && t<2.5f) return "저는 설계도를 펼쳐 반장에게 제안했어요.";
+                    if(!done && t<6.1f) return "“그럼 우리, 거기다 공장을 지을까요?";
+                    if(!done && t<9.9f) return "먹을 건 직접 기르고, 필요한 도구도 만들고요.";
+                    if(!done && t<13.9f) return "남는 물건을 팔면 다들 일한 만큼 벌 수도 있잖아요.”";
+                    if(!done && t<15.9f) return "반장이 눈을 반짝이며 제게 말했어요.";
                     return "“그럼 번 돈으로 꼭 하고 싶은 일이 하나 있어요.”";
                 default:
-                    if(beat==Beat.Promise && elapsed<4) return "그날 저녁, 우리는 설계도 한구석에 첫 약속을 적었습니다.";
-                    if(beat==Beat.Promise && elapsed<8) return "‘공장이 자리를 잡으면 다섯 지역의 이웃을 전부 불러 파티를 열 것.’";
+                    if(beat==Beat.Promise && t<4) return "그날 저녁, 우리는 설계도 한구석에 첫 약속을 적었습니다.";
+                    if(beat==Beat.Promise && t<8) return "‘공장이 자리를 잡으면 다섯 지역의 이웃을 전부 불러 파티를 열 것.’";
                     if(beat is Beat.Promise or Beat.Stamp) return "‘누가 오든 좋아하는 음식이 한 가지는 꼭 있을 것.’";
-                    if(!done && elapsed<2.7f) return "반장이 연필을 다시 집어 들고 한 줄을 더 적었어요.";
+                    if(!done && t<2.7f) return "반장이 연필을 다시 집어 들고 한 줄을 더 적었어요.";
                     return "‘사장님 몫은 미리 덜어 둘 것.’";
             }
         }

@@ -192,7 +192,7 @@ namespace SlimeRancher
                     4=>new(2.36f,0,1.65f),
                     _=>new((i-8)*1.04f,1.42f,-2.03f)
                 };
-                float hop=Mathf.Abs(Mathf.Sin(t*4+i))* .12f*(1-photo);
+                float hop=Mathf.Abs(Mathf.Sin(clock*4+i))* .12f*(1-photo);
                 guest.localPosition=Vector3.Lerp(spot,pose,photo)+Vector3.up*(hop+Mathf.Sin(photo*Mathf.PI)*1.03f);
                 guest.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(lens.transform.position-guest.position,Vector3.up));
             }
@@ -261,6 +261,15 @@ namespace SlimeRancher
             return committed && drag>=1;
         }
 
+        // The two new speaker cues hold the dinner tableau at the original dialogue marks.
+        const float PoseDuration=9.8f;
+        static float DinnerTime(float read)
+        {
+            if(read<=11) return read;
+            if(read<=16.5f) return Mathf.Max(11,read-2.5f);
+            return Mathf.Max(14,read-5);
+        }
+
         void TickEnding(float dt)
         {
             if(scene==Finale.Retry) return;
@@ -270,20 +279,21 @@ namespace SlimeRancher
             glint.gameObject.SetActive(false);
             if(scene<=Finale.Pose)
             {
-                if(scene==Finale.Pose) TurnTable(dt);
-                else TurnTable(dt*Ease(scene==Finale.Dinner?elapsed:21,2.7f,1));
-                float t=scene==Finale.Dinner?elapsed:21;
+                float t=scene==Finale.Dinner?DinnerTime(StoryTime):21;
+                TurnTable(dt*Ease(t,2.7f,1));
                 if(scene==Finale.Pose) drag=1;
-                Arrange(t,scene==Finale.Pose?Ease(elapsed,1,3):0);
+                Arrange(t,scene==Finale.Pose?Ease(elapsed,3.5f,4.5f):0);
                 if(scene==Finale.Dinner)
                 {
-                    line.text=t switch
+                    line.text=StoryTime switch
                     {
                         <4=>"그날 저녁, 저는 초대장을 다섯 장만 쓴 게 맞는지 세 번이나 물었습니다.",
                         <8=>"열아홉 가지 음식이 돌기 시작하자, 한 친구가 접시를 따라 달렸어요.",
                         <11=>"가만히 있어도 돌아온다는 걸 깨닫기까지 딱 한 바퀴가 걸렸죠.",
-                        <14=>"“반장님, 그건 누구 거예요?”",
-                        <17=>"“이번엔 사장님부터 드세요.”",
+                        <13.5f=>"반장이 따로 챙겨 온 접시를 보고 제가 물었어요.",
+                        <16.5f=>"“반장님, 그건 누구 거예요?”",
+                        <19=>"반장이 제 앞으로 접시를 밀어 주며 말했어요.",
+                        <22=>"“이번엔 사장님부터 드세요.”",
                         _=>"그때 마지막 집까지 다녀온 친구들이 도착했어요. 저는 얼른 한 입 먹고…"
                     };
                     if(t>=21) Next(Finale.Plate);
@@ -297,8 +307,14 @@ namespace SlimeRancher
                 }
                 else
                 {
-                    line.text=elapsed<3?"“반장님, 한 접시 더 부탁해요!”":"“자, 다 같이…… 퐁!”";
-                    if(elapsed>=4.65f) TakePhoto();
+                    line.text=elapsed switch
+                    {
+                        <2.5f=>"저는 반장을 불렀어요.",
+                        <5.6f=>"“반장님, 한 접시 더 부탁해요!”",
+                        <8=>"저는 카메라를 들고 친구들에게 외쳤어요.",
+                        _=>"“자, 다 같이…… 퐁!”"
+                    };
+                    if(elapsed>=PoseDuration) TakePhoto();
                 }
                 return;
             }
@@ -314,7 +330,7 @@ namespace SlimeRancher
             {
                 skipping=true;
                 Next(Finale.Pose);
-                elapsed=4.5f;
+                elapsed=PoseDuration;
             }
             else CompleteEnding(true);
         }

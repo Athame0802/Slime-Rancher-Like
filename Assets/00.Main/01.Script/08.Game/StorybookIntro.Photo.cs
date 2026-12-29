@@ -100,10 +100,11 @@ namespace SlimeRancher
                 case Finale.Photo:
                     flash.color=new Color(1,1,1,1-Ease(elapsed,0,.85f));
                     line.text="웃음이 한창이던 마당이 사진 한 장에 담겼습니다.";
-                    if(elapsed>=2.7f) Next(Finale.Hat);
+                    if(StoryTime>=2.7f) line.text="사진을 들여다보던 저는 반장에게 물었어요.";
+                    if(StoryTime>=5.2f) Next(Finale.Hat);
                     break;
                 case Finale.Hat:
-                    line.text="그런데 반장님, 작업모 안에 뭘 숨기신 거예요?";
+                    line.text="“그런데 반장님, 작업모 안에 뭘 숨기신 거예요?”";
                     bool lifted=Gesture(source,source+Vector2.up*Screen.height*.23f,Screen.height*.13f,dt);
                     hat.localPosition=new(0,drag*2.18f,-drag*.46f);
                     secret.localScale=Vector3.one*Mathf.Max(.001f,drag);
