@@ -77,6 +77,8 @@ namespace SlimeRancher
             }
             if (float.IsNegativeInfinity(highest) || Mathf.Abs(highest - p.y) > MaxStep) return false;
             point.y = highest;
+            var walker = traveler ? traveler : self;
+            if (walker && walker.AvoidFactory && GameManager.IsInsideFactory(point)) return false;
             // On a slope the ground rises within the body's radius; lift the clearance check by that much so
             // the slope itself doesn't count as an obstacle.
             float clearance = 0.045f + radius * Mathf.Sqrt(Mathf.Max(0f, 1f - upright * upright)) / Mathf.Max(0.72f, upright);

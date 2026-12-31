@@ -109,6 +109,7 @@ namespace SlimeRancher
                 EditorApplication.ExitPlaymode();
                 return;
             }
+            if(GM && GM.Resting) return;
             if(Time.timeScale>0 && farm && player && GM && !player.WatchingParty && !W.PartyHeld) Time.timeScale=5;
             if(Time.timeScale==0)
             {
@@ -252,7 +253,7 @@ namespace SlimeRancher
             while(!work.HasOutput(id))
             {
                 Check(Time.realtimeSinceStartup<limit,"생산 시간 초과 "+id);
-                work.FastWork();
+                if (GM.FirstCarrotShipped) work.FastWork(); // First harvest must run through normal Update.
                 if(work.AssignedWorker(0).hunger<25 && !work.AssignedWorker(0).IsEating)
                 {
                     if(farm.HasOutput(Carrot)) Check(player.AutoWithdraw(farm,Carrot),"급식용 당근");
@@ -340,6 +341,25 @@ namespace SlimeRancher
         IEnumerator Explore(ZoneType zone,int offer)
         {
             if(offer>=0) yield return Buy(offer);
+            if (zone == ZoneType.Wetland || zone == ZoneType.Dewwind)
+            {
+                Home();
+                Step("공장 휴식", 240);
+                while (!GM.CanRest || Time.timeScale == 0) yield return null;
+                bool morning = zone == ZoneType.Dewwind;
+                if (GameManager.Night == morning)
+                {
+                    double target = GM.WorldSeconds + GameManager.SecondsUntil(GM.DayTime, morning);
+                    GM.BeginRest(morning);
+                    while (GM.Resting) yield return null;
+                    Check(System.Math.Abs(GM.WorldSeconds-target)<.5, "휴식 시간");
+                }
+                else Check(GM.SaveProgress(), "탐험 전 저장");
+                Check(GameManager.Night == (zone == ZoneType.Wetland), "시간 전환");
+                Check(GameSave.TryRead(out var afterRest) && afterRest.firstCarrotShipped &&
+                    afterRest.wild?.Length > 0 && afterRest.plots.Any(p => p.facilityNumber > 0), "휴식 저장");
+                Write("PASS 휴식 및 저장 " + afterRest.worldSeconds);
+            }
             Step("탐색 "+zone);
             var region=All<Zone>().FirstOrDefault(z=>z.ZoneType==zone);
             if(region) Visit(region.GetComponent<BoxCollider>().bounds.center);
@@ -482,7 +502,10 @@ namespace SlimeRancher
             yield return Gather(Carrot);
             Send(farm,Carrot);
             yield return Worker(farm);
+            double started = GM.WorldSeconds;
             yield return Output(farm,Carrot);
+            Check(GM.FirstCarrotShipped && farm.CountOf(Carrot) >= 2, "첫 출하");
+            Write("PASS 첫 작업자 배치부터 출하 " + (GM.WorldSeconds-started));
             Send(shop,Carrot);
             yield return Build(BuildKind.Supply);
             yield return Output(farm,Carrot);

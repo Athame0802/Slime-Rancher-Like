@@ -15,6 +15,7 @@ namespace SlimeRancher
 
         sealed class Crop
         {
+            internal string key;
             internal Vector3 position;
             internal FoodItem plant;
             internal ItemId item;
@@ -22,13 +23,20 @@ namespace SlimeRancher
         }
 
         readonly List<Crop> crops = new List<Crop>();
+        readonly List<(Mesh mesh, Vector3 center, Vector2 radii)> beds = new();
         Mesh soil;
         Vector3 bedCenter;
         Vector2 bedRadii;
 
         internal bool Covers(Vector3 position)
         {
-            if (soil == null) return false;
+            foreach (var bed in beds)
+                if (Inside(position, bed.center, bed.radii)) return true;
+            return false;
+        }
+
+        static bool Inside(Vector3 position, Vector3 bedCenter, Vector2 bedRadii)
+        {
             Vector3 offset = position - bedCenter;
             float x = Mathf.Sign(offset.x) * Mathf.Pow(Mathf.Abs(offset.x) / bedRadii.x, 1f / 0.66f);
             float z = Mathf.Sign(offset.z) * Mathf.Pow(Mathf.Abs(offset.z) / bedRadii.y, 1f / 0.66f);
@@ -43,55 +51,54 @@ namespace SlimeRancher
         {
             if (area == null || maxCount < 1) return;
             int count = Mathf.Min(maxCount, 36);
-            int columns = Mathf.CeilToInt(Mathf.Sqrt(count));
-            Vector3 space = area.halfSize;
-            float spacing = Mathf.Min(1.11f, Mathf.Min(space.x, space.z) * 2f / (columns + 1));
-            if (spacing < 0.45f) return;
-
-            Vector3 center = area.transform.TransformPoint(area.center + new Vector3(
-                Mathf.Min(space.x * 0.28f, 2.2f), 0f, space.z * 0.26f));
-            center.y = area.transform.position.y;
-            int rows = Mathf.CeilToInt((float)count / columns);
-            var footprint = new Bounds(center, Vector3.zero);
-            for (int i = 0; i < count; i++)
+            var space = area.halfSize;
+            var origin = area.transform.TransformPoint(area.center);
+            // Each contiguous group shares one loam mesh, but each plant owns its timer.
+            Vector2[] patches = { new(2,2), new(-4,3), new(5,-3), new(-2,-4), new(0,6) };
+            for (int g = 0; g < patches.Length; ++g)
             {
-                int row = i / columns, column = i % columns;
-                float phase = i * 2.39996f;
-                Vector3 position = center + new Vector3(
-                    (column - (columns - 1) * 0.5f + (row % 2 == 0 ? -0.11f : 0.11f)) * spacing + Mathf.Sin(phase) * 0.09f, 0f,
-                    (row - (rows - 1) * 0.5f) * spacing + Mathf.Cos(phase) * 0.08f);
-                if (!SlimeNavigation.TryStand(position, 0.33f, 0.72f, out position)) continue;
-                if (crops.Count == 0) footprint = new Bounds(position, Vector3.zero);
-                else footprint.Encapsulate(position);
-
-                ItemId item = i >= 4 && i % 5 == 0 ? ItemId.Turnip : ItemId.Carrot;
-                var crop = new Crop
+                var footprint = new Bounds();
+                int n = 0;
+                for (int i = g; i < count; i += patches.Length)
                 {
-                    position = position + Vector3.up * SurfaceLift,
-                    item = item,
-                    yaw = Mathf.Sin(phase * 0.63f) * 32f,
-                    phase = i % 9 / 8f
-                };
-                crops.Add(crop);
-                BeginGrowing(crop, Time.time - growthSeconds * (i < 4 ? 0.93f : i % 8 * 0.10f));
+                    int slot = i / patches.Length;
+                    float phase = i * 2.39996f;
+                    Vector3 p = origin + new Vector3(
+                        patches[g].x * space.x / 10 + (slot%3-1)*1.08f + Mathf.Sin(phase)*.09f,
+                        0, patches[g].y * space.z / 10 + slot/3 - .7f);
+                    if (!SlimeNavigation.TryStand(p,.33f,.72f,out p)) continue;
+                    if (n++ == 0) footprint = new Bounds(p,Vector3.zero);
+                    else footprint.Encapsulate(p);
+                    var crop = new Crop {
+                        key = $"starter:{gameObject.name}:{i}",
+                        position = p + Vector3.up * SurfaceLift,
+                        item = g == 3 ? ItemId.Turnip : ItemId.Carrot,
+                        yaw = Mathf.Sin(phase * .63f)*32, phase = i%9/8f
+                    };
+                    crops.Add(crop);
+                }
+                if (n > 0) MakeBed(footprint, 1f);
             }
-
-            if (crops.Count > 0) MakeBed(footprint, spacing);
         }
 
         void Update()
         {
+            var gm = GameManager.Instance;
+            if (!gm || gm.IsRestoring) return;
             foreach (var crop in crops)
-                if (crop.plant == null || !crop.plant.IsPlanted)
-                    BeginGrowing(crop, Time.time + interval);
-        }
-
-        void BeginGrowing(Crop crop, float start)
-        {
-            crop.plant = FoodItem.Create(crop.position, crop.item);
-            crop.plant.transform.SetParent(transform, true);
-            crop.plant.Grow(crop.position, Quaternion.Euler(0f, crop.yaw, 0f), FoodItem.Attachment.Soil,
-                start, growthSeconds, Mathf.Lerp(27f, 43f, crop.phase));
+            {
+                if (crop.plant && crop.plant.IsPlanted) continue;
+                if (!gm.WildStarts.TryGetValue(crop.key, out double start))
+                    gm.WildStarts[crop.key] = start = gm.WorldSeconds -
+                        FoodItem.WildGrowth * (crop.phase < .4f ? 1f : crop.phase);
+                float age = (float)(gm.WorldSeconds - start);
+                if (age < 0) continue;
+                crop.plant = FoodItem.Create(crop.position, crop.item);
+                crop.plant.transform.SetParent(transform, true);
+                crop.plant.Grow(crop.position, Quaternion.Euler(0f, crop.yaw, 0f), FoodItem.Attachment.Soil,
+                    Time.time - age, FoodItem.WildGrowth, Mathf.Lerp(27f,43f,crop.phase));
+                crop.plant.TrackSource(crop.key, age);
+            }
         }
 
         void MakeBed(Bounds footprint, float spacing)
@@ -138,6 +145,7 @@ namespace SlimeRancher
             }
 
             soil = new Mesh { name = "Connected loam bed", vertices = points };
+            beds.Add((soil, bedCenter, bedRadii));
             soil.SetTriangles(triangles, 0);
             soil.RecalculateNormals();
             var bed = new GameObject("Meadow crop bed", typeof(MeshFilter), typeof(MeshRenderer));
@@ -151,7 +159,7 @@ namespace SlimeRancher
 
         void OnDestroy()
         {
-            if (soil != null) Destroy(soil);
+            foreach (var bed in beds) Destroy(bed.mesh);
         }
     }
 }

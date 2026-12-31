@@ -106,7 +106,22 @@ namespace SlimeRancher
             StationKind.Smelter => SmelterInput,
             StationKind.Laundry => ItemId.Laundry, StationKind.Ranch => FirstAvailableMaterial, _ => ItemId.None
         };
-        public override string StockName => NameOf(kind);
+        int facilityNumber;
+        internal int FacilityNumber
+        {
+            get
+            {
+                var plan = FactoryExpansion.Active;
+                if (facilityNumber > 0 || !plan || GameManager.Instance?.IsRestoring == true)
+                    return facilityNumber;
+                int highest = 0;
+                foreach (var plot in plan.plots)
+                    if (plot.Stock is WorkStation other && other.kind == kind)
+                        highest = Mathf.Max(highest, other.facilityNumber);
+                return facilityNumber = highest + 1;
+            }
+        }
+        public override string StockName => FacilityNumber > 0 ? $"{NameOf(kind)} {facilityNumber}" : NameOf(kind);
         internal string ProductionJob
         {
             get
@@ -574,6 +589,7 @@ namespace SlimeRancher
 
         void Start()
         {
+            _ = FacilityNumber;
             Vector3 stockPosition;
             switch (kind)
             {

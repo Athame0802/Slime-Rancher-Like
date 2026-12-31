@@ -161,10 +161,10 @@ namespace SlimeRancher
             rightPiece.localPosition=new(x,-1.8f,z);
         }
 
-        internal void Demonstrate(int job,float time,float rotation)
+        internal void Demonstrate(int job,float unfolded,float time,float rotation)
         {
             dial.localRotation=Quaternion.Euler(0,0,-120*(job+rotation));
-            float angle=Mathf.SmoothStep(0,1,time/.65f)*(1-rotation);
+            float angle=unfolded*(1-rotation);
             acts[job].localRotation=Quaternion.Euler(68*(1-angle),0,0);
             // Fold about the base of the display, above the printed meadow.
             acts[job].localPosition=new(0,0,-1.52f*Mathf.Sin((1-angle)*68*Mathf.Deg2Rad));

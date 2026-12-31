@@ -25,11 +25,11 @@ namespace SlimeRancher
         void Awake() => startedAt = Time.time;
 
         internal DewwindTerrain Terrain => terrain;
-        internal bool IsTailwind(float now) => Phase(now) >= calmSeconds;
+        internal bool IsTailwind(float now) => !GameManager.Night && Phase(now) >= calmSeconds;
         internal bool IsWarning(float now)
         {
             float phase = Phase(now);
-            return phase >= calmSeconds - 2f && phase < calmSeconds;
+            return !GameManager.Night && phase >= calmSeconds - 2f && phase < calmSeconds;
         }
         internal int CompletedGusts(float now) => Mathf.Max(0, Mathf.FloorToInt((now - startedAt) / (calmSeconds + gustSeconds)));
 
@@ -40,7 +40,7 @@ namespace SlimeRancher
 
         internal Vector3 CoastalWindAt(Vector3 feet)
         {
-            if (stones == null) return Vector3.zero;
+            if (GameManager.Night || stones == null) return Vector3.zero;
             for (int i = 0; i + 1 < stones.Length; i++)
             {
                 if (stones[i] == null || stones[i + 1] == null) continue;
@@ -113,7 +113,7 @@ namespace SlimeRancher
 
         void TrySummon(float now)
         {
-            if (summitSpawn == null || summitSlime != null || now < nextSpawn || now < nextAttempt)
+            if (GameManager.Night || summitSpawn == null || summitSlime != null || now < nextSpawn || now < nextAttempt)
                 return;
             nextAttempt = now + 0.4f;
             var prefab = SlimeAgent.PrefabFor(SlimeKind.RainbowPod);

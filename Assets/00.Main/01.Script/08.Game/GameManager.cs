@@ -9,6 +9,11 @@ namespace SlimeRancher
         public static GameManager Instance { get; private set; }
         public ZoneType PlayerZone { get; private set; } = ZoneType.Grassland;
         public bool IsWorkMode { get; private set; }
+        internal double WorldSeconds { get; private set; }
+        internal const int DayEnd = 720, Cycle = 1200;
+        internal double DayTime => WorldSeconds % Cycle;
+        internal static bool Night => Instance && Instance.DayTime >= DayEnd;
+        internal bool FirstCarrotShipped;
         public int Money { get; private set; }
         public SlimeAgent SelectedSlime { get; private set; }
         public StockPoint TransportSource { get; private set; }
@@ -77,9 +82,38 @@ namespace SlimeRancher
         }
 #endif
 
+        Light daylight;
+        float daylightIntensity;
+        Color daylightColor;
+        Quaternion daylightRotation;
+
+        void UpdateSky()
+        {
+            float t = (float)DayTime;
+            float night = Mathf.SmoothStep(0,1,Mathf.InverseLerp(675,765,t)) *
+                          (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1140,1200,t)));
+            float dusk = Mathf.Clamp01(1-Mathf.Abs(t-682)/65);
+            Shader.SetGlobalVector("_RanchTwilight",new Vector4(night,dusk,0,0));
+            if (!daylight)
+            {
+                daylight = RenderSettings.sun;
+                if (!daylight) return;
+                daylightIntensity = daylight.intensity;
+                daylightRotation = daylight.transform.rotation;
+                daylightColor = daylight.color;
+            }
+            daylight.color = Color.Lerp(Color.Lerp(daylightColor,new Color(1,.61f,.39f),dusk),
+                new Color(.52f,.68f,1),night);
+            daylight.intensity = daylightIntensity * (1-.56f*night-.16f*dusk);
+            daylight.transform.rotation = Quaternion.AngleAxis(44f*Mathf.Sin(t*Mathf.PI*2/Cycle),Vector3.up) * daylightRotation;
+        }
+
         void LateUpdate()
         {
-            TickAutoSave();
+            if (!IsRestoring && !Resting && !justRested) WorldSeconds += Time.deltaTime;
+            UpdateSky();
+            if (!Resting && !justRested) TickAutoSave();
+            justRested = false;
             if (Time.deltaTime > 0f) SlimeNavigation.ProcessPaths();
             Audio.UpdateMusic(player != null && player.isActiveAndEnabled
                 ? MusicZoneAt(player.transform.position, player.FeetPosition, player.InDewwind)
@@ -99,6 +133,8 @@ namespace SlimeRancher
 
         void OnDestroy()
         {
+            if (Resting) EndFastForward();
+            if (Instance == this) Shader.SetGlobalVector("_RanchTwilight", Vector4.zero);
             if (Instance == this) SlimeNavigation.ResetRequests();
             if (Instance == this) Instance = null;
         }

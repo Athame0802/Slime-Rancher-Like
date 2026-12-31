@@ -53,6 +53,19 @@ namespace SlimeRancher
 
         PlayerController approachPlayer;
 
+        internal int Entry => entryProgress;
+        internal int Signals => islandSignals;
+        internal void RestoreSignals(int entry, int signals, bool solved)
+        {
+            entryProgress = Mathf.Clamp(entry,0,2);
+            islandSignals = signals & 7;
+            opened = solved;
+            for (int i=0; i<5; i++)
+                if ((i < 2 ? i < entryProgress : (islandSignals & (1 << (i-2))) != 0) && lamps[i])
+                    lamps[i].Accent(new Color(.46f,1f,.74f));
+            if (entryProgress == 2) RestoreGuide();
+        }
+
         internal bool SavedBridgeOpen => bridge != null && bridge.gameObject.activeSelf;
 
         internal void RestoreBridge()
@@ -76,7 +89,7 @@ namespace SlimeRancher
 
         internal bool CanUse(int index)
         {
-            if (!GameManager.HasPass(ZoneType.Wetland)) return false;
+            if (!GameManager.Night || !GameManager.HasPass(ZoneType.Wetland)) return false;
             return index switch
             {
                 0 or 1 => atmosphere.IsDense && entryProgress == index,

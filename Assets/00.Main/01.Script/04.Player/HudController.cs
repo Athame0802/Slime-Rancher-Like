@@ -30,7 +30,10 @@ namespace SlimeRancher
         readonly List<(TMP_Text label, float size, float minimum, float maximum)> hudLabels = new();
         float textScale, reticleScale;
         TMP_Text region, money, message, targetHint, health, stamina;
-        TMP_Text expansionKey;
+        TMP_Text restLabel;
+        Image restScreen;
+        TMP_Text expansionKey, assignmentText;
+        Image assignment, assignmentIcon;
         Image expansionHint, healthFill, staminaFill, reticle, toast, hammer, hintPill;
         RectTransform saveSlime;
         float saveAnimationStarted;
@@ -111,6 +114,10 @@ namespace SlimeRancher
             Box(badge.rectTransform, "Notice icon", Center, Vector2.zero, new Vector2(24, 24), "Notice");
             message = Label(toast.rectTransform, "Notice text", new Vector2(18, 0), new Vector2(392, 40), 18, UiPalette.AlertInk, true);
             toast.gameObject.SetActive(false);
+            assignment = Card(safe, "Assignment", Center, Vector2.zero, new(238, 38), UiPalette.Ivory, 18);
+            assignmentIcon = Box(assignment.transform, "Job", Center, new(-94, 0), new(25,25), "Hammer");
+            assignmentText = Label(assignment.transform, "Destination", new(16,0), new(196,33), 17, Ink, true);
+            assignment.gameObject.SetActive(false);
             hammer = Box(safe, "Work marker", Center, Vector2.zero, new Vector2(49, 49), "Hammer");
             hammer.gameObject.SetActive(false);
             hammer.rectTransform.SetAsFirstSibling();
@@ -145,6 +152,14 @@ namespace SlimeRancher
 
         // A rounded card with a soft drop shadow. The returned root draws nothing itself; its first children are
         // the shadow and the card "Body", so anything added to it later is drawn on top of both.
+        internal static void ResizeCard(RectTransform root, Vector2 size)
+        {
+            var delta = size - root.sizeDelta;
+            root.sizeDelta = size;
+            ((RectTransform)root.Find("Shadow")).sizeDelta += delta;
+            ((RectTransform)root.Find("Body")).sizeDelta = size;
+        }
+
         internal static Image Card(Transform parent, string name, Vector2 anchor, Vector2 offset, Vector2 size, Color color, float radius)
         {
             var root = UiShapes.Shape(parent, name, Vector2.zero, size, null, Color.clear);
@@ -178,6 +193,20 @@ namespace SlimeRancher
         void LateUpdate()
         {
             RefreshSafeArea();
+            if (gm && gm.Resting)
+            {
+                if (!restScreen)
+                {
+                    restScreen = Box(safe, "Resting", Center, Vector2.zero, new(8000,8000));
+                    restScreen.color = new Color(.065f,.085f,.18f,.97f);
+                    restLabel = Label(restScreen.transform, "Rest progress", Vector2.zero, new(500,60), 28, UiPalette.Ivory, true);
+                }
+                restScreen.gameObject.SetActive(true);
+                restScreen.transform.SetAsLastSibling();
+                restLabel.text = $"휴식 중   {gm.RestFraction:P0}";
+                return;
+            }
+            if (restScreen) restScreen.gameObject.SetActive(false);
             bool textResized = ApplyHudOptions();
             Pause.Fit();
             Party.Fit();
@@ -344,6 +373,8 @@ namespace SlimeRancher
                             ? $" · 두 번째 작업장 {player.Bindings.Display(PlayerCommand.Sprint)}+{player.Bindings.Display(PlayerCommand.Primary)}"
                             : " · 보조 " + slime.EchoStation.StockName;
                 }
+                else if (target.GetComponentInParent<RestHouse>())
+                    hint = key.Length > 0 && gm.CanRest ? $"[{key}] 휴식하기" : "휴식의 집";
                 else if (target.GetComponentInParent<ManagementTable>() != null)
                     hint = BuildingHint(target, "관리 테이블", key);
                 else if (target.GetComponentInParent<BuildSite>() != null)
@@ -428,18 +459,35 @@ namespace SlimeRancher
         void UpdateHammer()
         {
             Camera view = player.ViewCamera;
-            WorkStation station = gm.SelectedSlime != null ? gm.SelectedSlime.Station : null;
-            if (IsPanelOpen || view == null || station == null || !gm.IsWorkMode)
+            var aimed = !IsPanelOpen && player.AimTarget ? player.AimTarget.GetComponentInParent<SlimeAgent>() : null;
+            if (aimed && !GameManager.IsInsideFactory(aimed.transform.position)) aimed = null;
+            StockPoint station = aimed ? (aimed.Station ? aimed.Station : aimed.CargoDestination)
+                : gm.IsWorkMode && gm.SelectedSlime ? gm.SelectedSlime.Station : null;
+            assignment.gameObject.SetActive(aimed && view);
+            if (aimed && view)
+            {
+                Vector3 top = view.WorldToScreenPoint(aimed.PickupCenter + Vector3.up * .76f);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(safe, top, null, out var offset);
+                assignment.rectTransform.anchoredPosition = new Vector2(
+                    Mathf.Clamp(offset.x, -safe.rect.width/2+120, safe.rect.width/2-120),
+                    Mathf.Min(offset.y+24, safe.rect.height/2-24));
+                assignmentText.text = station ? (aimed.IsCarrying ? "운반 · " : "") + station.StockName : "미배치";
+                assignmentIcon.sprite = SpriteFor(aimed.IsCarrying ? "StatCarrying" :
+                    station is WorkStation job ? "Build" + job.Kind : "WorkerNeeded");
+                assignmentIcon.color = station ? Color.white : Color.gray;
+            }
+            if (IsPanelOpen || view == null || station == null)
             {
                 hammer.gameObject.SetActive(false);
                 return;
             }
-            Vector3 point = station.transform.position + Vector3.up * (station.Kind == StationKind.Smelter ? 4.15f : 3.65f);
+            Vector3 point = station.transform.position + Vector3.up * (station is WorkStation { Kind: StationKind.Smelter } ? 4.15f : 3.65f);
             Vector3 screen = view.WorldToViewportPoint(point);
             bool visible = screen.z > 0 && screen.x > 0.02f && screen.x < 0.98f && screen.y > 0.05f && screen.y < 0.97f;
             if (visible && Physics.Linecast(view.transform.position, point, out var obstruction,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                visible = obstruction.collider.GetComponentInParent<WorkStation>() == station;
+                visible = obstruction.collider.GetComponentInParent<StockPoint>() == station ||
+                    aimed && obstruction.collider.GetComponentInParent<SlimeAgent>() == aimed;
             hammer.gameObject.SetActive(visible);
             if (!visible) return;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(safe, view.WorldToScreenPoint(point), null, out var local);

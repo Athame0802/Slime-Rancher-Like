@@ -390,11 +390,11 @@ namespace SlimeRancher
                     if(StoryTime>=12) Advance(Beat.Turn);
                     break;
                 case Beat.Demo:
-                    book.Demonstrate(job,Mathf.Max(0,StoryTime-DemoLead),0);
+                    book.Demonstrate(job,Mathf.SmoothStep(0,1,elapsed/.65f),Mathf.Max(0,StoryTime-DemoLead),0);
                     if(StoryTime>=DemoLead+5+(job==2?5:0)) Advance(job<2?Beat.Dial:Beat.Turn);
                     break;
                 case Beat.Dial:
-                    book.Demonstrate(job,5,drag);
+                    book.Demonstrate(job,1,5,drag);
                     break;
                 case Beat.Plans:
                     if(StoryTime>=4) Advance(Beat.Unroll);

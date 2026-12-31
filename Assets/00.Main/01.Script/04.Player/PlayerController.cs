@@ -174,7 +174,7 @@ namespace SlimeRancher
         void Update()
         {
             if (WatchingParty) return;
-            if (GameManager.Instance?.IsRestoring == true) return;
+            if (GameManager.Instance is { IsRestoring: true } or { Resting: true }) return;
             if (Time.frameCount == resumeFrame) return;
             bool escape = GameplayBindings.EscapePressed;
             if (hud?.Party?.IsOpen == true)
@@ -265,7 +265,8 @@ namespace SlimeRancher
             }
             if (!EditingDawnLink && InInteractionRange && Bindings.Pressed(PlayerCommand.Interact) &&
                 (AimTarget.GetComponentInParent<PartyKeepsake>() is PartyKeepsake gift && gift.Open(this) ||
-                    TryMeadowInteraction() || hud != null && (hud.Dialogue.Open(AimTarget) ||
+                    TryMeadowInteraction() || hud != null && (AimTarget.GetComponentInParent<RestHouse>() && hud.Pause.OpenRest() ||
+                    hud.Dialogue.Open(AimTarget) ||
                     AimTarget.GetComponentInParent<PartyStation>() is PartyStation station && hud.Party.OpenAt(station) ||
                     hud.Factory.Open(AimTarget) || hud.Menu.Open(AimTarget))))
             {

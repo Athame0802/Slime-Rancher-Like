@@ -81,6 +81,8 @@ namespace SlimeRancher
         bool wantsMove, hasRouteGoal, moveAside, triedDetour, replanForStall;
         const float StuckSeconds = 3.6f;
         float Radius => motor.radius + 0.025f;
+        // Suction and player-released slimes use their own movement rules.
+        internal bool AvoidFactory => !belongsToPlayer && !IsSucked;
         internal bool IsOptionalWander => !IsWorking && !IsCarrying && nearbyFood == null && depot == null;
         bool FreeRoaming => !IsWorking && !IsCarrying && depot == null && !GameManager.IsInsideFactory(transform.position);
         float Acceleration => moveSpeed / (FreeRoaming ? (kind == SlimeKind.Rock ? 0.70f : 0.94f) : kind switch
@@ -188,6 +190,12 @@ namespace SlimeRancher
         }
 
         bool wildSleeping;
+        internal static bool SleepAtNight(SlimeKind species) => species is not (
+            SlimeKind.Clear or SlimeKind.Dewseed or SlimeKind.SeedMirror or SlimeKind.Windseed or
+            SlimeKind.SaltStar or SlimeKind.WaterClock or SlimeKind.FootprintInk or
+            SlimeKind.MoltenThermometer or SlimeKind.SunsetWick or SlimeKind.RockEar or
+            SlimeKind.CrystalSieve or SlimeKind.EchoHammer or SlimeKind.WhiteVeinBell or
+            SlimeKind.MoonHollow or SlimeKind.FireflyDust or SlimeKind.MistLantern or SlimeKind.SignalLeaf);
         Animator sleepingAnimator;
 
         internal void UpdateWildActivity(Vector3 observer, float range)
@@ -428,12 +436,8 @@ namespace SlimeRancher
             var unit = cargo;
             unit.count = kind == SlimeKind.CoinBox ? Mathf.Min(2, cargo.count) : 1;
             Vector3 velocity = Lob(from, aim, 5.6f);
-            if (unit.count == 2)
-            {
-                FieldPickup.DropSaleBundle(unit, from, velocity);
-                FlashSkill();
-            }
-            else FieldPickup.Drop(unit, from, velocity);
+            FieldPickup.DropDelivery(shop, unit, from, velocity);
+            if (unit.count == 2) FlashSkill();
             // The throw: a quick squash and a lean toward the chute.
             wobbleVelocity += Vector3.down * 1.5f + facing * 1.1f;
             cargo.count -= unit.count;
@@ -715,6 +719,18 @@ namespace SlimeRancher
         {
             // Preserve the last movement and food state while management panels pause simulation.
             if (wildSleeping || IsSucked || Time.deltaTime <= 0f) return;
+            if (GameManager.Night && !IsWorking && !IsCarrying && !IsEating &&
+                !airborneLaunch && motor.isGrounded && SleepAtNight(kind))
+            {
+                body.glide = 0;
+                rig.Play(SlimeMotion.Idle);
+                body.SetExpression(SlimeExpression.Sleepy);
+                ApplyVisualScale(Time.time);
+                var pose = rig.transform.localScale;
+                pose.y *= .83f + .035f * Mathf.Sin(Time.time*1.9f + soundVariation*6);
+                rig.transform.localScale = pose;
+                return;
+            }
             if (kind == SlimeKind.CompassFlower)
             {
                 rig.Play(SlimeMotion.Idle);
@@ -794,7 +810,7 @@ namespace SlimeRancher
                 if (depot != null && !depot.HasFood) ClearDepot();
                 bool hungry = hunger <= MealThreshold;
                 bool inFactory = GameManager.IsInsideFactory(PickupCenter);
-                if (hungry && inFactory && (depot == null || Time.time >= depotSwitchAt &&
+                if (!AvoidFactory && hungry && inFactory && (depot == null || Time.time >= depotSwitchAt &&
                     (IsWorking || IsCarrying) && !depot.HasFoodIn(PreferredFood))) FindFoodDepot(true);
                 if (depot == null && (hungry || !IsWorking && !IsCarrying))
                 {
@@ -803,7 +819,7 @@ namespace SlimeRancher
                         float searchRadius = Mathf.Max(foodSearchRadius, hungry ? (inFactory ? 18f : 28f) : 7f);
                         SetFoodTarget(FoodItem.FindNearest(this, searchRadius, unreachableFood));
                     }
-                    if (nearbyFood == null && hungry && !inFactory) FindFoodDepot(false);
+                    if (!AvoidFactory && nearbyFood == null && hungry && !inFactory) FindFoodDepot(false);
                 }
             }
 
@@ -869,6 +885,15 @@ namespace SlimeRancher
             // Jelly on jelly doesn't hold: slide straight off another slime instead of stacking up.
             Vector3 slip = Time.time < slipUntil ? slipDirection * 4.2f : Vector3.zero;
             motor.Move((slideVelocity + slip + Vector3.up * velocity.y) * dt);
+            // Steering, sliding and controller depenetration can push a valid route across the edge.
+            if (AvoidFactory && GameManager.IsInsideFactory(transform.position) &&
+                !GameManager.IsInsideFactory(previousPosition))
+            {
+                Teleport(previousPosition);
+                SetFoodTarget(null);
+                PickWanderTarget();
+                return;
+            }
             float travelled = motor.isGrounded
                 ? Vector3.ProjectOnPlane(transform.position - previousPosition, Vector3.up).magnitude : 0f;
             if (!wasGrounded && motor.isGrounded && isActiveAndEnabled && velocity.y < -1.4f)

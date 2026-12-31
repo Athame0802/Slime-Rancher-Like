@@ -61,6 +61,7 @@ namespace SlimeRancher
                     center.y = plan.Yard.min.y + .068f;
                     plan.plots.Add(new Plot { center = center, side = side, row = row, column = column });
                 }
+            RestHouse.Install(yard, plan.Yard);
             PartyYard.Install(plan);
             // Keep the original fifteen plot numbers stable.
             plan.plots.Sort((a,b) => (a.column > 1) != (b.column > 1) ? a.column.CompareTo(b.column) : Mathf.Abs(a.center.z - b.center.z) < 3f

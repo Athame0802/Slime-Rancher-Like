@@ -12,6 +12,7 @@ namespace SlimeRancher
         const float AutoSaveInterval = 120f;
         const float AutoSaveRetryDelay = 30f;
         float autoSaveRemaining = AutoSaveInterval;
+        internal readonly Dictionary<string, double> WildStarts = new();
         internal event Action ProgressSaved;
         internal bool IsRestoring { get; private set; }
         internal WorkshopProgress Workshop { get; private set; } = new();
@@ -32,7 +33,7 @@ namespace SlimeRancher
         internal bool SaveProgress()
         {
             var plan = FactoryExpansion.Active;
-            if (IsRestoring || player == null || player.IsRecovering || plan == null ||
+            if (Resting || IsRestoring || player == null || player.IsRecovering || plan == null ||
                 gameObject.scene.path != TitleScreen.GameScene) return false;
 
             var plotIds = new Dictionary<StockPoint, int>();
@@ -63,19 +64,31 @@ namespace SlimeRancher
             for (int i = 0; i < owned.Length; i++) slimeIds.Add(owned[i], i);
             var pickups = FindObjectsByType<FieldPickup>(FindObjectsSortMode.None)
                 .Where(pickup => pickup.gameObject.scene == gameObject.scene)
-                .Select(pickup => new PickupSave { position = pickup.transform.position, item = pickup.GetItem() })
+                .Select(pickup => new PickupSave
+                {
+                    position = pickup.transform.position, item = pickup.GetItem(),
+                    deliveryPlot = pickup.DeliveryShop && plotIds.TryGetValue(pickup.DeliveryShop, out int plot)
+                        ? plot + 1 : 0,
+                    saleDelay = pickup.SaleDelay
+                })
                 .Concat(FindObjectsByType<FoodItem>(FindObjectsSortMode.None)
                     .Where(food => food.gameObject.scene == gameObject.scene && food.IncludeInSave)
                     .Select(food => new PickupSave { position = food.transform.position, item = food.GetItem() }))
                 .Where(pickup => !pickup.item.Empty).ToArray();
 
+            var mist = FindFirstObjectByType<MoonmistEncounters>();
             var saved = new GameSaveData
             {
+                wild = WildStarts.Select(pair => new WildState { key = pair.Key, start = pair.Value }).ToArray(),
+                worldSeconds = WorldSeconds, firstCarrotShipped = FirstCarrotShipped,
                 version = GameSave.Version, scene = gameObject.scene.path, money = Money, outings = Outing,
                 passes = passes.OrderBy(zone => zone).ToArray(), visited = visited.OrderBy(zone => zone).ToArray(),
                 player = player.CaptureSave(IsWorkMode), workshop = Workshop, plots = plots, pickups = pickups,
                 shellwayBridge = FindFirstObjectByType<ShellwayTide>()?.SavedBridgeOpen == true,
-                moonmistBridge = FindFirstObjectByType<MoonmistEncounters>()?.SavedBridgeOpen == true,
+                moonmistBridge = mist?.SavedBridgeOpen == true,
+                mistEntry = mist?.Entry ?? 0, mistSignals = mist?.Signals ?? 0,
+                vaneTurns = FindObjectsByType<DewwindVane>(FindObjectsSortMode.None).Sum(v => v.SavedTurns),
+                windDoor = FindFirstObjectByType<DewwindCliffDoor>()?.IsOpen == true,
                 emberPassage = FindFirstObjectByType<EmberglassCanyon>()?.SavedPassageOpen == true,
                 slimes = owned.Select(slime => slime.CaptureSave(plotIds, slimeIds)).ToArray()
             };
@@ -89,6 +102,11 @@ namespace SlimeRancher
         {
             float oldScale = Time.timeScale;
             IsRestoring = true;
+            WorldSeconds = saved.worldSeconds;
+            if (saved.wild != null)
+                foreach (var state in saved.wild)
+                    if (state != null && !string.IsNullOrEmpty(state.key) && double.IsFinite(state.start))
+                        WildStarts[state.key] = state.start;
             Time.timeScale = 0f;
             try
             {
@@ -102,6 +120,7 @@ namespace SlimeRancher
                     plan?.RestoreLayout(saved.plots);
                     Money = saved.money;
                     Workshop = saved.workshop;
+                    FirstCarrotShipped = saved.firstCarrotShipped || Workshop.HasDone(FactoryLesson.HarvestCarrot);
                     passes.UnionWith(saved.passes);
                     visited.UnionWith(saved.visited);
                 })) yield break;
@@ -154,6 +173,10 @@ namespace SlimeRancher
             }
 
             FindFirstObjectByType<ShellwayTide>()?.RestoreAccess(saved.shellwayBridge, saved.player.inkTrail);
+            foreach (var vane in FindObjectsByType<DewwindVane>(FindObjectsSortMode.None))
+                vane.RestoreTurns(saved.vaneTurns);
+            if (saved.windDoor) FindFirstObjectByType<DewwindCliffDoor>()?.Open();
+            FindFirstObjectByType<MoonmistEncounters>()?.RestoreSignals(saved.mistEntry,saved.mistSignals,saved.moonmistBridge);
             if (saved.moonmistBridge) FindFirstObjectByType<MoonmistEncounters>()?.RestoreBridge();
             if (saved.emberPassage) FindFirstObjectByType<EmberglassCanyon>()?.RestorePassage();
             Physics.SyncTransforms();
@@ -196,7 +219,13 @@ namespace SlimeRancher
                 slime.RestoreCargo(state);
             }
             foreach (var pickup in saved.pickups)
-                FieldPickup.DropLoose(pickup.item, pickup.position, Vector3.zero);
+            {
+                if (pickup.deliveryPlot > 0 && pickup.deliveryPlot <= stocks.Length &&
+                    stocks[pickup.deliveryPlot - 1] is Shop shop && Shop.CanSell(pickup.item))
+                    FieldPickup.DropDelivery(shop, pickup.item, pickup.position, Vector3.zero,
+                        Mathf.Clamp(pickup.saleDelay, 0f, 3f));
+                else FieldPickup.DropLoose(pickup.item, pickup.position, Vector3.zero);
+            }
         }
     }
 }

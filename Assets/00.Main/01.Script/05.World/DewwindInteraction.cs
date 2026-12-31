@@ -24,7 +24,7 @@ namespace SlimeRancher
             {
                 Action.AirPouch when !player.HasWindGlide && NearAirPouch(player) => $"[{key}] 교감",
                 Action.AirPouch when NearAirPouch(player) && player.CanInvite(ZoneType.Dewwind) => $"[{key}] 초대장 건네기",
-                Action.Vane => $"[{key}] 돌리기",
+                Action.Vane when !GameManager.Night => $"[{key}] 돌리기",
                 Action.Lever when region.CanPullWindmillLever => $"[{key}] 당기기",
                 Action.Rabbit when rabbit.CanCatch(player.transform.position) =>
                     $"[{key}] 고기 채집" + (player.Inventory.CanAdd(new ItemStack(ItemId.LiveFieldRabbit, 1))

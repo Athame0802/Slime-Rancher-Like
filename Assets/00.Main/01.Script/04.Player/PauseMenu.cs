@@ -42,6 +42,7 @@ namespace SlimeRancher
         int captureFrame;
         ExitAction pendingExit;
         bool exiting;
+        readonly RectTransform rest;
 
         internal bool IsOpen => overlay.gameObject.activeSelf;
 
@@ -62,6 +63,10 @@ namespace SlimeRancher
             if (player != null)
             {
                 pause = Panel("일시 정지", new(406, 532));
+                rest = Panel("휴식", new(406, 336));
+                AddButton(rest, "아침까지 휴식", new(0, 28), new(310, 54), YellowSoft, () => Rest(true));
+                AddButton(rest, "밤까지 휴식", new(0, -36), new(310, 54), Mint, () => Rest(false));
+                AddButton(rest, "취소", new(0, -100), new(310, 54), Beige, () => Close());
                 AddButton(pause, "계속하기", new(0, 112), new(310, 54), Mint, () => Close());
                 AddButton(pause, "저장", new(0, 49), new(310, 54), YellowSoft, SaveGame);
                 AddButton(pause, "설정", new(0, -14), new(310, 54), Beige, OpenSettings);
@@ -163,12 +168,24 @@ namespace SlimeRancher
                 OpenSettings();
                 return;
             }
+            OpenPanel(pause);
+        }
+
+        internal bool OpenRest()
+        {
+            if (IsOpen || !GameManager.Instance.CanRest) return false;
+            OpenPanel(rest);
+            return true;
+        }
+
+        void OpenPanel(RectTransform panel)
+        {
             previousTimeScale = Time.timeScale;
             Time.timeScale = 0f;
             player.FreeCursor();
             saveNotice.text = "";
             ShowOverlay();
-            Show(pause);
+            Show(panel);
         }
 
         void ShowOverlay()
@@ -235,6 +252,7 @@ namespace SlimeRancher
         {
             EventSystem.current?.SetSelectedGameObject(null);
             activePanel = panel;
+            if (rest != null) rest.gameObject.SetActive(panel == rest);
             if (pause != null) pause.gameObject.SetActive(panel == pause);
             settings.gameObject.SetActive(panel == settings);
             bindings.gameObject.SetActive(panel == bindings);
@@ -261,11 +279,18 @@ namespace SlimeRancher
         {
             pendingExit = action;
             string question = action == ExitAction.Title ? "타이틀로 돌아갈까요?" : "게임을 종료할까요?";
-            exitQuestion.text = player != null ? question + "\n마지막 저장 이후의 진행 상황은 사라집니다." : question;
+            exitQuestion.text = player != null ? question + "\n진행 상황이 자동으로 저장됩니다." : question;
             exitButtonText.text = action == ExitAction.Title ? "나가기" : "종료";
             cancelExit.interactable = confirmExit.interactable = true;
             Show(exitConfirmation);
             EventSystem.current?.SetSelectedGameObject(cancelExit.gameObject);
+        }
+
+        void Rest(bool morning)
+        {
+            if (!GameManager.Instance.CanRest) return;
+            Close();
+            GameManager.Instance.BeginRest(morning);
         }
 
         void SaveGame()
@@ -286,6 +311,12 @@ namespace SlimeRancher
         void ConfirmExit()
         {
             if (exiting || activePanel != exitConfirmation) return;
+            if (player != null && GameManager.Instance?.SaveProgress() != true)
+            {
+                exitQuestion.text = "저장에 실패했습니다. 다시 시도할까요?";
+                exitButtonText.text = "재시도";
+                return;
+            }
             if (pendingExit == ExitAction.Title)
             {
                 int sceneIndex = SceneUtility.GetBuildIndexByScenePath(TitleScreen.ScenePath);

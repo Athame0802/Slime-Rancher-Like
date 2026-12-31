@@ -10,6 +10,12 @@ namespace SlimeRancher
     internal sealed class GameSaveData
     {
         public int version;
+        // Additive v2 fields. Older saves default to zero/null.
+        public double worldSeconds;
+        public bool firstCarrotShipped;
+        public int mistEntry, mistSignals, vaneTurns;
+        public bool windDoor;
+        public WildState[] wild;
         public string scene;
         public int money, outings;
         public ZoneType[] passes, visited;
@@ -54,6 +60,7 @@ namespace SlimeRancher
         public int building = -1;
         public ItemStack[] stock, materials;
         public int recipe, ranchTurn;
+        public int facilityNumber;
         public double labor;
         public ItemId ore;
         public ItemId[] animals, glassOutput;
@@ -74,8 +81,18 @@ namespace SlimeRancher
     }
 
     [Serializable]
+    internal sealed class WildState
+    {
+        public string key;
+        public double start;
+    }
+
+    [Serializable]
     internal sealed class PickupSave
     {
+        // One-based so saves without delivery information default to ordinary loose items.
+        public int deliveryPlot;
+        public float saleDelay;
         public Vector3 position;
         public ItemStack item;
     }
@@ -191,8 +208,10 @@ namespace SlimeRancher
 
         static bool Valid(GameSaveData data)
         {
-            if (data == null || data.version != Version || data.scene != TitleScreen.GameScene || data.player == null ||
+            if (data == null || data.version != Version || !double.IsFinite(data.worldSeconds) || data.worldSeconds < 0 || data.scene != TitleScreen.GameScene || data.player == null ||
                 data.workshop == null || !data.workshop.Valid() ||
+                data.wild is { Length: > 10000 } ||
+                data.wild != null && data.wild.Any(w => w == null || string.IsNullOrEmpty(w.key) || !double.IsFinite(w.start)) ||
                 data.money < 0 || data.outings < 0 || !Defined(data.passes) || !Defined(data.visited) ||
                 data.plots == null || data.plots.Length > 100 || data.slimes == null || data.slimes.Length > 4000 ||
                 data.pickups == null || data.pickups.Length > 10000) return false;
@@ -210,7 +229,7 @@ namespace SlimeRancher
                     float.IsFinite(t.progress) && float.IsFinite(t.goal) && t.goal > 0f &&
                     !string.IsNullOrEmpty(t.title) && !string.IsNullOrEmpty(t.instruction)) &&
                 p.tutorials.Select(t => t.id).Distinct().Count() == p.tutorials.Length &&
-                data.plots.All(plot => plot != null && (plot.building == -1 ||
+                data.plots.All(plot => plot != null && plot.facilityNumber >= 0 && plot.facilityNumber < int.MaxValue && (plot.building == -1 ||
                     Enum.IsDefined(typeof(BuildKind), plot.building) && plot.owned) &&
                     Items(plot.stock) && Items(plot.materials) && Defined(plot.animals) && Defined(plot.glassOutput) &&
                     Enum.IsDefined(typeof(ItemId), plot.ore) && double.IsFinite(plot.labor) && plot.labor >= 0 &&

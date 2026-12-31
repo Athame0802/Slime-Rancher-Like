@@ -8,7 +8,8 @@ namespace SlimeRancher
     {
         internal enum Finish { Clay, Glaze, Lamp }
 
-        internal const uint Ink = 0x2D4053, Cream = 0xF9E5BA, Gold = 0xF0B551, Teal = 0x438B83;
+        internal const uint Ink = 0x2D4053, Cream = 0xFFE8C5, Gold = 0xE5AC4D, Teal = 0x468579;
+        internal const uint FactoryMint = 0xAAD7B7, FactoryOak = 0xD6A977, FactoryCoral = 0xF2A188;
         static readonly Dictionary<(uint, Finish), Material> materials = new Dictionary<(uint, Finish), Material>();
         static Material template;
         static Mesh roundedBlock;
@@ -17,6 +18,19 @@ namespace SlimeRancher
         {
             var key = (hex, finish);
             if (materials.TryGetValue(key, out var material) && material != null) return material;
+            if (finish == Finish.Clay)
+            {
+                string surface = hex switch
+                {
+                    Cream => "Ivory", Gold => "Brass", Teal => "Jade", FactoryMint => "Mint",
+                    FactoryOak => "Wood", FactoryCoral => "Coral", _ => null
+                };
+                if (surface != null)
+                {
+                    material = Resources.Load<Material>("WorkshopKitSurfaces/Materials/" + surface);
+                    if (material != null) return materials[key] = material;
+                }
+            }
             Color color = new Color32((byte)(hex >> 16), (byte)(hex >> 8), (byte)hex, 255);
             if (template == null) template = Resources.Load<Material>("Workshop/Workshop Satin");
             if (template == null) return FieldVisuals.For(color);

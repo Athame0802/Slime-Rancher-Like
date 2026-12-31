@@ -78,23 +78,10 @@ namespace SlimeRancher
                         var stone = ReplaceAt(part, "Pebbles", Vector3.Scale(part.localScale, new Vector3(1.05f, 1.65f, 1.15f)));
                         if (stone != null) stone.position -= Vector3.up * (part.lossyScale.y * 0.4f);
                         break;
-                    case "Back wall":
-                    case "Side wall":
-                    case "Gate wing wall":
-                        ReplaceWall(part);
-                        break;
-                    case "Back coping":
-                    case "Side coping":
-                    case "Gate wing coping":
-                    case "Wall pilaster":
                     case "Chimney cap":
                     case "Chimney opening":
                     case "Vent glow":
                         Hide(part);
-                        break;
-                    case "Wall lamp":
-                        var lamp = ReplaceAt(part, "WallSconce", Vector3.one * 0.72f);
-                        if (lamp != null) lamp.localRotation = Quaternion.Euler(0f, part.localPosition.x > 0f ? -90f : 90f, 0f);
                         break;
                     case "Workshop chimney":
                         if (part.TryGetComponent<Renderer>(out var chimneyRenderer))

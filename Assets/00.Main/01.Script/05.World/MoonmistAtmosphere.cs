@@ -10,7 +10,7 @@ namespace SlimeRancher
         Color previousColor;
         float previousStart, previousEnd, enteredAt;
         static readonly Color MistColor = new Color(.48f, .62f, .67f);
-        internal bool IsDense => applied && Mathf.Repeat(Time.time - enteredAt, 75f) >= 30f;
+        internal bool IsDense => GameManager.Night && applied && Mathf.Repeat(Time.time - enteredAt, 75f) >= 30f;
 
         void Awake()
         {
@@ -20,7 +20,7 @@ namespace SlimeRancher
 
         void Update()
         {
-            if (GameManager.Instance == null || GameManager.Instance.PlayerZone != ZoneType.Wetland)
+            if (!GameManager.Night || GameManager.Instance == null || GameManager.Instance.PlayerZone != ZoneType.Wetland)
             {
                 Restore();
                 return;

@@ -10,6 +10,9 @@ namespace SlimeRancher
         Vector3 hand;
         float pullSpeed, collectAfter;
         bool pulling;
+        internal Shop DeliveryShop { get; private set; }
+        float sellAt;
+        internal float SaleDelay => Mathf.Max(0f, sellAt - Time.time);
         byte impactContacts;
         public Vector3 PickupCenter => transform.position;
         public bool CanCollect => isActiveAndEnabled && Time.time >= collectAfter;
@@ -28,6 +31,7 @@ namespace SlimeRancher
         public bool PullTowards(Vector3 target, float speed)
         {
             IsLaunched = false;
+            DeliveryShop = null;
             pulling = true;
             hand = target;
             pullSpeed = speed;
@@ -43,8 +47,24 @@ namespace SlimeRancher
             motor.linearVelocity = velocity;
         }
 
+        // The intake normally consumes this object first. Settle missed throws here.
+        bool TrySettleDelivery()
+        {
+            if (!DeliveryShop || !DeliveryShop.isActiveAndEnabled || !isActiveAndEnabled) return false;
+            if (Time.time < sellAt && transform.position.y >= -20f) return false;
+            if (!DeliveryShop.TrySell(stack)) return false;
+            DeliveryShop = null;
+            return true;
+        }
+
         void FixedUpdate()
         {
+            if (TrySettleDelivery())
+            {
+                gameObject.SetActive(false);
+                Destroy(gameObject);
+                return;
+            }
             if (pulling)
                 motor.linearVelocity = Vector3.MoveTowards(motor.linearVelocity,
                     Vector3.ClampMagnitude((hand - PickupCenter) / Time.fixedDeltaTime, pullSpeed),
@@ -89,6 +109,14 @@ namespace SlimeRancher
             var pickup = DropSaleBundle(item, position, velocity);
             pickup.IsLaunched = false;
             pickup.collectAfter = Time.time + .35f;
+        }
+
+        internal static void DropDelivery(Shop shop, ItemStack item, Vector3 position, Vector3 velocity,
+            float delay = 3f)
+        {
+            var pickup = DropSaleBundle(item, position, velocity);
+            pickup.DeliveryShop = shop;
+            pickup.sellAt = Time.time + delay;
         }
 
         internal static FieldPickup DropSaleBundle(ItemStack item, Vector3 position, Vector3 velocity)

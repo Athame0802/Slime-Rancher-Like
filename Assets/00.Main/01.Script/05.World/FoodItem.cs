@@ -35,7 +35,35 @@ namespace SlimeRancher
 
         public Vector3 PickupCenter => transform.TransformPoint(shape.center);
         float collectAfter;
-        public bool CanCollect => isActiveAndEnabled && !growing && !reserved && Time.time >= collectAfter;
+        internal const float WildDelay = 150f, WildGrowth = 80f;
+        string sourceKey;
+        float youngUntil;
+        internal void TrackSource(string key, float age)
+        {
+            sourceKey = key;
+            restScale = transform.localScale;
+            if (!IsPlanted && age < WildGrowth)
+            {
+                youngUntil = Time.time + WildGrowth - age;
+                UpdateYoung();
+            }
+        }
+
+        void UpdateYoung()
+        {
+            float t = 1f - (youngUntil - Time.time) / WildGrowth;
+            transform.localScale = restScale * Mathf.SmoothStep(.36f, 1f, t);
+            if (t >= 1f) youngUntil = 0f;
+        }
+
+        void LeaveSource()
+        {
+            if (sourceKey == null || !GameManager.Instance) return;
+            GameManager.Instance.WildStarts[sourceKey] = GameManager.Instance.WorldSeconds + WildDelay;
+            sourceKey = null;
+        }
+
+        public bool CanCollect => youngUntil <= 0 && isActiveAndEnabled && !growing && !reserved && Time.time >= collectAfter;
         internal bool IsPlanted { get; private set; }
         internal ItemId CapturableAnimal => roaming == null || !CanCollect ? ItemId.None : id switch
         {
@@ -131,7 +159,7 @@ namespace SlimeRancher
             if (visual != null)
             {
                 visual.localRotation = id == ItemId.MoonScaleCrucian
-                    ? Quaternion.identity : Quaternion.Euler(0f, -90f, 0f);
+                    ? Quaternion.identity : Quaternion.Euler(0f, id == ItemId.GlassLoach ? 90f : -90f, 0f);
                 FitLooseCollider();
             }
             HoldInPlace();
@@ -157,6 +185,7 @@ namespace SlimeRancher
 
         void ReleaseAnimal()
         {
+            LeaveSource();
             if (roaming != null)
             {
                 if (visual != null)
@@ -174,9 +203,10 @@ namespace SlimeRancher
 
         void ReleasePlant(bool byPlayer)
         {
+            LeaveSource();
             IsPlanted = false;
             uprootedByPlayer = byPlayer;
-            expiresAt = Time.time + 150f;
+            expiresAt = Time.time + WildDelay;
             tugTime = wobble = 0f;
             tugging = false;
             if (visual != null) visual.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
@@ -297,6 +327,7 @@ namespace SlimeRancher
                 if (!food.IsAvailableTo(slime) || excluded.Contains(food)) continue;
                 float distance = (food.PickupCenter - slime.PickupCenter).sqrMagnitude;
                 if (distance >= nearestDistance) continue;
+                if (slime.AvoidFactory && GameManager.IsInsideFactory(food.PickupCenter)) continue;
                 nearestDistance = distance;
                 nearest = food;
             }
@@ -341,6 +372,7 @@ namespace SlimeRancher
 
         protected void Update()
         {
+            if (youngUntil > 0) UpdateYoung();
             if (growing) AdvanceGrowth(Time.time);
             if (IsPlanted && !growing && Time.time >= autoDropAt && !tugging) ReleasePlant(false);
             if (!reserved && expiresAt > 0f && Time.time >= expiresAt && !pulling) Destroy(gameObject);

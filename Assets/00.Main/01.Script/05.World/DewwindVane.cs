@@ -27,8 +27,18 @@ namespace SlimeRancher
             for (int i = 0; i < glowSails.Length; i++) unlit[i] = glowSails[i].sharedMaterial;
         }
 
+        internal int SavedTurns => turns << (index*2);
+        internal void RestoreTurns(int packed)
+        {
+            turns = (packed >> (index*2)) & 3;
+            angle = targetAngle = turns * 90;
+            swivel.localRotation = Quaternion.AngleAxis(angle, Vector3.up) * rest;
+            SetAligned(turns == turnsToAlign);
+        }
+
         internal void Turn()
         {
+            if (GameManager.Night) return;
             turns = (turns + 1) % 4;
             targetAngle += 90f;
             SetAligned(false);

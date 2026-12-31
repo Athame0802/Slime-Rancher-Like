@@ -246,11 +246,21 @@ namespace SlimeRancher
                 if (nativeLabor > 0)
                     extraLabor += SpendSkillHeadroom(0.25f * WorkRate(strawOwner) * seconds);
             }
-            labor += Math.Max(0d, nativeLabor + extraLabor);
+            var manager = GameManager.Instance;
+            bool tutorial = kind == StationKind.Farm && Output == ItemId.Carrot &&
+                manager && !manager.FirstCarrotShipped;
+            if (tutorial && nativeLabor > 0)
+            {
+                // Keep normal labor units for the progress bar and v2 saves.
+                labor = Math.Min(threshold, labor + threshold * (double)seconds / 7d);
+                if (threshold - labor < 1e-5) labor = threshold;
+            }
+            else labor += Math.Max(0d, nativeLabor + extraLabor);
 
             bool usedFlowerClock = false;
             foreach (var worker in producingWorkers)
             {
+                if (tutorial) break;
                 if (!meadowWorkers.TryGetValue(worker, out var state)) continue;
                 switch (worker.Kind)
                 {
@@ -281,9 +291,9 @@ namespace SlimeRancher
                 }
             }
             double echoLabor = EchoContribution(seconds, now, threshold);
-            labor += echoLabor;
+            if (!tutorial) labor += echoLabor;
             if (echoLabor > 0d && labor < threshold && threshold - labor < 1e-9) labor = threshold;
-            if (labor >= threshold * 0.95f && labor < threshold)
+            if (!tutorial && labor >= threshold * 0.95f && labor < threshold)
             {
                 foreach (var worker in producingWorkers)
                 {
@@ -301,6 +311,7 @@ namespace SlimeRancher
             while (labor >= threshold && HasRecipe && Input == batchInput && Output == batchOutput)
             {
                 CompleteBatch(now);
+                if (tutorial) manager.FirstCarrotShipped = true;
                 if (kind == StationKind.Ranch) AdvanceRanchTurn();
                 labor -= threshold;
                 ResetBatchParticipation();

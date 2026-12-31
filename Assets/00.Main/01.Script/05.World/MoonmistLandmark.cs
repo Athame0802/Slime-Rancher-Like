@@ -15,7 +15,7 @@ namespace SlimeRancher
 
         internal void Use(PlayerController player)
         {
-            if (owner == null) return;
+            if (!GameManager.Night || owner == null) return;
             if (index != 6) { owner.Use(index); return; }
             if (!player.MeetMistLantern() && !player.GiveInvitation(ZoneType.Wetland)) return;
             var slime = GetComponent<SlimeAgent>();
@@ -24,7 +24,7 @@ namespace SlimeRancher
 
         internal string Hint(PlayerController player, bool near)
         {
-            if (!near || owner == null) return "";
+            if (!GameManager.Night || !near || owner == null) return "";
             if (index == 6) return !player.HasMistLantern ? "교감" :
                 player.CanInvite(ZoneType.Wetland) ? "초대장 건네기" : "";
             return !owner.CanUse(index) ? "" : index == 5 ? "종 울리기" : "등불 켜기";

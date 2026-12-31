@@ -10,6 +10,7 @@ namespace SlimeRancher
 
         internal void CaptureProduction(PlotSave saved)
         {
+            saved.facilityNumber = FacilityNumber;
             saved.recipe = recipeIndex;
             saved.ore = quarryMaterial;
             saved.labor = labor;
@@ -22,6 +23,7 @@ namespace SlimeRancher
 
         internal void RestoreProduction(PlotSave saved)
         {
+            facilityNumber = saved.facilityNumber;
             recipeIndex = saved.recipe;
             if (System.Array.IndexOf(QuarryMaterials, saved.ore) >= 0) quarryMaterial = saved.ore;
             RestoreSave(saved);
@@ -38,6 +40,8 @@ namespace SlimeRancher
             SyncProductionMode();
             modeProgress.Clear();
             for (int i = 0; i < saved.modeIds.Length; i++) modeProgress[saved.modeIds[i]] = saved.modeLabor[i];
+            if (kind == StationKind.Farm && HasOutput(ItemId.Carrot))
+                GameManager.Instance.FirstCarrotShipped = true;
             labor = legacyFarmMaterial ? 0d : saved.labor;
         }
     }

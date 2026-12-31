@@ -38,6 +38,15 @@ namespace SlimeRancher
             RenderPipelineManager.beginContextRendering += UpdateWeather;
         }
 
+        // Day two of each three-day cycle is clear. Change the sky during the preceding dawn.
+        static float CloudAmount(double seconds)
+        {
+            int day = (int)(seconds / GameManager.Cycle % 3);
+            float phase = (float)(seconds % GameManager.Cycle);
+            float dawn = Mathf.InverseLerp(GameManager.Cycle - 60, GameManager.Cycle, phase);
+            return Mathf.SmoothStep(day == 1 ? 0f : 1f, day == 0 ? 0f : 1f, dawn);
+        }
+
         static void UpdateWeather(ScriptableRenderContext context, List<Camera> cameras)
         {
             var sky = RenderSettings.skybox;
@@ -62,7 +71,7 @@ namespace SlimeRancher
             else
             {
                 // Integrating travel makes a zero wind speed freeze the clouds at their current position.
-                double travel = (now - lastTime) * sky.GetFloat(WindSpeed) * frequency / PatternSizeMetres;
+                double travel = (now - lastTime) * sky.GetFloat(WindSpeed) * 1.8 * frequency / PatternSizeMetres;
                 double angle = sky.GetFloat(WindDirection) * Mathf.Deg2Rad;
                 offsetX = (offsetX - Math.Cos(angle) * travel) % 100.0;
                 offsetZ = (offsetZ - Math.Sin(angle) * travel) % 100.0;
@@ -71,8 +80,11 @@ namespace SlimeRancher
             wasPlaying = playing;
             lastTime = now;
 
+            float coverage = sky.GetFloat(Coverage);
+            if (playing && GameManager.Instance)
+                coverage *= CloudAmount(GameManager.Instance.WorldSeconds);
             Shader.SetGlobalVector(CloudState, new Vector4((float)offsetX, (float)offsetZ,
-                sky.GetFloat(Coverage), frequency / PatternSizeMetres));
+                coverage, frequency / PatternSizeMetres));
             Shader.SetGlobalFloat(GlareFadeRadians, sky.GetFloat(GlareFadeAngle) * Mathf.Deg2Rad);
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             Color cool = sky.GetColor(DewCool), warm = sky.GetColor(DewWarm);

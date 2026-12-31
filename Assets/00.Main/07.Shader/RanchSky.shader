@@ -39,6 +39,7 @@ Shader "Ranch/Daybreak Sky"
                 float _SunRadius;
             CBUFFER_END
 
+            float4 _RanchTwilight;
             struct SkyVertex { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct SkyVaryings
             {
@@ -55,6 +56,25 @@ Shader "Ranch/Daybreak Sky"
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.direction = input.positionOS.xyz;
                 return output;
+            }
+
+            half3 NightStars(float3 ray)
+            {
+                // Stereographic projection keeps stars round and continuous across the zenith.
+                float2 uv = ray.xz * (128.0 / max(0.8, 1.0 + ray.y));
+                float3 h = frac(floor(uv).xyx * float3(.1031, .1030, .0973));
+                h += dot(h, h.yzx + 33.33);
+                float3 seed = frac((h.xxy + h.yzz) * h.zyx);
+                float2 delta = frac(uv) - (.28 + .44 * seed.xy);
+                float d = length(delta);
+                float bright = smoothstep(.994, 1.0, seed.z);
+                float radius = lerp(.052, .118, bright);
+                float aa = clamp(fwidth(uv.x) * .5, .012, .14);
+                float core = 1.0 - smoothstep(radius - aa, radius + aa, d);
+                float halo = bright * .28 * exp2(-80.0 * d * d);
+                float pulse = .90 + .10 * sin(_Time.y * (1.1 + seed.x) + seed.y * 25.0);
+                half3 tint = lerp(half3(.64,.81,1), half3(1,.89,.68), seed.x);
+                return tint * (core * (.63 + bright) + halo) * pulse * step(.968, seed.z);
             }
 
             half CloudDensity(half2 bank, half height)
@@ -102,6 +122,13 @@ Shader "Ranch/Daybreak Sky"
                 sky += (half3(4.8, 3.7, 2.6) * disc + glare * (half3(1.07, 0.54, 0.32) * corona
                     + half3(0.38, 0.25, 0.21) * rays + iceHalo)) * sunUp;
 
+                half night = _RanchTwilight.x;
+                sky = lerp(sky,half3(1,.44,.24),_RanchTwilight.y*.55*(1-saturate(altitude)));
+                half3 moonSky = lerp(half3(.12,.19,.36),half3(.012,.025,.095),saturate(altitude*1.4));
+                moonSky += disc*.92 + corona*.24;
+                if (night > 0.0h)
+                    moonSky += NightStars(ray) * smoothstep(.045, .29, altitude) * (1.0h - saturate(disc));
+                sky = lerp(sky,moonSky,night);
                 if (visibility <= 0.0h) return half4(sky, 1);
 
                 // Intersect a high, horizontal layer with a level base and billowing tops.
@@ -137,7 +164,7 @@ Shader "Ranch/Daybreak Sky"
                 }
                 half aureole = exp2(-sunDistance * sunDistance * 32.0) * (1.0h - transmittance);
                 scattering += half3(0.88, 0.37, 0.23) * aureole * sunUp * glare;
-                return half4(lerp(sky, sky * transmittance + scattering, visibility), 1);
+                return half4(lerp(sky, sky * transmittance + scattering * lerp(1.0h,.22h,night), visibility), 1);
             }
             ENDHLSL
         }

@@ -5,7 +5,7 @@ namespace SlimeRancher
 {
     internal sealed class PartyYard : MonoBehaviour
     {
-        const uint Wood = 0xA56142, Oak = 0xDA9054, Berry = 0xE46C60, Mint = 0x67C9AC;
+        const uint Wood = 0xAD7960, Oak = FactoryOak, Berry = FactoryCoral, Mint = FactoryMint;
         static readonly uint[] Colors = { Berry, Gold, Mint, Cream, 0x78B8D4 };
         readonly GameObject[] table = new GameObject[3];
         readonly Transform[] plates = new Transform[WorkshopProgress.FoodGoal];
@@ -53,7 +53,7 @@ namespace SlimeRancher
             Box(transform, "Timber deck", new(0,-.16f,0), new(14,.26f,10), Wood, solid:true);
             for (int i = 0; i < 20; i++)
                 Box(transform, "Floorboard", new(0,-.038f,i*.5f-4.75f), new(14,.08f,.494f),
-                    i%3 == 0 ? 0xECB778u : 0xE7AD6Cu);
+                    i%3 == 0 ? 0xE1BB90u : Oak);
             pennant = new Mesh { name = "Party pennant" };
             // Split the two faces so their opposite lighting normals do not cancel out.
             Vector3 left = new(-.29f,0,0), right = new(.29f,0,0), tip = new(0,-.49f,0);
@@ -62,7 +62,7 @@ namespace SlimeRancher
             pennant.RecalculateNormals();
             foreach (int x in new[] {-6, 0, 6})
             {
-                Box(transform, "Lantern post", new(x,1.95f,-4.4f), new(.19f,3.9f,.19f), Wood, solid:true);
+                Box(transform, "Lantern post", new(x,1.95f,-4.4f), new(.19f,3.9f,.19f), Teal, solid:true);
                 Disc(transform, "Brass collar", new(x,3.87f,-4.4f), new(.35f,.15f,.35f), Gold);
                 Bead(transform, "Honey lantern", new(x,4.13f,-4.4f), new(.45f,.52f,.45f), Cream, Finish.Lamp);
                 if (x != 0) Garland(new(x,3.72f,-4.4f), new(0,3.72f,-4.4f));
@@ -99,15 +99,18 @@ namespace SlimeRancher
             stand.localRotation = Quaternion.Euler(0,pantry ? 15 : -15,0);
             stand.gameObject.AddComponent<PartyStation>().IsPantry = pantry;
             uint accent = pantry ? Berry : Teal;
-            Box(stand,"Counter",new(0,.52f,0),new(3.14f,1.04f,1.32f),accent,solid:true);
+            Box(stand,"Counter",new(0,.52f,0),new(3.14f,1.04f,1.32f),Teal,solid:true);
+            Box(stand,"Ivory plinth",new(0,.1f,0),new(3.26f,.2f,1.43f),Cream);
+            Box(stand,"Mint rim",new(0,.91f,0),new(3.29f,.13f,1.48f),Mint);
             Box(stand,"Countertop",new(0,1.05f,0),new(3.34f,.16f,1.55f),Cream);
             for (int i=-1;i<=1;i++)
             {
-                Box(stand,"Inset drawer",new(i,.55f,.67f),new(.9f,.69f,.07f),Oak);
+                Box(stand,"Inset drawer",new(i,.55f,.67f),new(.9f,.69f,.07f),Cream);
+                Box(stand,"Mint panel",new(i,.53f,.71f),new(.76f,.47f,.036f),Mint);
                 Box(stand,"Pull",new(i,.72f,.74f),new(.34f,.085f,.09f),Gold);
             }
             foreach (int side in new[]{-1,1})
-                Box(stand,"Canopy support",new(side*1.41f,1.8f,-.53f),new(.13f,1.7f,.13f),Wood);
+                Box(stand,"Canopy support",new(side*1.41f,1.8f,-.53f),new(.13f,1.7f,.13f),Teal);
             for (int i=-4;i<=4;i++)
             {
                 uint stripe = i%2 == 0 ? accent : Cream;
@@ -153,6 +156,8 @@ namespace SlimeRancher
             var frame = Group("Table frame",center);
             Disc(frame,"Foot",new(0,.14f,0),new(2,.18f,2),Wood);
             Disc(frame,"Pedestal",new(0,.55f,0),new(1.36f,.72f,1.36f),Teal);
+            Disc(frame,"Ivory base",new(0,.27f,0),new(1.69f,.13f,1.69f),Cream);
+            Disc(frame,"Mint capital",new(0,.8f,0),new(1.64f,.14f,1.64f),Mint);
             var collider = frame.gameObject.AddComponent<BoxCollider>();
             collider.center = Vector3.up*.5f;
             collider.size = new(1.35f,1,1.35f);

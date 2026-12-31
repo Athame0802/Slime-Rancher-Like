@@ -17,6 +17,9 @@ namespace SlimeRancher
         Renderer water;
         PlayerController player;
         float nextSpawn, phase;
+        string key;
+        double startAt; // The timestamp belongs to this spawn slot, not the collected object.
+        float Age => (float)(GameManager.Instance.WorldSeconds - startAt);
         bool stocked;
 
         internal void Configure(ItemId item, float refillSeconds)
@@ -25,12 +28,14 @@ namespace SlimeRancher
             regrowSeconds = refillSeconds;
         }
 
-        void Start()
+        System.Collections.IEnumerator Start()
         {
+            yield return null;
+            if (!GameManager.Instance) yield break;
             if (!ItemCatalog.IsFood(food))
             {
                 enabled = false;
-                return;
+                yield break;
             }
 
             Vector3 p = transform.position;
@@ -47,18 +52,26 @@ namespace SlimeRancher
                     SetUpPlant();
                     break;
             }
-            Replenish(true);
+            key = FormattableString.Invariant($"field:{name}:{food}:{p.x:F3}:{p.y:F3}:{p.z:F3}:{swimLaneScale:F3}");
+            var gm = GameManager.Instance;
+            if (!gm.WildStarts.TryGetValue(key, out startAt))
+                gm.WildStarts[key] = startAt = gm.WorldSeconds - FoodItem.WildGrowth * Mathf.Lerp(.32f,.92f,phase);
+            if (Age >= 0) Replenish(true);
         }
 
         void Update()
         {
+            if (key == null) return;
             if (stocked)
             {
                 if (pickup != null && pickup.isActiveAndEnabled && pickup.IsAtSource) return;
                 stocked = false;
-                nextSpawn = Time.time + regrowSeconds;
+                var gm = GameManager.Instance;
+                startAt = gm.WildStarts[key];
+                if (startAt <= gm.WorldSeconds)
+                    gm.WildStarts[key] = startAt = gm.WorldSeconds + FoodItem.WildDelay;
             }
-            if (Time.time >= nextSpawn) Replenish(false);
+            if (Age >= 0 && Time.time >= nextSpawn) Replenish(false);
         }
 
         void Replenish(bool initial)
@@ -83,10 +96,11 @@ namespace SlimeRancher
                     var mount = PlantMount(food);
                     Quaternion rotation = transform.rotation;
                     if (mount == FoodItem.Attachment.Stump) rotation *= Quaternion.Euler(42f, 0f, 0f);
-                    float grow = Mathf.Lerp(25f, 36f, phase);
-                    float start = Time.time - (initial ? grow * Mathf.Lerp(.32f, .92f, phase) : 0f);
+                    float grow = FoodItem.WildGrowth;
+                    float start = Time.time - Age;
                     CreatePickup(attachment.position);
                     pickup.Grow(attachment.position, rotation, mount, start, grow, Mathf.Lerp(28f, 44f, phase));
+                    pickup.TrackSource(key, Age);
                     return;
             }
         }
@@ -95,6 +109,7 @@ namespace SlimeRancher
         {
             pickup = FoodItem.Create(position, food, liveModel);
             pickup.transform.SetParent(transform, true);
+            if (ItemCatalog.CategoryOf(food) is FoodCategory.Fish or FoodCategory.Meat) pickup.TrackSource(key, Age);
             stocked = true;
         }
 

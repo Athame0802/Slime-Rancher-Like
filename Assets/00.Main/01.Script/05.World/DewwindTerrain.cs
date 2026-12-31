@@ -44,6 +44,11 @@ namespace SlimeRancher
 
         void Update()
         {
+            if (GameManager.Night)
+            {
+                for (int i=0; i<windsocks.Length; i++) windsocks[i].rotation = sockRest[i];
+                return;
+            }
             float time = Time.time;
             bool gust = course.IsTailwind(time);
             bool warning = course.IsWarning(time);
@@ -95,6 +100,7 @@ namespace SlimeRancher
 
         Vector3 ExposedWindAt(Vector3 position, bool airborne, float heightOffset = 0f)
         {
+            if (GameManager.Night) return Vector3.zero;
             Vector3 coastal = airborne ? course.CoastalWindAt(position) : Vector3.zero;
             Vector3 wind = coastal == Vector3.zero ? FieldWind : coastal;
             return IsSheltered(position + Vector3.up * heightOffset, wind.normalized) ? Vector3.zero : wind;
@@ -114,6 +120,7 @@ namespace SlimeRancher
 
         void DrawWind(float now)
         {
+            if (GameManager.Night) { windVfx?.Hide(); return; }
             Camera camera = windObserver != null && windObserver.isActiveAndEnabled ? windObserver.ViewCamera : null;
             if (camera == null || !course.ShowWindVfx(now))
             {

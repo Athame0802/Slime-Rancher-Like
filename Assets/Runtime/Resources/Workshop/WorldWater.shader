@@ -31,6 +31,7 @@ Shader "SlimeRancher/World Water"
                 half _LocalOpacity;
             CBUFFER_END
 
+            float4 _RanchTwilight;
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings
             {
@@ -76,6 +77,9 @@ Shader "SlimeRancher/World Water"
                     float breaks = smoothstep(-.1, .84, sin(drift * 2.13 + across * 3.1));
                     color = lerp(color, half3(.80, .96, .91), threads * breaks * (.17 + .11 * shore));
                 }
+                float swash = sin(phase*1.35 + b*.32 + shallows*10.0);
+                color += _Waves*(.09*shore*swash + .14*smoothstep(.66,.98,ripple));
+                color *= lerp(half3(1,1,1),half3(.29,.44,.68),_RanchTwilight.x);
                 return half4(MixFogColor(color, unity_FogColor.rgb, input.fog), lerp(.88, .65, shore) * _LocalOpacity);
             }
             ENDHLSL

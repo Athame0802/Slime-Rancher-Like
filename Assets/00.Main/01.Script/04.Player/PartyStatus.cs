@@ -168,6 +168,27 @@ namespace SlimeRancher
             });
         }
 
+        void LayoutStation()
+        {
+            bool all = station == null;
+            bool food = !all && station.IsPantry;
+            float width = all ? 1060 : food ? 610 : 540;
+            float height = all ? 636 : food ? 676 : 404;
+            ResizeCard(panel, new(width, height));
+            heading.rectTransform.anchoredPosition = new(205-width/2, height/2-49);
+            close.GetComponent<RectTransform>().anchoredPosition = new(width/2-111, height/2-48);
+            headline.rectTransform.anchoredPosition = all ? new(61,268) : new(0,height/2-98);
+            void SectionAt(string title, bool show, Vector2 normal)
+            {
+                var section = (RectTransform)panel.Find(title);
+                section.gameObject.SetActive(show);
+                section.anchoredPosition = all ? normal : new(0,-48);
+            }
+            SectionAt("파티 음식", all || food, new(-224,-28));
+            SectionAt("초대장", all, new(282,108));
+            SectionAt("회전 식탁", !food, new(282,-164));
+        }
+
         void Redraw()
         {
             var w = GameManager.Instance.Workshop;
@@ -187,6 +208,7 @@ namespace SlimeRancher
         {
             if (!Available || IsOpen) return false;
             station = source;
+            LayoutStation();
             Redraw();
             previousScale = Time.timeScale;
             Time.timeScale = 0;

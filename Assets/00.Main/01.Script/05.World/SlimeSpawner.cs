@@ -210,7 +210,7 @@ namespace SlimeRancher
             bool canStand = surfaceSearchHeight > 0f
                 ? SlimeNavigation.TryStand(point, bodyRadius, capsule.height, out floor, avoidActors: true, vertical: surfaceSearchHeight)
                 : SlimeNavigation.TryStand(point, bodyRadius, capsule.height, out floor, avoidActors: true);
-            if (!canStand || !ContainsHabitatPosition(floor)) return false;
+            if (!canStand || !ContainsHabitatPosition(floor) || GameManager.IsInsideFactory(floor)) return false;
             var visual = new Bounds(floor + Vector3.up * 0.65f,
                 new Vector3(1.65f, 1.6f, 1.65f) + Vector3.one * (2f * viewPadding));
             if (GeometryUtility.TestPlanesAABB(planes, visual)) return false;
