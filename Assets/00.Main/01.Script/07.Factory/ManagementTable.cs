@@ -38,6 +38,7 @@ namespace SlimeRancher
             var collider = gameObject.AddComponent<BoxCollider>();
             collider.center = Vector3.up * .87f;
             collider.size = new Vector3(3.48f,1.74f,1.86f);
+            BuildingAssembly.ApplyIfRequested(this);
         }
     }
 }

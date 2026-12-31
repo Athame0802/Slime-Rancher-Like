@@ -23,8 +23,7 @@ namespace SlimeRancher
             }
             if (mistIndicator == null)
             {
-                mistIndicator = UiShapes.Shape(safe, "Mist Lantern direction", Vector2.zero, new Vector2(41, 41),
-                    UiShapes.Disc, UiPalette.MintDeep);
+                mistIndicator = HudArt(safe, "Mist Lantern direction", Center, Vector2.zero, new(41,41), "Count");
                 Box(mistIndicator.transform, "Waymark flame", Vector2.one * .5f, Vector2.zero, new Vector2(23, 23), "Flame");
                 mistArrow = Label(mistIndicator.transform, "Waymark arrow", new Vector2(0f, 28f),
                     new Vector2(28f, 24f), 18, UiPalette.MintDeep, true);

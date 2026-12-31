@@ -14,17 +14,14 @@ namespace SlimeRancher
         static readonly Vector2 Center = Vector2.one * 0.5f;
         static readonly Vector2 Bottom = new Vector2(0.5f, 0f);
         static readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
-        const float GaugeHeight = 14f, GaugeWidth = 168f;
-        static readonly Vector2 SlotSize = new Vector2(100, 110);
+        static readonly Vector2 SlotSize = new Vector2(108, 108);
         static readonly Vector2 ReticleSize = new Vector2(13, 13);
-        const float SlotPitch = 116f, SlotRadius = 26f, SlotBaseY = 74f;
+        const float SlotPitch = 113f, SlotBaseY = 80f;
 
         readonly RectTransform[] slotCards = new RectTransform[Inventory.MaximumSlots];
         readonly Image[] slots = new Image[Inventory.MaximumSlots];
-        readonly Image[] rings = new Image[Inventory.MaximumSlots];
         readonly Image[] counts = new Image[Inventory.MaximumSlots];
         readonly Image[] icons = new Image[Inventory.MaximumSlots];
-        readonly TMP_Text[] names = new TMP_Text[Inventory.MaximumSlots];
         readonly TMP_Text[] quantities = new TMP_Text[Inventory.MaximumSlots];
         readonly TMP_Text[] slotKeys = new TMP_Text[Inventory.MaximumSlots];
         readonly List<(TMP_Text label, float size, float minimum, float maximum)> hudLabels = new();
@@ -67,56 +64,30 @@ namespace SlimeRancher
             var status = Rect(safe, "Status", Center, Vector2.zero, Vector2.zero);
             status.anchorMin = Vector2.zero;
             status.anchorMax = Vector2.one;
-            var area = Card(status, "Region card", new Vector2(0f, 1f), new Vector2(116, -50), new Vector2(192, 52), UiPalette.Ivory, 26);
-            region = UiShapes.Emphasize(Label(area.rectTransform, "Region", Vector2.zero, new Vector2(166, 40), 22, Ink, true));
-            var wallet = Card(status, "Wallet", Vector2.one, new Vector2(-118, -50), new Vector2(184, 52), UiPalette.Ivory, 26);
-            Box(wallet.rectTransform, "Coin", Center, new Vector2(-60, 0), new Vector2(44, 44), "Coin");
-            money = Label(wallet.rectTransform, "Balance", new Vector2(18, 0), new Vector2(112, 40), 24, Ink, true);
-
-            var vitals = Card(status, "Player vitals", Vector2.zero, new Vector2(152, 80), new Vector2(268, 112), UiPalette.Ivory, 30);
-            (healthFill, health) = Gauge(vitals.rectTransform, "체력", "Heart", UiPalette.Pink, 23f);
-            (staminaFill, stamina) = Gauge(vitals.rectTransform, "기력", "Energy", UiPalette.Mint, -23f);
+            MakeFieldHud(status);
 
             reticle = Box(safe, "Reticle", Center, Vector2.zero, ReticleSize, "Reticle");
-            hintPill = UiShapes.Rounded(safe, "Target hint", new Vector2(0, -50), new Vector2(200, 40), UiPalette.Ivory, 20);
+            hintPill = HudArt(safe, "Target hint", Center, new(0,-50), new(200,40), "Key", 5);
             hintPill.rectTransform.pivot = new Vector2(0.5f, 1f);
             hintPill.rectTransform.anchoredPosition = new Vector2(0, -30);
-            hintPill.color = new Color(1f, 0.988f, 0.96f, 0.94f);
-            targetHint = Label(hintPill.rectTransform, "Target hint text", Vector2.zero, new Vector2(560, 52), 18, Ink, true);
+
+            targetHint = Label(hintPill.rectTransform, "Target hint text", Vector2.zero, new Vector2(560, 52), 18, TextInk, true);
             targetHint.enableAutoSizing = false;
+            targetHint.lineSpacing = 3f;
             hintPill.gameObject.SetActive(false);
 
-            // Each inventory slot is its own card.
-            for (int i = 0; i < slots.Length; i++)
-            {
-                var card = Card(status, "Slot " + (i + 1), Bottom,
-                    new Vector2((i - (slots.Length - 1) * 0.5f) * SlotPitch, SlotBaseY), SlotSize, UiPalette.Ivory, SlotRadius);
-                slotCards[i] = card.rectTransform;
-                slots[i] = card.transform.Find("Body").GetComponent<Image>();
-                rings[i] = UiShapes.Outline(card.transform, "Selection ring", Vector2.zero, SlotSize + Vector2.one * 6, UiPalette.Yellow, SlotRadius + 3);
-                var well = UiShapes.Shape(card.transform, "Icon well", new Vector2(0, 10), new Vector2(68, 68), UiShapes.Disc, UiPalette.Beige);
-                icons[i] = Box(well.rectTransform, "Item icon", Center, Vector2.zero, new Vector2(54, 54));
-                var number = UiShapes.Rounded(card.transform, "Slot key", new Vector2(-23, 40), new Vector2(50, 24),
-                    UiPalette.BeigeDeep, 12);
-                slotKeys[i] = Label(number.rectTransform, "Key name", Vector2.zero, new Vector2(46, 20), 13, Soft, true);
-                counts[i] = UiShapes.Rounded(card.transform, "Count", new Vector2(30, -14), new Vector2(42, 22), UiPalette.MintDeep, 11);
-                quantities[i] = Label(counts[i].rectTransform, "Count text", Vector2.zero, new Vector2(40, 18), 13, Color.white, true);
-                names[i] = Label(card.transform, "Item name", new Vector2(0, -40), new Vector2(92, 20), 14, Ink, true);
-            }
-
-            expansionHint = Card(status, "Expand shortcut", Bottom, new(0, 174), new(188, 38), UiPalette.Ivory, 19);
-            var key = UiShapes.Rounded(expansionHint.transform, "Key", new(-48, 0), new(72, 26), UiPalette.YellowSoft, 9);
-            expansionKey = Label(key.transform, "Key name", Vector2.zero, new(66, 24), 15, Ink, true);
-            Label(expansionHint.transform, "Expand", new(40, 0), new(96, 32), 17, Ink, true).text = "부지 확장";
+            expansionHint = HudArt(status, "Expand shortcut", Bottom, new(0,197), new(202,46), "Key", 5);
+            var key = HudArt(expansionHint.transform, "Key", Center, new(-50,0), new(76,30), "Key", 7);
+            expansionKey = Label(key.transform, "Key name", Vector2.zero, new(62, 22), 15, TextInk, true);
+            Label(expansionHint.transform, "Expand", new(40, 0), new(96, 32), 17, TextInk, true).text = "부지 확장";
             expansionHint.gameObject.SetActive(false);
-            toast = Card(safe, "Notice", Bottom, new Vector2(0, 178), new Vector2(470, 50), UiPalette.AlertFill, 25);
-            var badge = UiShapes.Shape(toast.rectTransform, "Notice badge", new Vector2(-205, 0), new Vector2(36, 36), UiShapes.Disc, UiPalette.AlertBadge);
-            Box(badge.rectTransform, "Notice icon", Center, Vector2.zero, new Vector2(24, 24), "Notice");
+            toast = HudArt(safe, "Notice", Bottom, new(0,197), new(478,56), "Key", 4);
+            Box(toast.transform, "Notice icon", Center, new(-205,0), new(28,28), "Notice");
             message = Label(toast.rectTransform, "Notice text", new Vector2(18, 0), new Vector2(392, 40), 18, UiPalette.AlertInk, true);
             toast.gameObject.SetActive(false);
-            assignment = Card(safe, "Assignment", Center, Vector2.zero, new(238, 38), UiPalette.Ivory, 18);
+            assignment = HudArt(safe, "Assignment", Center, Vector2.zero, new(252,48), "Key", 5);
             assignmentIcon = Box(assignment.transform, "Job", Center, new(-94, 0), new(25,25), "Hammer");
-            assignmentText = Label(assignment.transform, "Destination", new(16,0), new(196,33), 17, Ink, true);
+            assignmentText = Label(assignment.transform, "Destination", new(16,0), new(196,33), 17, TextInk, true);
             assignment.gameObject.SetActive(false);
             hammer = Box(safe, "Work marker", Center, Vector2.zero, new Vector2(49, 49), "Hammer");
             hammer.gameObject.SetActive(false);
@@ -171,25 +142,6 @@ namespace SlimeRancher
             return root;
         }
 
-        (Image, TMP_Text) Gauge(RectTransform parent, string name, string icon, Color tint, float y)
-        {
-            var disc = UiShapes.Shape(parent, name + " icon", new Vector2(-102f, y), new Vector2(42, 42), UiShapes.Disc, UiPalette.Beige);
-            Box(disc.rectTransform, "Icon", Center, Vector2.zero, new Vector2(28, 28), icon);
-            Label(parent, name, new Vector2(-46f, y + 10f), new Vector2(60, 20), 15, Ink, true, false).text = name;
-            var number = Label(parent, name + " amount", new Vector2(70f, y + 10f), new Vector2(90, 20), 13, Soft, true);
-            // 9-sliced pills: the fill gets shorter instead of being stretched or cropped, so the caps stay round.
-            var track = UiShapes.Rounded(parent, name + " track", new Vector2(22f, y - 9f), new Vector2(GaugeWidth, GaugeHeight),
-                UiPalette.BeigeDeep, GaugeHeight * 0.5f);
-            var fill = UiShapes.Rounded(track.rectTransform, name + " fill", Vector2.zero, Vector2.zero, tint, GaugeHeight * 0.5f);
-            var rect = fill.rectTransform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.up;
-            rect.pivot = new Vector2(0f, 0.5f);
-            rect.anchoredPosition = Vector2.zero;
-            rect.sizeDelta = new Vector2(GaugeWidth, 0);
-            return (fill, number);
-        }
-
         void LateUpdate()
         {
             RefreshSafeArea();
@@ -234,13 +186,20 @@ namespace SlimeRancher
             UpdateTarget(interactionKey, textResized);
             UpdateHammer();
             UpdateMistIndicator();
+            itemCaption.gameObject.SetActive(Time.unscaledTime < captionUntil && !IsPanelOpen &&
+                !gm.IsWorkMode && !toast.gameObject.activeSelf && !player.Inventory.SelectedEmpty);
             AnimateSlots();
         }
 
         internal void TrackHudText(Transform container)
         {
             foreach (var label in container.GetComponentsInChildren<TMP_Text>(true))
+            {
+                // Keep the heavier counter lettering and outlined meter values intact.
+                if (label.fontSharedMaterial == label.font.material)
+                    label.fontSharedMaterial = bodyInk;
                 hudLabels.Add((label, label.fontSize, label.fontSizeMin, label.fontSizeMax));
+            }
         }
 
         bool ApplyHudOptions()
@@ -269,10 +228,10 @@ namespace SlimeRancher
             {
                 bool on = i == player.Inventory.Selected;
                 var card = slotCards[i];
-                float scale = Mathf.Lerp(card.localScale.x, on ? 1.08f : 1f, blend);
+                float scale = Mathf.Lerp(card.localScale.x, on ? 1.14f : 1f, blend);
                 card.localScale = Vector3.one * scale;
                 Vector2 at = card.anchoredPosition;
-                at.y = Mathf.Lerp(at.y, SlotBaseY + (on ? 8f : 0f), blend);
+                at.y = Mathf.Lerp(at.y, SlotBaseY + (on ? 6f : 0f), blend);
                 card.anchoredPosition = at;
             }
         }
@@ -292,10 +251,9 @@ namespace SlimeRancher
             float ratio = maximum > 0f ? Mathf.Clamp01(value / maximum) : 0f;
             var rect = image.rectTransform;
             float full = ((RectTransform)rect.parent).rect.width;
-            float height = ((RectTransform)rect.parent).rect.height;
-            image.enabled = ratio > 0.001f;
-            // Never narrower than the two rounded caps, so the ends stay circular.
-            rect.sizeDelta = new Vector2(Mathf.Max(height, full * ratio), 0f);
+            image.enabled = ratio > .001f;
+            rect.sizeDelta = new Vector2(full * ratio, rect.sizeDelta.y);
+            label.enabled = ratio < 1f;
             string valueText = $"{Mathf.CeilToInt(value)} / {Mathf.CeilToInt(maximum)}";
             if (label.text != valueText) label.text = valueText;
         }
@@ -399,7 +357,7 @@ namespace SlimeRancher
                 {
                     hintPill.rectTransform.anchoredPosition = new Vector2(0, Dialogue.CanTalkTo(target) ? -164f : -30f);
                     Vector2 size = targetHint.GetPreferredValues(hint, 560f, 0f);
-                    hintPill.rectTransform.sizeDelta = new Vector2(Mathf.Min(size.x, 560f) + 40f, size.y + 16f);
+                    hintPill.rectTransform.sizeDelta = new Vector2(Mathf.Min(size.x, 560f) + 50f, size.y + 26f);
                     targetHint.rectTransform.sizeDelta = new Vector2(Mathf.Min(size.x, 560f) + 4f, size.y + 4f);
                 }
             }
@@ -469,8 +427,8 @@ namespace SlimeRancher
                 Vector3 top = view.WorldToScreenPoint(aimed.PickupCenter + Vector3.up * .76f);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(safe, top, null, out var offset);
                 assignment.rectTransform.anchoredPosition = new Vector2(
-                    Mathf.Clamp(offset.x, -safe.rect.width/2+120, safe.rect.width/2-120),
-                    Mathf.Min(offset.y+24, safe.rect.height/2-24));
+                    Mathf.Clamp(offset.x, -safe.rect.width/2+140, safe.rect.width/2-140),
+                    Mathf.Min(offset.y+32, safe.rect.height/2-32));
                 assignmentText.text = station ? (aimed.IsCarrying ? "운반 · " : "") + station.StockName : "미배치";
                 assignmentIcon.sprite = SpriteFor(aimed.IsCarrying ? "StatCarrying" :
                     station is WorkStation job ? "Build" + job.Kind : "WorkerNeeded");
@@ -497,6 +455,7 @@ namespace SlimeRancher
         void RedrawSlots()
         {
             int visibleSlots = player.Inventory.Count;
+            tray.sizeDelta = new Vector2(visibleSlots * SlotPitch + 76, 135);
             for (int i = 0; i < slots.Length; i++)
             {
                 slotCards[i].gameObject.SetActive(i < visibleSlots);
@@ -504,13 +463,16 @@ namespace SlimeRancher
                 slotCards[i].anchoredPosition = new Vector2((i - (visibleSlots - 1) * .5f) * SlotPitch, SlotBaseY);
                 var stack = player.Inventory[i];
                 bool on = player.Inventory.Selected == i;
-                slots[i].color = on ? UiPalette.YellowSoft : UiPalette.Ivory;
-                rings[i].enabled = on;
+                slots[i].sprite = on ? selectedSlot : plainSlot;
+                if (on && !stack.Empty)
+                {
+                    captionText.text = ItemCatalog.DisplayName(stack);
+                    captionUntil = Time.unscaledTime + 1.6f;
+                }
                 icons[i].enabled = !stack.Empty;
                 if (!stack.Empty) icons[i].sprite = SpriteFor(ItemIcon(stack));
-                names[i].text = stack.Empty ? "" : ItemCatalog.DisplayName(stack);
                 counts[i].gameObject.SetActive(!stack.Empty);
-                quantities[i].text = stack.Empty ? "" : "×" + stack.count;
+                quantities[i].text = stack.Empty ? "" : stack.count.ToString();
             }
         }
 
@@ -588,7 +550,7 @@ namespace SlimeRancher
             var rect = toast.rectTransform;
             bool top = IsPanelOpen || gm.IsWorkMode;
             rect.anchorMin = rect.anchorMax = top ? new Vector2(0.5f, 1f) : Bottom;
-            rect.anchoredPosition = top ? new Vector2(0, -50) : new Vector2(0, 178);
+            rect.anchoredPosition = top ? new Vector2(0, -50) : new Vector2(0, 202);
         }
 
         void OnMessage(string value)
@@ -626,6 +588,9 @@ namespace SlimeRancher
 
         void OnDestroy()
         {
+            if (displayInk) Destroy(displayInk);
+            if (bodyInk) Destroy(bodyInk);
+            if (gaugeInk) Destroy(gaugeInk);
             Codex?.Close();
             if (player != null)
             {

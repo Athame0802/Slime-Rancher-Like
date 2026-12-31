@@ -14,6 +14,7 @@ namespace SlimeRancher
         const float DuctWidth = 1.86f, DuctHeight = 1.18f, DuctWall = 0.13f;
 
         static Material brass, teal, arrowFill, arrowRim;
+        internal static Material Lining => teal ??= Make("Sale duct lining", new Color(0.14f, 0.40f, 0.48f), 0.2f);
         Shop shop;
         Transform marker, duct, arrow;
         float baseY;
@@ -23,7 +24,7 @@ namespace SlimeRancher
         void Start()
         {
             var ductMaterial = brass ??= Make("Sale duct brass", new Color(0.95f, 0.74f, 0.30f), 0.35f);
-            var innerMaterial = teal ??= Make("Sale duct lining", new Color(0.14f, 0.40f, 0.48f), 0.2f);
+            var innerMaterial = Lining;
             duct = new GameObject("Sale duct").transform;
             duct.SetParent(transform, false);
             float depth = ChuteBack - WallFront;
@@ -71,8 +72,9 @@ namespace SlimeRancher
         {
             bool ready = shop.IsReady;
             if (duct.gameObject.activeSelf != ready) duct.gameObject.SetActive(ready);
-            if (marker.gameObject.activeSelf != ready) marker.gameObject.SetActive(ready);
-            if (!ready) return;
+            bool showArrow = ready && !shop.SalesPaused;
+            if (marker.gameObject.activeSelf != showArrow) marker.gameObject.SetActive(showArrow);
+            if (!showArrow) return;
             // Bob toward the opening and squash slightly at the bottom of each dip.
             float wave = Mathf.Sin(Time.time * 3.4f);
             var p = marker.localPosition;

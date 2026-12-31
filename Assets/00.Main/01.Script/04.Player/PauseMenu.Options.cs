@@ -70,14 +70,14 @@ namespace SlimeRancher
 
         static RectTransform OptionRow(Transform parent, string title, float y)
         {
-            var row = UiShapes.Rounded(parent, title, new(0, y), new(712, 64), Beige, 18).rectTransform;
+            var row = MenuArt.Inset(parent, title, new(0, y), new(712, 64)).rectTransform;
             Text(row, title, new(-165, 0), new(334, 36), 21, false);
             return row;
         }
 
         static (TMP_Text label, Button previous, Button next) AddStepper(RectTransform row, Action<int> step)
         {
-            var center = UiShapes.Rounded(row, "Value", new(164, 0), new(198, 42), Ivory, 14);
+            var center = MenuArt.Inset(row, "Value", new(164, 0), new(198, 42));
             var label = Text(center.transform, "", Vector2.zero, new(184, 34), 20);
             var previous = AddButton(row, "‹", new(35, 0), new(52, 42), YellowSoft, () => step(-1));
             var next = AddButton(row, "›", new(293, 0), new(52, 42), YellowSoft, () => step(1));
@@ -92,7 +92,7 @@ namespace SlimeRancher
             {
                 value = !value;
                 button.GetComponentInChildren<TMP_Text>().text = value ? on : off;
-                button.image.color = value ? Mint : YellowSoft;
+                button.image.sprite = MenuArt.Get(value ? "Mint" : "Honey");
                 changed(value);
             });
         }

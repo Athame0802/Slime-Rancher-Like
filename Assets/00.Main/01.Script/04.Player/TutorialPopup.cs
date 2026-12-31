@@ -10,6 +10,9 @@ namespace SlimeRancher
         static readonly Vector2 Size = new(342f, 148f);
         const float Margin = 24f, BarWidth = 294f, BarHeight = 8f;
 
+
+        static readonly Color JadeInk = new Color32(18, 66, 67, 255);
+
         readonly RectTransform safe, card;
         readonly TMP_Text title, control, instruction;
         readonly Image progress;
@@ -18,23 +21,20 @@ namespace SlimeRancher
         {
             this.safe = safe;
             var right = new Vector2(1f, .5f);
-            card = Card(safe, "Tutorial popup", right, Vector2.zero, Size, UiPalette.Ivory, 26).rectTransform;
+            card = Plaque(safe, "Tutorial popup", right, Vector2.zero, Size);
             card.pivot = right;
-            UiShapes.Rounded(card, "Title accent", new Vector2(-145f, 42f),
-                new Vector2(6f, 24f), UiPalette.MintDeep, 3f);
-            title = UiShapes.Emphasize(Label(card, "Tutorial title", new Vector2(-66f, 42f),
-                new Vector2(132f, 33f), 23, Ink, true, false));
+            title = Label(card, "Tutorial title", new Vector2(-74f, 42f),
+                new Vector2(146f, 33f), 23, JadeInk, true, false);
             title.textWrappingMode = TextWrappingModes.NoWrap;
             title.fontSizeMin = 14f;
-            var key = UiShapes.Rounded(card, "Tutorial keycap", new Vector2(78f, 42f),
-                new Vector2(138f, 32f), UiPalette.Yellow, 12f);
-            control = Label(key.rectTransform, "Tutorial control", Vector2.zero, new Vector2(126f, 24f), 16, Ink, true);
+            var key = HudArt(card, "Tutorial keycap", Vector2.one * .5f, new(78,42), new(138,32), "Key", 5);
+            key.color = new Color32(148, 241, 255, 255);
+            control = Label(key.rectTransform, "Tutorial control", Vector2.zero, new Vector2(126f, 25f), 17, new Color32(12, 49, 55, 255), true);
             instruction = Label(card, "Tutorial instruction", new Vector2(0f, -3f),
-                new Vector2(BarWidth, 52f), 18, Ink, false, false);
-            var track = UiShapes.Rounded(card, "Tutorial progress track", new Vector2(0f, -49f),
-                new Vector2(BarWidth, BarHeight), UiPalette.BeigeDeep, BarHeight * .5f);
-            progress = UiShapes.Rounded(track.rectTransform, "Tutorial progress fill", Vector2.zero,
-                new Vector2(0f, BarHeight), UiPalette.MintDeep, BarHeight * .5f);
+                new Vector2(BarWidth, 58f), 19, TextInk, true, false);
+            var track = HudArt(card, "Tutorial progress track", Vector2.one * .5f, new(0,-49), new(BarWidth,BarHeight), "Key", 20);
+            track.color = new Color32(176, 188, 201, 255);
+            progress = HudArt(track.transform, "Tutorial progress fill", Vector2.one * .5f, Vector2.zero, new(0,BarHeight), "LifeFill", 16);
             var fill = progress.rectTransform;
             fill.anchorMin = fill.anchorMax = Vector2.up * .5f;
             fill.pivot = fill.anchorMin;

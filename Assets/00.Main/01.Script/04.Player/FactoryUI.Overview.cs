@@ -51,20 +51,20 @@ namespace SlimeRancher
         void DrawOverview()
         {
             MeasureFood();
-            Text(page,"공장 관리",-569,326,132,27,true,Headline);
+            Text(page,"공장 관리",-569,320,132,27,true,Headline);
             Text(page,$"건물 {Plan.plots.FindAll(p=>p.owned && p.Empty==null).Count}   ·   슬라임 {roster.Count}   ·   미배정 {roster.FindAll(s=>!s.IsCarrying && !s.IsWorking).Count}",
-                -358,325,278,16,true,Soft);
-            Action(page,positions ? "배정 보기" : "현 위치 보기",-151,326,119,positions ? Mint : Beige,
+                -358,319,278,16,true,Soft);
+            Action(page,positions ? "배정 보기" : "현 위치 보기",-151,320,119,positions ? Mint : Beige,
                 () => { positions = !positions; DrawDesk(); });
-            if (GameManager.Instance.IsWorkMode) Action(page,"테이블 관리",-21,326,120,Beige,Actions);
-            var summary = Tile(page,"Food balance",277,326,447,70,BalanceTint,20);
-            Box(summary.transform,"Carrot",Mid,new(-195,0),new(36,36),"Carrot");
-            Text(summary.transform,$"분당 식량   생산 {produced:0.0}   /   필요 {required:0.0}",-37,13,264,17,true);
-            Text(summary.transform,$"배정 기준   ·   선호 식량 절감 {discount:0.0}",-37,-13,264,14,true);
-            Text(summary.transform,BalanceText,151,11,136,18,false,Balance < -.0001f ? AlertInk : HudController.Ink);
-            Text(summary.transform,"상세 보기  ›",151,-14,112,14);
+            if (GameManager.Instance.IsWorkMode) Action(page,"테이블 관리",-21,320,120,Beige,Actions);
+            var summary = Tile(page,"Food balance",277,320,447,58,BalanceTint,20);
+            Box(summary.transform,"Carrot",Mid,new(-182,0),new(31,31),"Carrot");
+            Text(summary.transform,$"분당 식량   생산 {produced:0.0}   /   필요 {required:0.0}",-27,10,260,16,true);
+            Text(summary.transform,$"배정 기준   ·   선호 식량 절감 {discount:0.0}",-27,-11,260,14,true);
+            Text(summary.transform,BalanceText,140,10,116,16,false,Balance < -.0001f ? AlertInk : null);
+            Text(summary.transform,"상세 보기  ›",140,-11,104,14);
             if (!routing) Click(summary,()=> { inspected = null; foodOpen = !foodOpen; DrawDesk(); });
-            Action(page,"닫기 · ESC",577,326,126,Yellow,Close);
+            Action(page,"닫기 · ESC",577,320,126,Yellow,Close);
         }
 
         void BackToTasks()
@@ -111,7 +111,7 @@ namespace SlimeRancher
         void DrawBuilding()
         {
             var stock = inspected.Stock;
-            Details(inspected.Name+" "+Number(inspected));
+            Details(inspected.Name);
             var card = Tile(page,"Output report",415,130,414,150,Ivory,18).transform;
             Box(card,"Building",Mid,new(-162,35),new(60,60),inspected.Icon);
             var workers = new List<SlimeAgent>();

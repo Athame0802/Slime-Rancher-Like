@@ -51,8 +51,8 @@ namespace SlimeRancher
         readonly Button submit;
         readonly Button previousPage, nextPage;
         readonly TMP_Text pageText;
-        readonly Image[] cellFills, rings, icons, dots, badges;
-        readonly Button[] choices;
+        readonly Image[] cellFills, icons, dots, badges;
+        readonly HoverButton[] choices;
         Component subject;
         int selected, count, page;
         float openedAt;
@@ -75,27 +75,23 @@ namespace SlimeRancher
             overlay.raycastTarget = true;
 
             // Coin balance in the top-right corner, over the HUD wallet.
-            var wallet = Card(overlay.transform, "Balance", Vector2.one, new Vector2(-118, -50), new Vector2(184, 52), UiPalette.Ivory, 26);
-            Box(wallet.transform, "Coin", Vector2.one * 0.5f, new Vector2(-60, 0), new Vector2(44, 44), "Coin");
-            balance = Label(wallet.transform, "Amount", new Vector2(18, 0), new Vector2(112, 40), 24, Ink, true);
+            var wallet = HudArt(overlay.transform, "Balance", Vector2.one, new(-136,-64), new(236,94), "Wallet");
+            balance = MenuArt.Letter(Label(wallet.transform, "Amount", new(38,-1), new(132,52), 37, TextInk, true));
 
-            var frame = Card(overlay.transform, "Purchase menu", Vector2.one * 0.5f, Vector2.zero, PanelSize, UiPalette.Ivory, 72);
-            panel = frame;
-            var body = frame.transform.Find("Body").GetComponent<Image>();
-            body.raycastTarget = true;
-            Transform root = frame.transform;
+            panel = MenuArt.Frame(overlay.transform, "Purchase menu", Vector2.zero, PanelSize);
+            panel.raycastTarget = true;
+            Transform root = panel.transform;
+            MenuArt.Art(root, "Market awning", new(0,PanelSize.y/2-30), new(860,70), "Awning");
 
-            var header = Card(root, "Title", Vector2.one * 0.5f, new Vector2(0, PanelSize.y * 0.5f), new Vector2(280, 62), UiPalette.Ivory, 31);
-            UiShapes.Outline(header.transform, "Title rim", Vector2.zero, new Vector2(280, 62), UiPalette.Mint, 31);
-            heading = UiShapes.Emphasize(Label(header.transform, "Title text", Vector2.zero, new Vector2(250, 48), 28, Ink, true));
-            var close = MakeButton(root, "Close", new Vector2(-PanelSize.x * 0.5f + 92, PanelSize.y * 0.5f - 2),
+            var header = MenuArt.Art(root, "Title", new(0, PanelSize.y/2-9), new(280,62), "Title", 4);
+            heading = MenuArt.Letter(Label(header.transform, "Title text", Vector2.zero, new Vector2(196, 42), 28, Ink, true));
+            var close = MakeButton(root, "Close", new Vector2(-PanelSize.x * 0.5f + 92, PanelSize.y * 0.5f - 18),
                 new Vector2(118, 42), UiPalette.Beige, 21, Close);
-            Label(close.transform, "Close text", Vector2.zero, new Vector2(110, 34), 16, Soft, true).text = "닫기 · ESC";
+            MenuArt.Letter(Label(close.transform, "Close text", Vector2.zero, new Vector2(92, 29), 16, TextInk, true)).text = "닫기 · ESC";
 
             int capacity = Columns * Rows;
-            choices = new Button[capacity];
+            choices = new HoverButton[capacity];
             cellFills = new Image[capacity];
-            rings = new Image[capacity];
             icons = new Image[capacity];
             dots = new Image[capacity];
             badges = new Image[capacity];
@@ -104,13 +100,14 @@ namespace SlimeRancher
                 int index = i;
                 Vector2 at = GridOrigin + new Vector2(i % Columns * CellPitchX, -(i / Columns) * CellPitchY);
                 dots[i] = UiShapes.Shape(root, "Empty slot", at, new Vector2(28, 28), UiShapes.Disc, UiPalette.BeigeDeep);
-                rings[i] = UiShapes.Shape(root, "Selection ring", at, new Vector2(Cell + 18, Cell + 18), UiShapes.Ring, UiPalette.Yellow);
-                cellFills[i] = UiShapes.Shape(root, "Option " + i, at, new Vector2(Cell, Cell), UiShapes.Disc, UiPalette.Beige);
+                cellFills[i] = MenuArt.Art(root, "Option " + i, at, new(Cell,Cell), "Disc");
                 cellFills[i].raycastTarget = true;
-                choices[i] = cellFills[i].gameObject.AddComponent<Button>();
+                choices[i] = cellFills[i].gameObject.AddComponent<HoverButton>();
+                choices[i].ExternalScale = true;
+                choices[i].onClick.AddListener(GameAudio.PlayUiSlot);
                 choices[i].targetGraphic = cellFills[i];
                 choices[i].colors = Tint();
-                choices[i].onClick.AddListener(() => Select(page * choices.Length + index, fromClick: true));
+                choices[i].onClick.AddListener(() => Select(page * choices.Length + index));
                 icons[i] = Box(cellFills[i].transform, "Icon", Vector2.one * 0.5f, Vector2.zero, new Vector2(70, 70));
                 badges[i] = UiShapes.Rounded(cellFills[i].transform, "Owned", new Vector2(0, -46), new Vector2(54, 22), UiPalette.MintDeep, 11);
                 Label(badges[i].transform, "Owned text", Vector2.zero, new Vector2(50, 18), 13, Color.white, true).text = "보유";
@@ -123,15 +120,13 @@ namespace SlimeRancher
 
             UiShapes.Rounded(root, "Divider", new Vector2(-14, -10), new Vector2(5, 470), UiPalette.BeigeDeep, 2.5f);
 
-            UiShapes.DropShadow(root, "Preview shadow", new Vector2(DetailX, 156), new Vector2(160, 160), 80f, 8f);
-            var preview = UiShapes.Shape(root, "Preview", new Vector2(DetailX, 156), new Vector2(160, 160), UiShapes.Disc, UiPalette.YellowSoft);
-            UiShapes.Shape(preview.transform, "Preview rim", Vector2.zero, new Vector2(160, 160), UiShapes.Ring, UiPalette.Yellow);
-            previewIcon = Box(preview.transform, "Preview icon", Vector2.one * 0.5f, Vector2.zero, new Vector2(118, 118));
-            title = UiShapes.Emphasize(Label(root, "Name", new Vector2(DetailX, 46), new Vector2(380, 50), 32, Ink, true));
+            var preview = MenuArt.Art(root, "Preview", new(DetailX,145), new(146,146), "Focus");
+            previewIcon = Box(preview.transform, "Preview icon", Vector2.one * 0.5f, Vector2.zero, new Vector2(108, 108));
+            title = MenuArt.Letter(Label(root, "Name", new Vector2(DetailX, 46), new Vector2(380, 50), 32, Ink, true));
             title.enableAutoSizing = true;
             title.fontSizeMin = 21;
-            var sheet = UiShapes.Rounded(root, "Description", new Vector2(DetailX, -58), new Vector2(420, 118), UiPalette.Beige, 30);
-            description = Label(sheet.transform, "Description text", Vector2.zero, new Vector2(372, 96), 17, Ink);
+            var sheet = MenuArt.Inset(root, "Description", new(DetailX,-58), new(420,118));
+            description = MenuArt.Letter(Label(sheet.transform, "Description text", Vector2.zero, new Vector2(364, 86), 17, TextInk, true));
             description.enableAutoSizing = true;
             description.fontSizeMin = 13;
             description.overflowMode = TextOverflowModes.Overflow;
@@ -143,7 +138,7 @@ namespace SlimeRancher
             UiShapes.DropShadow(root, "Buy shadow", new Vector2(DetailX, -218), new Vector2(232, 62), 31f);
             submit = MakeButton(root, "Buy", new Vector2(DetailX, -218), new Vector2(232, 62), UiPalette.Yellow, 31, Confirm);
             submitFill = submit.image;
-            actionText = Label(submit.transform, "Buy text", Vector2.zero, new Vector2(210, 46), 25, Ink, true);
+            actionText = MenuArt.Letter(Label(submit.transform, "Buy text", Vector2.zero, new Vector2(210, 46), 25, Ink, true));
 
             overlay.gameObject.SetActive(false);
         }
@@ -162,9 +157,10 @@ namespace SlimeRancher
         static Button MakeButton(Transform parent, string name, Vector2 offset, Vector2 size, Color color, float radius,
             UnityEngine.Events.UnityAction click)
         {
-            var image = UiShapes.Rounded(parent, name, offset, size, color, radius);
+            var image = MenuArt.ButtonFace(parent, name, offset, size, color);
             image.raycastTarget = true;
-            var button = image.gameObject.AddComponent<Button>();
+            var button = image.gameObject.AddComponent<HoverButton>();
+            button.onClick.AddListener(GameAudio.PlayUiSlot);
             button.targetGraphic = image;
             button.colors = Tint();
             button.onClick.AddListener(click);
@@ -330,24 +326,22 @@ namespace SlimeRancher
             {
                 float target = page * choices.Length + i == selected ? 1.08f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.015f : 1f;
                 var cell = cellFills[i].rectTransform;
+                target *= choices[i].Hovered ? HoverButton.Zoom : 1f;
                 float current = Mathf.Lerp(cell.localScale.x, target, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
                 cell.localScale = Vector3.one * current;
-                rings[i].rectTransform.localScale = cell.localScale;
             }
         }
 
-        void Select(int index, bool fromClick = false)
+        void Select(int index)
         {
-            if (fromClick && index != selected) GameAudio.PlayUiSlot();
             selected = index;
             for (int i = 0; i < choices.Length; i++)
             {
                 int option = page * choices.Length + i;
                 bool on = option == selected && option < count;
-                rings[i].gameObject.SetActive(on);
                 if (option < count)
                 {
-                    cellFills[i].color = on ? UiPalette.YellowSoft : UiPalette.Beige;
+                    cellFills[i].sprite = MenuArt.Get(on ? "Focus" : "Disc");
                     badges[i].gameObject.SetActive(Owned(option));
                 }
             }
@@ -380,8 +374,8 @@ namespace SlimeRancher
             bool kitMissing = expansion && !player.Inventory.Has(ItemId.AssemblyKit);
             bool locked = IsLocked(selected);
             submit.interactable = ForemanIntervenes || !owned && affordable && !kitMissing && !locked;
-            submitFill.color = submit.interactable ? UiPalette.Yellow : UiPalette.BeigeDeep;
-            actionText.color = submit.interactable ? Ink : Soft;
+            submitFill.sprite = MenuArt.Get(submit.interactable ? "Honey" : "Cream");
+            actionText.color = submit.interactable ? TextInk : Ink;
             actionText.text = ForemanIntervenes ? "건축" : owned ? (free ? "선택됨" : expansion ? "확장 완료" : "보유 중") :
                 locked ? "잠김" : !affordable ? "코인 부족" : kitMissing ? "조립 키트 부족" :
                 expansion ? "확장" : subject is BuildSite ? "건축" : free ? "적용" : "구매";

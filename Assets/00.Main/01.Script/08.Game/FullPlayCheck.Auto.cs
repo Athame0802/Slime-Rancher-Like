@@ -507,9 +507,16 @@ namespace SlimeRancher
             Check(GM.FirstCarrotShipped && farm.CountOf(Carrot) >= 2, "첫 출하");
             Write("PASS 첫 작업자 배치부터 출하 " + (GM.WorldSeconds-started));
             Send(shop,Carrot);
+            int afterSale = GM.Money;
+            Check(shop.Intake.Closed && !shop.TrySell(new ItemStack(Carrot,1)) &&
+                !shop.CanStore(new ItemStack(Turnip,1)) && GM.Money == afterSale, "첫 판매 후 추가 투입 차단");
+            Check(JsonUtility.FromJson<WorkshopProgress>(JsonUtility.ToJson(W)).SalesPaused,
+                "첫 판매 후 잠금 복원");
             yield return Build(BuildKind.Supply);
+            Check(shop.Intake.Closed, "배급 전 판매 잠금 유지");
             yield return Output(farm,Carrot);
             Send(depot,Carrot);
+            Check(!shop.Intake.Closed && shop.CanStore(new ItemStack(Carrot,1)), "기본 교육 후 판매 재개");
             Step("초대장 인수");
             while(!W.PartyUnlocked || W.NeedsHandover || Time.timeScale==0) yield return null;
             yield return Buy(2);

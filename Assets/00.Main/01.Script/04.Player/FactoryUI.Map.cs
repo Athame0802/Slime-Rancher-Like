@@ -162,7 +162,7 @@ namespace SlimeRancher
                 var cell = Tile(map,plot.Name,pos.x,pos.y,105,88,Color.clear);
                 cell.rectTransform.localScale = Vector3.one*(MapScale/10.4f);
                 var title = Tile(cell.transform,"Site",0,39,108,22,on ? Yellow : highlight ? Mint : Ivory,12);
-                Text(title.transform,plot.Name+" "+Number(plot),0,0,104,14);
+                Text(title.transform,plot.Name,0,0,104,14);
                 var well = UiShapes.Shape(cell.transform,"Site marker",new(0,-4),new(48,48),UiShapes.Disc,on ? Yellow : highlight ? Mint : Ivory);
                 Box(well.transform,"Building",Mid,default,new(42,42),plot.Icon);
                 Click(cell,()=>ChoosePlot(plot));

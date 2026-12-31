@@ -75,6 +75,7 @@ namespace SlimeRancher
 
         internal bool HasDone(FactoryLesson lesson) => (lessons & lesson) == lesson;
         internal bool PartyUnlocked => HasDone(FactoryLesson.All);
+        internal bool SalesPaused => HasDone(FactoryLesson.SellCarrot) && !PartyUnlocked;
         internal int RemainingInvitations => PartyUnlocked ? InvitationCount - invited.Count : 0;
         internal bool Invited(ZoneType region) => invited.Contains(region);
         internal bool HasFood(ItemId id) => foods.Contains(id);

@@ -1,9 +1,53 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace SlimeRancher
 {
+    internal sealed class HoverButton : Button
+    {
+        internal const float Zoom = 1.025f;
+        internal bool ExternalScale { get; set; }
+        internal bool Hovered => inside && IsInteractable();
+        bool inside;
+        float blend;
+        Vector3 restScale;
+
+        public override void OnPointerEnter(PointerEventData eventData)
+        {
+            base.OnPointerEnter(eventData);
+            if (inside || !IsInteractable()) return;
+            inside = true;
+            if (blend == 0f) restScale = transform.localScale;
+            GameAudio.PlayUiHover();
+        }
+
+        public override void OnPointerExit(PointerEventData eventData)
+        {
+            base.OnPointerExit(eventData);
+            inside = false;
+        }
+
+        void LateUpdate()
+        {
+            if (ExternalScale || (!inside && blend == 0f)) return;
+            if (!IsInteractable()) inside = false;
+            float target = inside ? 1f : 0f;
+            if (blend == target) return;
+            blend = Mathf.MoveTowards(blend, target, Time.unscaledDeltaTime / .09f);
+            transform.localScale = restScale * Mathf.SmoothStep(1f, Zoom, blend);
+        }
+
+        protected override void OnDisable()
+        {
+            if (blend > 0f) transform.localScale = restScale;
+            blend = 0f;
+            inside = false;
+            base.OnDisable();
+        }
+    }
+
     // Shared colours of the UI: near-white beige, bright mint and yellow, with pink and sky for emphasis.
     internal static class UiPalette
     {

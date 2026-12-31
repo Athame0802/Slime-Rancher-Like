@@ -69,13 +69,23 @@ namespace SlimeRancher
         readonly float[] spatialAvailableAt = new float[System.Enum.GetValues(typeof(GameSound)).Length];
         readonly AudioClip[][] footsteps = { new AudioClip[2], new AudioClip[2] };
         readonly int[] nextFootsteps = new int[2];
-        AudioSource music, playerEffects, groundEffects, suction;
+        AudioSource music, uiHover, playerEffects, groundEffects, suction;
         EffectVolume groundVolume, suctionVolume;
         ZoneType? musicZone;
         bool suctionHeld;
-        float musicLevel, nextDamageAt, nextUiSlotAt;
+        float musicLevel, nextDamageAt, nextUiSlotAt, nextHoverAt;
 
         internal static void PlayUiSlot() => GameManager.Instance?.Audio.Play(GameSound.UiSlot, .55f);
+
+        internal static void PlayUiHover()
+        {
+            var audio = GameManager.Instance?.Audio;
+            if (!audio || !audio.uiHover || Time.unscaledTime < audio.nextHoverAt) return;
+            var clip = audio.effects[(int)GameSound.UiSlot];
+            if (!clip) return;
+            audio.nextHoverAt = Time.unscaledTime + .055f;
+            audio.uiHover.PlayOneShot(clip, .22f);
+        }
 
         internal static void PlayConstructionImpact(Vector3 position, float weight)
         {
@@ -94,6 +104,9 @@ namespace SlimeRancher
             groundVolume = EffectChannel(groundEffects);
             suctionVolume = EffectChannel(suction);
             EffectChannel(playerEffects);
+            uiHover = CreateSource("UI hover", 65, 1f);
+            uiHover.pitch = 1.28f;
+            EffectChannel(uiHover);
             suction.loop = true;
             suction.clip = Resources.Load<AudioClip>(SoundPath + "Suction");
             for (int i = 0; i < effects.Length; i++)

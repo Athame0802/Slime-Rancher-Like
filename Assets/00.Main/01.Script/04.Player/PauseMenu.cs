@@ -75,7 +75,7 @@ namespace SlimeRancher
                 quitGame = AddButton(pause, "게임 종료", new(0, -140), new(310, 54), AlertFill,
                     () => OpenExitConfirmation(ExitAction.Quit));
                 saveNotice = Text(pause, "", new(0, -199), new(320, 30), 17);
-                Text(pause, "ESC · 계속하기", new(0, -236), new(280, 28), 16);
+                Text(pause, "ESC · 계속하기", new(0, -229), new(280, 28), 16);
             }
 
             settings = Panel("설정", new(782, 630));
@@ -98,8 +98,8 @@ namespace SlimeRancher
                 int rows = (keyLabels.Length + 1) / 2;
                 float x = i < rows ? -180f : 180f;
                 float y = 171f - i % rows * 39f;
-                var row = UiShapes.Rounded(bindings, GameplayBindings.Label(command),
-                    new(x, y), new(352, 36), Beige, 12);
+                var row = MenuArt.Inset(bindings, GameplayBindings.Label(command),
+                    new(x, y), new(352, 36));
                 Text(row.transform, GameplayBindings.Label(command), new(-65, 0), new(194, 28), 17, false);
                 var button = AddButton(row.transform, "", new(105, 0), new(130, 30), YellowSoft,
                     () => BeginCapture(command));
@@ -124,9 +124,12 @@ namespace SlimeRancher
 
         RectTransform Panel(string title, Vector2 size)
         {
-            var panel = Card(overlay.transform, title, Center, Vector2.zero, size, Ivory, 28).rectTransform;
-            UiShapes.Rounded(panel, "Title accent", new(0, size.y * .5f - 25), new(46, 6), MintDeep, 3);
-            UiShapes.Emphasize(Text(panel, title, new(0, size.y * .5f - 64), new(size.x - 56, 49), 35));
+            var panel = MenuArt.Frame(overlay.transform, title, Vector2.zero, size).rectTransform;
+            if (title == "일시 정지")
+                MenuArt.Art(panel, "Bell", new(0,size.y/2-2), new(172,69), "Bell");
+            else if (title == "휴식")
+                MenuArt.Art(panel, "Sleeping clear slime", new(0,size.y/2+10), new(151,151), "Sleep");
+            Text(panel, title, new(0, size.y * .5f - 64), new(size.x - 56, 49), 35);
             return panel;
         }
 
@@ -141,15 +144,15 @@ namespace SlimeRancher
         {
             var label = Label(parent, "Label", offset, size, fontSize, HudController.Ink, true, center);
             label.text = text;
-            return label;
+            return MenuArt.Letter(label);
         }
 
         internal static Button AddButton(Transform parent, string text, Vector2 offset, Vector2 size, Color color, UnityAction action)
         {
-            var image = UiShapes.Rounded(parent, text, offset, size, color, Mathf.Min(18, size.y * .5f));
+            var image = MenuArt.ButtonFace(parent, text, offset, size, color);
             image.raycastTarget = true;
-            Text(image.transform, text, Vector2.zero, size - new Vector2(12, 4), size.y >= 48 ? 21 : size.y >= 42 ? 18 : 16);
-            var button = image.gameObject.AddComponent<Button>();
+            Text(image.transform, text, Vector2.zero, size - new Vector2(Mathf.Min(size.x * .28f, size.y * .85f), 10), size.y >= 48 ? 21 : size.y >= 42 ? 18 : 16);
+            var button = image.gameObject.AddComponent<HoverButton>();
             button.targetGraphic = image;
             button.onClick.AddListener(() =>
             {
@@ -353,7 +356,7 @@ namespace SlimeRancher
             for (int i = 0; i < tabPages.Length; i++)
             {
                 bool selected = i == (int)tab;
-                tabButtons[i].color = selected ? Mint : Beige;
+                tabButtons[i].sprite = MenuArt.Get(selected ? "Mint" : "Cream");
                 tabPages[i].SetActive(selected);
             }
         }

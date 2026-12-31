@@ -419,6 +419,7 @@ namespace SlimeRancher
         // Stand in front of the shop's chute and lob units into the middle of it.
         Vector3 DeliverToShop(Shop shop, float dt)
         {
+            if (shop.SalesPaused) return Vector3.zero;
             ReleaseGathering();
             Vector3 aim = shop.Intake.Target;
             Vector3 spot = aim + shop.transform.forward * 2.3f +

@@ -10,7 +10,7 @@ namespace SlimeRancher
     {
         const float PopupSeconds = 6f;
         static readonly Vector2 Center = Vector2.one * 0.5f;
-        static readonly Vector2 PopupSize = new Vector2(414, 152);
+        static readonly Vector2 PopupSize = new Vector2(424, 164);
         static readonly Vector2 PanelSize = new Vector2(932, 524);
         static readonly Color MutedStatInk = Color.Lerp(Ink, Soft, .68f);
         static readonly (WorkSkill Skill, string Name, string Icon)[] Stats =
@@ -58,24 +58,24 @@ namespace SlimeRancher
             this.safe = safe;
             this.player = player;
 
-            shortcut = Card(safe, "Slime codex shortcut", Vector2.right, Vector2.zero, new Vector2(198, 36), UiPalette.Ivory, 18).rectTransform;
-            var key = UiShapes.Rounded(shortcut, "Key", new Vector2(-51, 0), new Vector2(72, 26), UiPalette.YellowSoft, 8);
-            shortcutKey = Label(key.transform, "Shortcut key", Vector2.zero, new Vector2(66, 24), 15, Ink, true);
-            Label(shortcut, "Shortcut label", new Vector2(40, 0), new Vector2(104, 28), 16, Ink, true).text = "슬라임 도감";
-            partyShortcut = Card(safe, "Party shortcut", Vector2.right, Vector2.zero, new Vector2(198, 36), UiPalette.Ivory, 18).rectTransform;
-            var partyCap = UiShapes.Rounded(partyShortcut, "Key", new Vector2(-51, 0), new Vector2(72, 26), UiPalette.Mint, 8);
-            partyKey = Label(partyCap.transform, "Party key", Vector2.zero, new Vector2(66, 24), 15, Ink, true);
-            Label(partyShortcut, "Party label", new Vector2(40, 0), new Vector2(106, 28), 16, Ink, true).text = "파티 준비 현황";
+            shortcut = Plaque(safe, "Slime codex shortcut", Vector2.right, Vector2.zero, new Vector2(212, 44));
+            var key = HudArt(shortcut, "Key", Vector2.one * .5f, new(-55,0), new(76,30), "Key", 7);
+            shortcutKey = Label(key.transform, "Shortcut key", Vector2.zero, new Vector2(62, 22), 15, TextInk, true);
+            Label(shortcut, "Shortcut label", new Vector2(40, 0), new Vector2(104, 28), 16, TextInk, true).text = "슬라임 도감";
+            partyShortcut = Plaque(safe, "Party shortcut", Vector2.right, Vector2.zero, new Vector2(212, 44));
+            var partyCap = HudArt(partyShortcut, "Key", Vector2.one * .5f, new(-55,0), new(76,30), "Key", 7);
+            partyKey = Label(partyCap.transform, "Party key", Vector2.zero, new Vector2(62, 22), 15, TextInk, true);
+            Label(partyShortcut, "Party label", new Vector2(40, 0), new Vector2(106, 28), 16, TextInk, true).text = "파티 준비 현황";
             hud.TrackHudText(partyShortcut);
 
-            popup = Card(safe, "Slime discovery", Vector2.right, Vector2.zero, PopupSize, UiPalette.Ivory, 26).rectTransform;
-            var well = UiShapes.Shape(popup, "Icon well", new Vector2(-154, 24), new Vector2(74, 74), UiShapes.Disc, UiPalette.YellowSoft);
+            popup = Plaque(safe, "Slime discovery", Vector2.right, Vector2.zero, PopupSize);
+            var well = HudArt(popup, "Icon well", Center, new(-154,24), new(74,74), "Selected");
             popupIcon = Box(well.transform, "Slime icon", Center, Vector2.zero, new Vector2(64, 64));
-            Label(popup, "Discovery label", new Vector2(40, 54), new Vector2(288, 20), 14, Ink, true, false).text = "첫 획득";
-            popupName = UiShapes.Emphasize(Label(popup, "Slime name", new Vector2(40, 31), new Vector2(288, 29), 23, Ink, true, false));
-            popupDescription = Label(popup, "Description", new Vector2(40, 5), new Vector2(288, 26), 15, Ink, false, false);
-            var skillBar = UiShapes.Rounded(popup, "Skill card", new Vector2(0, -43), new Vector2(378, 48), UiPalette.Beige, 15);
-            popupSkill = Label(skillBar.transform, "Skill", Vector2.zero, new Vector2(350, 44), 16, Ink, true, false);
+            Label(popup, "Discovery label", new Vector2(40, 54), new Vector2(288, 20), 14, TextInk, true, false).text = "첫 획득";
+            popupName = UiShapes.Emphasize(Label(popup, "Slime name", new Vector2(40, 31), new Vector2(288, 29), 23, TextInk, true, false));
+            popupDescription = Label(popup, "Description", new Vector2(40, 5), new Vector2(288, 26), 15, TextInk, false, false);
+            var skillBar = HudArt(popup, "Skill card", Center, new(0,-44), new(386,56), "Key", 5);
+            popupSkill = Label(skillBar.transform, "Skill", Vector2.zero, new Vector2(350, 44), 16, TextInk, true, false);
             hud.TrackHudText(shortcut);
             hud.TrackHudText(popup);
             popup.gameObject.SetActive(false);
@@ -86,12 +86,13 @@ namespace SlimeRancher
             backdrop.rectTransform.anchorMin = Vector2.zero;
             backdrop.rectTransform.anchorMax = Vector2.one;
 
-            panel = Card(backdrop.transform, "Slime codex", Center, Vector2.zero, PanelSize, UiPalette.Ivory, 44).rectTransform;
-            UiShapes.Emphasize(Label(panel, "Title", new Vector2(-324, 216), new Vector2(218, 52), 30, Ink, true, false)).text = "슬라임 도감";
-            progress = Label(panel, "Discovery count", new Vector2(-100, 215), new Vector2(156, 34), 17, Soft, true);
-            var close = UiShapes.Rounded(panel, "Close", new Vector2(361, 217), new Vector2(144, 34), UiPalette.Beige, 17);
+            panel = MenuArt.Frame(backdrop.transform, "Slime codex", Vector2.zero, PanelSize).rectTransform;
+            MenuArt.Art(panel, "Star bookmark", new(260,229), new(37,49), "Bookmark");
+            MenuArt.Letter(Label(panel, "Title", new Vector2(-324, 216), new Vector2(218, 52), 30, Ink, true, false)).text = "슬라임 도감";
+            progress = Label(panel, "Discovery count", new Vector2(-100, 215), new Vector2(156, 34), 17, TextInk, true);
+            var close = MenuArt.ButtonFace(panel, "Close", new(361,217), new(144,34), UiPalette.Beige);
             AddButton(close).onClick.AddListener(Close);
-            Label(close.transform, "Close label", Vector2.zero, new Vector2(136, 30), 15, Ink, true).text = "닫기 · ESC";
+            Label(close.transform, "Close label", Vector2.zero, new Vector2(118, 24), 15, Ink, true).text = "닫기 · ESC";
 
             var viewport = Box(panel, "Codex viewport", Center, new Vector2(-225, -20), new Vector2(428, 404));
             viewport.color = Color.clear;
@@ -119,8 +120,8 @@ namespace SlimeRancher
 
             foreach (SlimeKind kind in SlimeGuide.Entries.Keys)
             {
-                var tile = UiShapes.Rounded(entries, kind.ToString(), Vector2.zero, grid.cellSize, UiPalette.Beige, 18);
-                AddButton(tile).onClick.AddListener(() => Select(kind, fromClick: true));
+                var tile = MenuArt.Inset(entries, kind.ToString(), Vector2.zero, grid.cellSize);
+                AddButton(tile).onClick.AddListener(() => Select(kind));
                 Box(tile.transform, "Icon", Center, new Vector2(0, 9), new Vector2(55, 55), SlimeIcon(kind));
                 Label(tile.transform, "Name", new Vector2(0, -29), new Vector2(89, 23), 13, Ink, true).text = ItemCatalog.SlimeName(kind);
                 tiles.Add(kind, tile);
@@ -129,23 +130,24 @@ namespace SlimeRancher
             empty = Label(panel, "Empty codex", new Vector2(0, -12), new Vector2(362, 100), 19, Ink);
             empty.text = "아직 발견한 슬라임이 없어요.\n슬라임을 흡입해 도감에 등록하세요.";
 
-            var sheet = UiShapes.Rounded(panel, "Species details", new Vector2(222, -20), new Vector2(420, 404), UiPalette.Beige, 30);
+            var sheet = MenuArt.Frame(panel, "Species details", new(222,-20), new(420,404));
+            sheet.pixelsPerUnitMultiplier = 4.5f;
             detail = sheet.gameObject;
-            var portrait = UiShapes.Shape(sheet.transform, "Portrait well", new Vector2(0, 155), new Vector2(76, 76), UiShapes.Disc, UiPalette.YellowSoft);
-            detailIcon = Box(portrait.transform, "Portrait", Center, Vector2.zero, new Vector2(72, 72));
-            detailName = UiShapes.Emphasize(Label(sheet.transform, "Slime name", new Vector2(0, 101), new Vector2(378, 34), 26, Ink, true));
-            detailHabitat = Label(sheet.transform, "Species habitat", new Vector2(0, 73), new Vector2(376, 26), 15, Soft, true);
+            var portrait = MenuArt.Art(sheet.transform, "Portrait well", new(0,155), new(76,76), "Focus");
+            detailIcon = Box(portrait.transform, "Portrait", Center, Vector2.zero, new Vector2(60, 60));
+            detailName = MenuArt.Letter(Label(sheet.transform, "Slime name", new Vector2(0, 101), new Vector2(378, 34), 26, Ink, true));
+            detailHabitat = Label(sheet.transform, "Species habitat", new Vector2(0, 73), new Vector2(376, 26), 15, TextInk, true);
             detailDescription = Label(sheet.transform, "Description", Vector2.zero, new Vector2(352, 44), 18, Ink);
-            var diet = UiShapes.Rounded(sheet.transform, "Base appetite", new Vector2(0, 41),
-                new Vector2(376, 34), UiPalette.Ivory, 15);
+            var diet = MenuArt.Inset(sheet.transform, "Base appetite", new Vector2(0, 41),
+                new Vector2(376, 34));
             Label(diet.transform, "Appetite", new Vector2(-133, 0), new Vector2(100, 23), 14, Ink, true).text = "100% 필요량";
             for (int i = 0; i < appetite.Length; i++)
                 appetite[i] = Box(diet.transform, "Carrot " + i, Center, new Vector2(-77 + i * 22, 0), new Vector2(22, 22), "Carrot");
             foodNeed = Label(diet.transform, "Fullness", new Vector2(151, 0), new Vector2(62, 24), 15, Ink, true);
             CreateStats(sheet.transform);
-            var skill = UiShapes.Rounded(sheet.transform, "Skill card", new Vector2(0, -148), new Vector2(376, 88), UiPalette.Ivory, 22);
-            Label(skill.transform, "Skill heading", new Vector2(0, 28), new Vector2(342, 20), 15, Ink, true, false).text = "스킬";
-            detailSkill = Label(skill.transform, "Skill text", new Vector2(0, -10), new Vector2(342, 55), 17, Ink, false, false);
+            var skill = MenuArt.Inset(sheet.transform, "Skill card", new Vector2(0, -148), new Vector2(376, 88));
+            Label(skill.transform, "Skill heading", new Vector2(0, 21), new Vector2(324, 19), 15, TextInk, true, false).text = "스킬";
+            detailSkill = Label(skill.transform, "Skill text", new Vector2(0, -9), new Vector2(324, 43), 17, TextInk, false, false);
             backdrop.gameObject.SetActive(false);
         }
 
@@ -153,7 +155,7 @@ namespace SlimeRancher
         {
             const float width = 376f;
             float cell = width / Stats.Length;
-            var row = UiShapes.Rounded(sheet, "Species stats", new Vector2(0, -62), new Vector2(width, 76), UiPalette.Ivory, 20);
+            var row = MenuArt.Inset(sheet, "Species stats", new Vector2(0, -62), new Vector2(width, 76));
             for (int i = 0; i < Stats.Length; i++)
             {
                 var (skill, label, icon) = Stats[i];
@@ -161,16 +163,17 @@ namespace SlimeRancher
                 float x = left + cell / 2f;
                 if (i > 0)
                     UiShapes.Rounded(row.transform, "Stat divider", new Vector2(left, 0), new Vector2(1.5f, 53), UiPalette.BeigeDeep, .75f);
-                Box(row.transform, $"{skill} icon", Center, new Vector2(x, 17), new Vector2(30, 30), icon);
-                Label(row.transform, $"{skill} label", new Vector2(x, -5.5f), new Vector2(cell, 15), 13, MutedStatInk, true).text = label;
-                detailStatValues[i] = Label(row.transform, $"{skill} value", new Vector2(x, -23.5f), new Vector2(cell, 20), 21, Ink, true);
+                Box(row.transform, $"{skill} icon", Center, new Vector2(x, 16), new Vector2(24, 24), icon);
+                Label(row.transform, $"{skill} label", new Vector2(x, -3f), new Vector2(cell, 15), 13, MutedStatInk, true).text = label;
+                detailStatValues[i] = Label(row.transform, $"{skill} value", new Vector2(x, -20f), new Vector2(cell, 19), 19, Ink, true);
             }
         }
 
         static Button AddButton(Image image)
         {
             image.raycastTarget = true;
-            var button = image.gameObject.AddComponent<Button>();
+            var button = image.gameObject.AddComponent<HoverButton>();
+            button.onClick.AddListener(GameAudio.PlayUiSlot);
             button.targetGraphic = image;
             return button;
         }
@@ -216,18 +219,18 @@ namespace SlimeRancher
             }
 
             // Keep the corner labels above the inventory when the available width is tight.
-            float bottom = safe.rect.width < 820f ? 153f : 24f;
-            shortcut.anchoredPosition = new Vector2(-121, bottom + 18);
+            float bottom = safe.rect.width < 1130f ? 176f : 24f;
+            shortcut.anchoredPosition = new Vector2(-128, bottom + 22);
             if (showParty)
             {
-                partyShortcut.anchoredPosition = new Vector2(-121, bottom + 60);
+                partyShortcut.anchoredPosition = new Vector2(-128, bottom + 74);
                 partyKey.text = player.Bindings.Display(PlayerCommand.Party);
-                bottom += 42f;
+                bottom += 52f;
             }
             string key = player.Bindings.Display(PlayerCommand.Codex);
             if (shortcutKey.text != key) shortcutKey.text = key;
             float scale = Mathf.Clamp01((safe.rect.width - 44f) / PopupSize.x);
-            float popupBottom = Mathf.Max(bottom + 48f, safe.rect.width < 1320f ? 151f : 72f);
+            float popupBottom = Mathf.Max(bottom + 56f, safe.rect.width < 1320f ? 151f : 72f);
             popup.localScale = Vector3.one * scale;
             popup.anchoredPosition = new Vector2(-22f - PopupSize.x * scale * 0.5f, popupBottom + PopupSize.y * scale * 0.5f);
 
@@ -265,12 +268,11 @@ namespace SlimeRancher
                 Select(selected is SlimeKind last && tiles[last].gameObject.activeSelf ? last : kindToShow);
         }
 
-        void Select(SlimeKind kind, bool fromClick = false)
+        void Select(SlimeKind kind)
         {
-            if (fromClick && selected != kind) GameAudio.PlayUiSlot();
-            if (selected is SlimeKind previous) tiles[previous].color = UiPalette.Beige;
+            if (selected is SlimeKind previous) tiles[previous].color = Color.white;
             selected = kind;
-            tiles[kind].color = UiPalette.YellowSoft;
+            tiles[kind].color = new Color32(255,236,161,255);
             detailIcon.sprite = SpriteFor(SlimeIcon(kind));
             detailName.text = ItemCatalog.SlimeName(kind);
             int carrots = ItemCatalog.CarrotsToFill(kind);

@@ -49,18 +49,36 @@ namespace SlimeRancher
         }
 
         static Image Tile(Transform parent, string name, float x, float y, float w, float h, Color tint, float radius = 15)
-            => UiShapes.Rounded(parent, name, new(x,y), new(w,h), tint, radius);
+        {
+            if (tint == Ivory || tint == Beige)
+                return MenuArt.Inset(parent, name, new(x,y), new(w,h));
+            if (name is "Food balance" or "Transport")
+            {
+                // Sprite import can scale both the texture and its pixels-per-unit.
+                // Match horizontal cap scaling to the displayed height.
+                var sprite = MenuArt.Get("Satin");
+                float scale = sprite.rect.height * parent.GetComponentInParent<Canvas>().referencePixelsPerUnit
+                              / (sprite.pixelsPerUnit * h);
+                var face = MenuArt.Art(parent, name, new(x,y), new(w,h), "Satin", scale);
+                face.color = tint == Mint ? new Color32(126, 231, 199, 255) : tint;
+                return face;
+            }
+            // Route lines and map markers carry their own data colours.
+            return UiShapes.Rounded(parent, name, new(x,y), new(w,h), tint, radius);
+        }
         static TMP_Text Text(Transform parent, string value, float x, float y, float width, int size = 17,
             bool left = false, Color? color = null, float height = 32)
         {
-            var label = Label(parent, "Label", new(x,y), new(width,height), size, color ?? HudController.Ink, true, !left);
+            var label = Label(parent, "Label", new(x,y), new(width,height), size, color ?? HudController.TextInk, true, !left);
+            if (!color.HasValue) MenuArt.Letter(label);
             label.text = value;
             return label;
         }
         static void Click(Image image, UnityEngine.Events.UnityAction action)
         {
             image.raycastTarget = true;
-            var button = image.gameObject.AddComponent<Button>();
+            var button = image.gameObject.AddComponent<HoverButton>();
+            button.onClick.AddListener(GameAudio.PlayUiSlot);
             button.targetGraphic = image;
             button.onClick.AddListener(action);
             button.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -68,8 +86,9 @@ namespace SlimeRancher
         static Image Action(Transform parent, string label, float x, float y, float width, Color tint,
             UnityEngine.Events.UnityAction click, float height = 42)
         {
-            var image = Tile(parent, label, x,y,width,height,tint,height*.5f);
-            Text(image.transform,label,0,0,width-12,16);
+            var image = MenuArt.ButtonFace(parent, label, new(x,y), new(width,height), tint);
+            float inset = Mathf.Min(width * .18f, height * .44f);
+            Text(image.transform,label,0,0,width-2*inset,height >= 40 ? 18 : 16, height: height-10);
             Click(image,click);
             return image;
         }
@@ -85,7 +104,7 @@ namespace SlimeRancher
             ClearPage();
             mode = next;
             overlay.color = Overhead ? new Color(.06f,.16f,.19f,.09f) : new Color(.16f,.12f,.08f,.55f);
-            page = Card(overlay.transform, "Factory panel", Mid, default, new(w,h), Ivory, 32).rectTransform;
+            page = MenuArt.Frame(overlay.transform, "Factory panel", default, new(w,h)).rectTransform;
             Fit();
         }
 
@@ -224,7 +243,6 @@ namespace SlimeRancher
                     Text(marker.transform,p == purchase ? "선택됨" : "+ 부지",0,0,96,17);
                     Click(marker, () =>
                     {
-                        if (purchase != p) GameAudio.PlayUiSlot();
                         purchase = p;
                         DrawOverhead(false);
                     });

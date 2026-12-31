@@ -14,9 +14,17 @@ namespace SlimeRancher
         public static int CostOf(BuildKind kind) => kind switch
         {
             BuildKind.Farm => 30, BuildKind.Quarry => 35, BuildKind.Smelter => 45,
-            BuildKind.Laundry => 40, BuildKind.Supply => 15, BuildKind.Storage => 15, BuildKind.Ranch => 45,
+            BuildKind.Laundry => 40, BuildKind.Supply => FirstDepotCost(), BuildKind.Storage => 15, BuildKind.Ranch => 45,
             BuildKind.Management => 150, BuildKind.Crafting or BuildKind.FishTank => 50, _ => 20
         };
+
+        static int FirstDepotCost()
+        {
+            // The player cannot earn the missing coins while the tutorial chute is shut.
+            var gm = GameManager.Instance;
+            return gm && gm.Workshop.SalesPaused && !gm.Workshop.HasDone(FactoryLesson.BuildDepot)
+                ? Mathf.Min(15, gm.Money) : 15;
+        }
 
         public static string NameOf(BuildKind kind) => kind switch
         {
@@ -95,11 +103,7 @@ namespace SlimeRancher
                 marker.SetActive(false);
                 Destroy(marker);
             }
-            if (choice == BuildKind.Management)
-            {
-                gameObject.AddComponent<ManagementTable>();
-                if (animate) GameManager.PlayWorldSound(GameSound.ConstructionComplete, transform.position, .76f);
-            }
+            if (choice == BuildKind.Management) gameObject.AddComponent<ManagementTable>();
             else if (choice == BuildKind.Supply) gameObject.AddComponent<SupplyDepot>();
             else if (choice == BuildKind.Storage) gameObject.AddComponent<StorageChest>();
             else if (choice == BuildKind.Shop)
@@ -114,7 +118,7 @@ namespace SlimeRancher
                 BuildKind.FishTank => StationKind.FishTank,
                 _ => (StationKind)choice
             }, animate && choice == BuildKind.Farm);
-            if (animate && choice is not (BuildKind.Shop or BuildKind.Farm or BuildKind.Management))
+            if (animate && choice is not (BuildKind.Shop or BuildKind.Farm))
                 BuildingAssembly.Request(gameObject);
             Destroy(this);
         }

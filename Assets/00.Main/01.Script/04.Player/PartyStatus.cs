@@ -38,7 +38,9 @@ namespace SlimeRancher
             shade.color = new Color32(58, 43, 35, 125);
             shade.raycastTarget = true;
             overlay = shade.gameObject;
-            panel = Card(shade.transform, "Party status", Center, Vector2.zero, new(1060, 636), Ivory, 38).rectTransform;
+            panel = MenuArt.Frame(shade.transform, "Party status", Vector2.zero, new(1060,636)).rectTransform;
+            var flags = MenuArt.Art(panel, "Bunting", new(0,-3), new(394,66), "Garland");
+            flags.rectTransform.anchorMin = flags.rectTransform.anchorMax = new(.5f,1f);
             heading = Text(panel, "파티 준비 현황", -325, 269, 320, 32, true);
             close = PauseMenu.AddButton(panel, "닫기 · ESC", new(419, 270), new(148, 40), Beige, Close);
             headline = Text(panel, "", 61, 268, 506, 18, false);
@@ -51,14 +53,19 @@ namespace SlimeRancher
         static TMP_Text Text(Transform parent, string text, float x, float y, float width, int size, bool left)
         {
             var label = Label(parent, text.Length == 0 ? "Progress" : text, new(x, y), new(width, size + 12),
-                size, Headline, true, !left);
+                size, TextInk, true, !left);
             label.text = text;
-            return label;
+            return MenuArt.Letter(label);
         }
 
         Transform Section(string name, Vector2 pos, Vector2 size, Color accent, Func<WorkshopProgress,string> progress)
         {
-            var area = UiShapes.Rounded(panel, name, pos, size, Beige, 25).transform;
+            var background = MenuArt.Inset(panel, name, pos, size);
+            // Keep the cream rows neutral so status colours remain distinct in each section.
+            background.color = accent == Mint ? new Color32(192, 250, 243, 255)
+                : accent == Sky ? new Color32(193, 229, 255, 255)
+                : new Color32(255, 212, 180, 255);
+            var area = background.transform;
             float y = size.y / 2 - 32;
             UiShapes.Rounded(area, "Accent", new(25-size.x/2, y), new(7, 23), accent, 4);
             Text(area, name, 143-size.x/2, y, 204, 22, true);
@@ -71,7 +78,7 @@ namespace SlimeRancher
         Button ActionRow(Image row, bool pantry, Func<WorkshopProgress,bool> submit)
         {
             row.raycastTarget = true;
-            var button = row.gameObject.AddComponent<Button>();
+            var button = row.gameObject.AddComponent<HoverButton>();
             button.targetGraphic = row;
             var colors = button.colors;
             colors.disabledColor = Color.white;
@@ -79,7 +86,8 @@ namespace SlimeRancher
             button.onClick.AddListener(() =>
             {
                 if (!IsOpen || station == null || station.IsPantry != pantry || !button.interactable) return;
-                if (submit(GameManager.Instance.Workshop)) GameAudio.PlayUiSlot();
+                GameAudio.PlayUiSlot();
+                submit(GameManager.Instance.Workshop);
                 Redraw();
             });
             return button;
@@ -91,11 +99,10 @@ namespace SlimeRancher
             int i = 0;
             foreach (var id in WorkshopProgress.PartyFoods)
             {
-                var row = UiShapes.Rounded(area, id.ToString(), new(i % 2 == 0 ? -128 : 128, 177 - i / 2 * 44),
-                    new(249, 39), Ivory, 13);
-                Box(row.transform, "Food", Center, new(-100,0), new(34,34), ItemIcon(new ItemStack(id,1)));
+                var row = MenuArt.Inset(area, id.ToString(), new(i % 2 == 0 ? -128 : 128, 177 - i / 2 * 44), new(249, 39));
+                Box(row.transform, "Food", Center, new(-99,0), new(28,28), ItemIcon(new ItemStack(id,1)));
                 Text(row.transform, ItemCatalog.DisplayName(id), -15, 0, 126, 17, true);
-                var state = Text(row.transform, "", 83, 0, 70, 15, false);
+                var state = Text(row.transform, "", 79, 0, 66, 15, false);
                 var give = ActionRow(row, true, w => w.TryDonateFood(id, player.Inventory));
                 refresh.Add(w =>
                 {
@@ -104,11 +111,11 @@ namespace SlimeRancher
                     give.interactable = ready;
                     row.color = done ? Mint : ready ? Yellow : Ivory;
                     state.text = done ? "납품 완료" : ready ? "맡기기" : "준비 중";
-                    state.color = done || ready ? Headline : InkSoft;
+                    state.color = done || ready ? Headline : TextInk;
                 });
                 i++;
             }
-            Text(area, "종류별로 한 개씩", 128,-219,238,16,false).color = InkSoft;
+            Text(area, "종류별로 한 개씩", 128,-219,238,16,false).color = TextInk;
         }
 
         void Invitations()
@@ -118,9 +125,9 @@ namespace SlimeRancher
             for (int i = 0; i < Regions.Length; i++)
             {
                 var zone = Regions[i];
-                var row = UiShapes.Rounded(area, zone.ToString(), new(0, 46 - i*35), new(390,31), Ivory, 11);
+                var row = MenuArt.Inset(area, zone.ToString(), new(0, 46 - i*35), new(390,31));
                 Text(row.transform, GameManager.ZoneName(zone), -53,0,240,17,true);
-                var state = Text(row.transform, "", 122,0,128,16,false);
+                var state = Text(row.transform, "", 117,0,118,16,false);
                 refresh.Add(w =>
                 {
                     bool done = w.Invited(zone);
@@ -136,10 +143,10 @@ namespace SlimeRancher
             int i = 0;
             foreach (var (id, total) in WorkshopProgress.TableParts)
             {
-                var row = UiShapes.Rounded(area, id.ToString(), new(i%2 == 0 ? -99 : 99, 37-i/2*52), new(192,46), Ivory, 13);
-                Box(row.transform, "Part", Center, new(-74,0), new(32,32), id.ToString());
+                var row = MenuArt.Inset(area, id.ToString(), new(i%2 == 0 ? -99 : 99, 37-i/2*52), new(192,46));
+                Box(row.transform, "Part", Center, new(-72,0), new(28,28), id.ToString());
                 Text(row.transform, ItemCatalog.DisplayName(id), -6,0,94,16,true);
-                var count = Text(row.transform, "", 64,0,50,16,false);
+                var count = Text(row.transform, "", 61,0,46,16,false);
                 var give = ActionRow(row, false, w => w.TryDonatePart(id, player.Inventory));
                 refresh.Add(w =>
                 {
@@ -151,7 +158,7 @@ namespace SlimeRancher
                 });
                 i++;
             }
-            var top = UiShapes.Rounded(area, "Oak top", new(0,-77), new(390,52), YellowSoft, 17);
+            var top = MenuArt.Inset(area, "Oak top", new(0,-77), new(390,52));
             Box(top.transform, "Coin", Center, new(-168,0), new(29,29), "Coin");
             Text(top.transform, "원목 상판", -85,0,114,18,true);
             var price = Text(top.transform, "", 77,0,222,17,false);
@@ -174,7 +181,7 @@ namespace SlimeRancher
             bool food = !all && station.IsPantry;
             float width = all ? 1060 : food ? 610 : 540;
             float height = all ? 636 : food ? 676 : 404;
-            ResizeCard(panel, new(width, height));
+            panel.sizeDelta = new(width, height);
             heading.rectTransform.anchoredPosition = new(205-width/2, height/2-49);
             close.GetComponent<RectTransform>().anchoredPosition = new(width/2-111, height/2-48);
             headline.rectTransform.anchoredPosition = all ? new(61,268) : new(0,height/2-98);

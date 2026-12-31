@@ -43,11 +43,11 @@ namespace SlimeRancher
                 new Vector2(360, 360)).gameObject.AddComponent<RawImage>();
             portrait.texture = Resources.Load<Texture2D>("WorkshopUI/ForemanFaces");
             portrait.raycastTarget = false;
-            var panel = Card(root, "Dialogue", center, new Vector2(0, -155), new Vector2(960, 180), UiPalette.Ivory, 36);
+            var panel = MenuArt.Frame(root, "Dialogue", new(0,-155), new(960,180));
             var name = Label(panel.transform, "Speaker", new Vector2(0, 47), new Vector2(860, 40),
                 24, UiPalette.Headline, true, false);
             name.text = "작업반장";
-            speech = Label(panel.transform, "Speech", new Vector2(0, -22), new Vector2(860, 88), 24, Ink, false, false);
+            speech = Label(panel.transform, "Speech", new Vector2(0, -22), new Vector2(860, 88), 24, TextInk, true, false);
 
             options[0] = Choice("파티 이야기", 0, PartyStory);
             options[1] = Choice("공장 운영", 1, WorkshopAdvice);

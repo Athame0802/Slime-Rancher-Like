@@ -64,7 +64,8 @@ namespace SlimeRancher
         internal static bool CanSell(ItemStack item) =>
             !item.Empty && item.id != ItemId.Slime && ItemCatalog.SalePrice(item.id) > 0;
 
-        public override bool CanStore(ItemStack item) => IsReady && CanSell(item);
+        internal bool SalesPaused => GameManager.Instance?.Workshop.SalesPaused == true;
+        public override bool CanStore(ItemStack item) => IsReady && !SalesPaused && CanSell(item);
         public override bool TryStore(ItemStack item) => TrySell(item);
 
         public static Shop Prefab => Resources.Load<GameObject>("Buildings/WorkshopShop")?.GetComponent<Shop>();

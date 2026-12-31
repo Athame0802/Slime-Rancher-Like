@@ -34,14 +34,15 @@ namespace SlimeRancher
             Label(marker, "Attention", Vector2.zero, new(34, 40), 30, Ink, true).text = "!";
             marker.gameObject.SetActive(false);
 
-            offer = Card(safe, "Transport offer", new(1, .5f), new(-24, 0), new(382, 244), UiPalette.Ivory, 26).rectTransform;
+            offer = MenuArt.Frame(safe, "Transport offer", new(-24,0), new(382,244)).rectTransform;
+            offer.anchorMin = offer.anchorMax = new(1,.5f);
             offer.pivot = new(1, .5f);
             var face = HudController.Rect(offer, "Foreman", center, new(-119, 69), new(112, 112)).gameObject.AddComponent<RawImage>();
             face.texture = Resources.Load<Texture2D>("WorkshopUI/ForemanFaces");
             face.uvRect = new(1f / 3, .5f, 1f / 3, .5f);
             face.raycastTarget = false;
             Label(offer, "Offer title", new(51, 63), new(222, 42), 23, Ink, true).text = "운반 자동화";
-            Label(offer, "Offer text", new(0, -9), new(342, 64), 18, Ink, false, false).text =
+            Label(offer, "Offer text", new(0, -9), new(342, 64), 18, TextInk, true, false).text =
                 "벌써 세 번이나 직접 나르셨네요!\n판매와 배급을 슬라임에게 맡겨 볼까요?";
             learn = PauseMenu.AddButton(offer, "지금 배우기", new(-83, -77), new(162, 48), UiPalette.Mint, () =>
             {

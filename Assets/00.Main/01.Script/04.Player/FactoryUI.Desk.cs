@@ -16,7 +16,6 @@ namespace SlimeRancher
         readonly List<SlimeAgent> roster = new();
         readonly List<Vector3> path = new();
         readonly List<(Plot plot, DeliveryGroup group)> tasks = new();
-        readonly Dictionary<StockPoint, string> names = new();
         SlimeAgent selected, dragged;
         StockPoint pickup;
         Image dragImage;
@@ -45,9 +44,6 @@ namespace SlimeRancher
             });
             MapScale = Plan.plots.Exists(p => p.column > 1 && p.owned) ? 360f/Plan.OuterEdge : 10.4f;
             CaptureMap();
-            names.Clear();
-            foreach (var plot in Plan.plots)
-                if (plot.Stock != null) names[plot.Stock] = plot.Name + " " + Number(plot);
             selected = null;
             pickup = null;
             positions = routing = false;
@@ -55,8 +51,7 @@ namespace SlimeRancher
             DrawDesk();
         }
 
-        string Number(Plot plot) => (Plan.plots.IndexOf(plot) + 1).ToString("00");
-        string SiteName(StockPoint point) => point == null ? "" : names.TryGetValue(point,out var name) ? name : point.StockName;
+        static string SiteName(StockPoint point) => point == null ? "" : point.StockName;
         string Delivery(SlimeAgent slime) => SiteName(slime.CargoSource)+" → "+SiteName(slime.CargoDestination);
         string Job(SlimeAgent slime) => slime.IsCarrying ? Delivery(slime) :
             slime.IsWorking ? SiteName(slime.Station) : "미배정";
@@ -142,27 +137,27 @@ namespace SlimeRancher
                 var station = (WorkStation)plot.Stock;
                 Box(row.transform,"Building",Mid,new(-178,0),new(48,48),plot.Icon);
                 Text(row.transform,SiteName(station),-61,19,174,17,true);
-                Text(row.transform,station.IsReady ? station.RequiredSkillName+" 필요" : "공사 중",-91,-14,116,14,true,Soft);
+                Text(row.transform,station.IsReady ? station.RequiredSkillName+" 필요" : "공사 중",-91,-14,116,14,true,HudController.Ink);
                 int skill = (int)station.RequiredSkill;
                 UiShapes.Shape(row.transform,"Skill",new(-68,-14),new(13,13),UiShapes.Disc,SkillColors[skill]);
-                Text(row.transform,$"{station.Assigned}/{station.WorkerCapacity}",158,20,72,14,false,Soft);
+                Text(row.transform,$"{station.Assigned}/{station.WorkerCapacity}",158,20,72,14,false,HudController.Ink);
                 for (int j=0;j<station.WorkerCapacity;j++)
                 {
                     Vector2 at = new(176-(station.WorkerCapacity-1-j)*36,-15);
                     var s = j < station.Assigned ? station.AssignedWorker(j) : null;
                     if (s != null) { Token(row.transform,s,at,34); continue; }
-                    var empty = UiShapes.Shape(row.transform,"Worker slot",at,new(33,33),UiShapes.Disc,BeigeDeep);
+                    var empty = MenuArt.Art(row.transform,"Worker slot",at,new(33,33),"Disc");
                     if (station.HasWindEcho && j == station.Assigned) { Text(empty.transform,"분신",0,0,32,11); continue; }
-                    Text(empty.transform,"+",0,0,24,19,false,Soft);
+                    Text(empty.transform,"+",0,0,24,19,false,HudController.Ink);
                     Target(empty,a=>Assign(a,station));
                 }
             }
             if (tasks.Count == 0) Text(page,"작업장을 건축하거나 운반을 지정하세요.",415,61,398,17,false,Soft);
-            var transport = Tile(page,"Transport",415,-282,420,78,routing ? YellowSoft : Mint,19);
-            Text(transport.transform,"운반 배정",-98,12,173,18,true);
-            Text(transport.transform,"지도에서 출발지와 도착지를 선택하세요.",-18,-14,336,14,true);
-            UiShapes.Shape(transport.transform,"Carrier slot",new(171,3),new(44,44),UiShapes.Disc,Ivory);
-            Text(transport.transform,"+",171,3,32,22);
+            var transport = Tile(page,"Transport",415,-281,410,66,routing ? YellowSoft : Mint,19);
+            Text(transport.transform,"운반 배정",-79,10,173,18,true);
+            Text(transport.transform,"지도에서 출발지와 도착지를 선택하세요.",-14,-11,302,14,true);
+            MenuArt.Art(transport.transform,"Carrier slot",new(168,0),new(40,40),"Disc");
+            Text(transport.transform,"+",168,0,32,22);
             Target(transport,StartRoute);
         }
 
@@ -179,7 +174,7 @@ namespace SlimeRancher
                 var dot = UiShapes.Shape(rim.transform,"Route badge",new(0,size*.5f),Vector2.one*diameter,UiShapes.Disc,Rim(slime));
                 UiShapes.Shape(dot.transform,"Route color",default,Vector2.one*(diameter-4),UiShapes.Disc,group.color);
             }
-            Click(rim,()=>Select(slime, fromClick: true));
+            Click(rim,()=>Select(slime));
             var events = rim.gameObject.AddComponent<EventTrigger>();
             Bind(events,EventTriggerType.BeginDrag,e =>
             {
@@ -227,9 +222,8 @@ namespace SlimeRancher
             });
         }
 
-        void Select(SlimeAgent slime, bool fromClick = false)
+        void Select(SlimeAgent slime)
         {
-            if (fromClick && selected != slime) GameAudio.PlayUiSlot();
             inspected = null;
             foodOpen = false;
             selected = slime;
@@ -272,7 +266,6 @@ namespace SlimeRancher
             var stock = plot.Stock;
             if (!routing)
             {
-                if (inspected != plot) GameAudio.PlayUiSlot();
                 inspected = plot;
                 selected = null;
                 foodOpen = false;
@@ -287,14 +280,12 @@ namespace SlimeRancher
             }
             if (pickup == null)
             {
-                GameAudio.PlayUiSlot();
                 pickup = stock;
                 DrawDesk();
                 return;
             }
             if (!selected.AssignRoute(pickup,stock)) { notice.text = "운반지를 다시 선택하세요."; return; }
             GameManager.Instance.Workshop.CompleteTransport();
-            GameAudio.PlayUiSlot();
             Select(selected);
         }
     }

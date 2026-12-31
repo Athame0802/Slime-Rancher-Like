@@ -72,6 +72,7 @@ namespace SlimeRancher
         bool blockedShot, usedAirJump, sprintExhausted, sprintLatched, dewwindSliding;
         IFieldItem rejected;
         int sellStreak;
+        float firstSaleArrival;
         float rejectedUntil;
         // True while the game itself wants a locked cursor. The Editor and some platforms drop the lock
         // on the same Escape press that closes a menu, so the lock is re-applied every frame until the
@@ -822,6 +823,7 @@ namespace SlimeRancher
             bool slime = item.id == ItemId.Slime;
             bool isFood = ItemCatalog.IsFood(item.id);
             var saleIntake = AimTarget != null ? AimTarget.GetComponentInParent<ShopIntake>() : null;
+            if (saleIntake != null && (saleIntake.Closed || Time.time < firstSaleArrival)) return;
             if (saleIntake != null && !saleIntake.IsAimingIntoOpening(AimTarget)) saleIntake = null;
             if (slime && saleIntake != null)
             {
@@ -907,6 +909,8 @@ namespace SlimeRancher
                 {
                     food.LaunchedByPlayer = true;
                     food.Launch(velocity);
+                    if (saleIntake && item.id == ItemId.Carrot && !GameManager.Instance.Workshop.PartyUnlocked)
+                        firstSaleArrival = Time.time + Vector3.Distance(pickupCenter, saleIntake.Target) / launchSpeed + .1f;
                     if (item.id == ItemId.Carrot && (station != null || saleIntake != null || depot != null))
                         hud?.Training?.CarrotLaunched(aimHit.distance / launchSpeed + .1f);
                 }
