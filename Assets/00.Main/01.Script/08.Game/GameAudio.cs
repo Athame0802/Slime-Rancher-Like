@@ -56,9 +56,9 @@ namespace SlimeRancher
 
     internal sealed class GameAudio : MonoBehaviour
     {
-        const string MusicPath = "GameAudio/Music/";
+        internal const string MusicPath = "GameAudio/Music/";
         const string SoundPath = "GameAudio/Effects/";
-        const float MusicVolume = .36f;
+        internal const float MusicVolume = .36f;
         const float FadeOutSeconds = 1.15f;
         const float FadeInSeconds = 1.6f;
         const float SuctionVolume = .45f;
