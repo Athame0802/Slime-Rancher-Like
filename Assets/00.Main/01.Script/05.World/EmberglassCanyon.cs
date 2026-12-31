@@ -135,12 +135,26 @@ namespace SlimeRancher
             }
         }
 
+        internal bool SavedPassageOpen => opened;
+
+        internal void RestoreBond()
+        {
+            bondReady = true;
+            bond.gameObject.SetActive(true);
+        }
+
+        internal void RestorePassage()
+        {
+            opened = true;
+            foreach (var barrier in heatBarriers) barrier.SetActive(false);
+        }
+
         internal bool CanUse(EmberglassControl.Action action, PlayerController observer, float now)
         {
             if (!GameManager.HasPass(ZoneType.Ember) || observer == null) return false;
             return action switch
             {
-                EmberglassControl.Action.Bond => bondReady && !observer.HasRockEarBrace,
+                EmberglassControl.Action.Bond => bondReady && (!observer.HasRockEarBrace || observer.CanInvite(ZoneType.Ember)),
                 EmberglassControl.Action.Lever => valves[0] && valves[1] && !summoning && legendary == null && now >= nextLegendary,
                 _ => !valves[(int)action] && !summoning && legendary == null && now >= nextLegendary
             };
@@ -151,7 +165,7 @@ namespace SlimeRancher
             if (!CanUse(action, observer, now)) return;
             if (action == EmberglassControl.Action.Bond)
             {
-                if (observer.LearnRockEarBrace())
+                if (observer.LearnRockEarBrace() || observer.GiveInvitation(ZoneType.Ember))
                 {
                     bondBody = bond.GetComponentInChildren<SlimePrototypeBody>();
                     SlimeSkillFlash.Emit(bondBody, bond, ref bondFlash);
@@ -165,9 +179,9 @@ namespace SlimeRancher
                 GameManager.PlayWorldSound(GameSound.Valve, valveWheels[index].position, .72f);
                 return;
             }
-            summoning = opened = true;
+            summoning = true;
             GameManager.PlayWorldSound(GameSound.Lever, leverHandle.position, .76f);
-            foreach (var barrier in heatBarriers) barrier.SetActive(false);
+            RestorePassage();
             if (heatBarriers.Length > 0)
                 GameManager.PlayWorldSound(GameSound.Gate, heatBarriers[0].transform.position, .62f);
         }

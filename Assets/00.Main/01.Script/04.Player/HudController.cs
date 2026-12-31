@@ -16,6 +16,7 @@ namespace SlimeRancher
         static readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
         const float GaugeHeight = 14f, GaugeWidth = 168f;
         static readonly Vector2 SlotSize = new Vector2(100, 110);
+        static readonly Vector2 ReticleSize = new Vector2(13, 13);
         const float SlotPitch = 116f, SlotRadius = 26f, SlotBaseY = 74f;
 
         readonly RectTransform[] slotCards = new RectTransform[Inventory.MaximumSlots];
@@ -25,13 +26,23 @@ namespace SlimeRancher
         readonly Image[] icons = new Image[Inventory.MaximumSlots];
         readonly TMP_Text[] names = new TMP_Text[Inventory.MaximumSlots];
         readonly TMP_Text[] quantities = new TMP_Text[Inventory.MaximumSlots];
+        readonly TMP_Text[] slotKeys = new TMP_Text[Inventory.MaximumSlots];
+        readonly List<(TMP_Text label, float size, float minimum, float maximum)> hudLabels = new();
+        float textScale, reticleScale;
         TMP_Text region, money, message, targetHint, health, stamina;
+        TMP_Text expansionKey;
         Image expansionHint, healthFill, staminaFill, reticle, toast, hammer, hintPill;
+        RectTransform saveSlime;
+        float saveAnimationStarted;
         TutorialPopup tutorial;
+        internal WorkshopTutorial Training { get; private set; }
         internal WorkshopMenu Menu { get; private set; }
         internal SlimeCodex Codex { get; private set; }
         internal FactoryUI Factory { get; private set; }
-        bool IsPanelOpen => Menu.IsOpen || Codex.IsOpen || Factory.IsOpen;
+        internal PauseMenu Pause { get; private set; }
+        internal ForemanDialogue Dialogue { get; private set; }
+        internal PartyStatus Party { get; private set; }
+        bool IsPanelOpen => Menu.IsOpen || Codex.IsOpen || Factory.IsOpen || Pause.IsOpen || Dialogue.IsOpen || Training.IsOpen || Party.IsOpen;
         RectTransform safe;
         GameManager gm;
         float messageUntil;
@@ -63,8 +74,10 @@ namespace SlimeRancher
             (healthFill, health) = Gauge(vitals.rectTransform, "체력", "Heart", UiPalette.Pink, 23f);
             (staminaFill, stamina) = Gauge(vitals.rectTransform, "기력", "Energy", UiPalette.Mint, -23f);
 
-            reticle = Box(safe, "Reticle", Center, Vector2.zero, new Vector2(13, 13), "Reticle");
+            reticle = Box(safe, "Reticle", Center, Vector2.zero, ReticleSize, "Reticle");
             hintPill = UiShapes.Rounded(safe, "Target hint", new Vector2(0, -50), new Vector2(200, 40), UiPalette.Ivory, 20);
+            hintPill.rectTransform.pivot = new Vector2(0.5f, 1f);
+            hintPill.rectTransform.anchoredPosition = new Vector2(0, -30);
             hintPill.color = new Color(1f, 0.988f, 0.96f, 0.94f);
             targetHint = Label(hintPill.rectTransform, "Target hint text", Vector2.zero, new Vector2(560, 52), 18, Ink, true);
             targetHint.enableAutoSizing = false;
@@ -80,17 +93,18 @@ namespace SlimeRancher
                 rings[i] = UiShapes.Outline(card.transform, "Selection ring", Vector2.zero, SlotSize + Vector2.one * 6, UiPalette.Yellow, SlotRadius + 3);
                 var well = UiShapes.Shape(card.transform, "Icon well", new Vector2(0, 10), new Vector2(68, 68), UiShapes.Disc, UiPalette.Beige);
                 icons[i] = Box(well.rectTransform, "Item icon", Center, Vector2.zero, new Vector2(54, 54));
-                var number = UiShapes.Shape(card.transform, "Slot number", new Vector2(-36, 40), new Vector2(24, 24), UiShapes.Disc, UiPalette.BeigeDeep);
-                Label(number.rectTransform, "Number", Vector2.zero, new Vector2(22, 20), 13, Soft, true).text = (i + 1).ToString();
+                var number = UiShapes.Rounded(card.transform, "Slot key", new Vector2(-23, 40), new Vector2(50, 24),
+                    UiPalette.BeigeDeep, 12);
+                slotKeys[i] = Label(number.rectTransform, "Key name", Vector2.zero, new Vector2(46, 20), 13, Soft, true);
                 counts[i] = UiShapes.Rounded(card.transform, "Count", new Vector2(30, -14), new Vector2(42, 22), UiPalette.MintDeep, 11);
                 quantities[i] = Label(counts[i].rectTransform, "Count text", Vector2.zero, new Vector2(40, 18), 13, Color.white, true);
                 names[i] = Label(card.transform, "Item name", new Vector2(0, -40), new Vector2(92, 20), 14, Ink, true);
             }
 
-            expansionHint = Card(status, "Expand shortcut", Bottom, new(0, 174), new(156, 38), UiPalette.Ivory, 19);
-            var key = UiShapes.Rounded(expansionHint.transform, "Key", new(-55,0), new(28,26), UiPalette.YellowSoft, 9);
-            Label(key.transform,"Key name",Vector2.zero,new(26,24),16,Ink,true).text = "B";
-            Label(expansionHint.transform,"Expand",new(17,0),new(105,32),17,Ink,true).text = "부지 확장";
+            expansionHint = Card(status, "Expand shortcut", Bottom, new(0, 174), new(188, 38), UiPalette.Ivory, 19);
+            var key = UiShapes.Rounded(expansionHint.transform, "Key", new(-48, 0), new(72, 26), UiPalette.YellowSoft, 9);
+            expansionKey = Label(key.transform, "Key name", Vector2.zero, new(66, 24), 15, Ink, true);
+            Label(expansionHint.transform, "Expand", new(40, 0), new(96, 32), 17, Ink, true).text = "부지 확장";
             expansionHint.gameObject.SetActive(false);
             toast = Card(safe, "Notice", Bottom, new Vector2(0, 178), new Vector2(470, 50), UiPalette.AlertFill, 25);
             var badge = UiShapes.Shape(toast.rectTransform, "Notice badge", new Vector2(-205, 0), new Vector2(36, 36), UiShapes.Disc, UiPalette.AlertBadge);
@@ -101,10 +115,23 @@ namespace SlimeRancher
             hammer.gameObject.SetActive(false);
             hammer.rectTransform.SetAsFirstSibling();
 
-            Menu = new WorkshopMenu(safe, player);
-            Codex = new SlimeCodex(safe, player);
             tutorial = new TutorialPopup(safe);
+            Training = new WorkshopTutorial(safe, player, tutorial);
+            TrackHudText(safe);
+            Party = new PartyStatus(safe, player);
+            Dialogue = new ForemanDialogue(safe, player, status.gameObject, Party);
+            Menu = new WorkshopMenu(safe, player, Dialogue);
+            Codex = new SlimeCodex(safe, player, this);
             Factory = new FactoryUI(safe, player, status.gameObject);
+            Pause = new PauseMenu(safe, player);
+            var saveIcon = Box(safe, "Saving slime", new Vector2(1f, 0f), Vector2.zero, new Vector2(34, 30), "SaveSlime");
+            saveIcon.color = UiPalette.Ivory;
+            var saveShadow = saveIcon.gameObject.AddComponent<Shadow>();
+            saveShadow.effectColor = new Color(0f, 0f, 0f, .58f);
+            saveShadow.effectDistance = new Vector2(0f, -2f);
+            saveSlime = saveIcon.rectTransform;
+            saveSlime.pivot = new Vector2(.5f, 0f);
+            saveSlime.gameObject.SetActive(false);
             player.SlimeDiscovered += Codex.OnDiscovered;
             player.Inventory.Changed += RedrawSlots;
             player.Inventory.SelectionChanged += OnSelected;
@@ -112,6 +139,7 @@ namespace SlimeRancher
             if (gm == null) return;
             gm.MoneyChanged += OnMoney;
             gm.MessageChanged += OnMessage;
+            gm.ProgressSaved += AnimateSave;
             OnMoney(gm.Money);
         }
 
@@ -150,21 +178,58 @@ namespace SlimeRancher
         void LateUpdate()
         {
             RefreshSafeArea();
-            Codex.Tick(Menu.IsOpen || Factory.IsOpen);
-            tutorial.Tick(player.Tutorials.Current, IsPanelOpen);
+            bool textResized = ApplyHudOptions();
+            Pause.Fit();
+            Party.Fit();
+            Codex.Tick(Menu.IsOpen || Factory.IsOpen || Pause.IsOpen || Dialogue.IsOpen || Training.IsOpen || Party.IsOpen);
+            TickSaveAnimation();
+            string interactionKey = player.InteractionKey;
+            if (!Training.ShowLesson(gm, IsPanelOpen))
+                tutorial.Tick(player.Tutorials.Current, IsPanelOpen, player.Bindings);
+            for (int i = 0; i < slotKeys.Length; i++)
+            {
+                string key = player.Bindings.Display(PlayerCommand.Slot1 + i);
+                if (slotKeys[i].text != key) slotKeys[i].text = key;
+            }
             if (gm == null) return;
             if (Menu.IsOpen) Menu.Fit();
             expansionHint.gameObject.SetActive(gm.IsWorkMode && !IsPanelOpen);
+            string expand = player.Bindings.Display(PlayerCommand.Expand);
+            if (expansionKey.text != expand) expansionKey.text = expand;
             string place = player.InDewwind ? "이슬바람 초지" : GameManager.ZoneName(gm.PlayerZone);
             if (region.text != place) region.text = place;
             UpdateGauge(healthFill, health, player.Health, player.MaxHealth);
             UpdateGauge(staminaFill, stamina, player.Stamina, player.MaxStamina);
             if (toast.gameObject.activeSelf && Time.unscaledTime >= messageUntil) toast.gameObject.SetActive(false);
             PlaceToast();
-            UpdateTarget();
+            UpdateTarget(interactionKey, textResized);
             UpdateHammer();
             UpdateMistIndicator();
             AnimateSlots();
+        }
+
+        internal void TrackHudText(Transform container)
+        {
+            foreach (var label in container.GetComponentsInChildren<TMP_Text>(true))
+                hudLabels.Add((label, label.fontSize, label.fontSizeMin, label.fontSizeMax));
+        }
+
+        bool ApplyHudOptions()
+        {
+            if (reticleScale != GameOptions.ReticleScale)
+            {
+                reticleScale = GameOptions.ReticleScale;
+                reticle.rectTransform.sizeDelta = ReticleSize * reticleScale;
+            }
+            if (textScale == GameOptions.HudTextScale) return false;
+            textScale = GameOptions.HudTextScale;
+            foreach (var (label, size, minimum, maximum) in hudLabels)
+            {
+                label.fontSize = size * textScale;
+                label.fontSizeMin = minimum * textScale;
+                label.fontSizeMax = maximum * textScale;
+            }
+            return true;
         }
 
         // The selected slot card lifts a little and grows; the others settle back.
@@ -206,22 +271,28 @@ namespace SlimeRancher
             if (label.text != valueText) label.text = valueText;
         }
 
-        // Short, useful hover text only: what it is, and the one thing you can do or need to know.
-        void UpdateTarget()
+        void UpdateTarget(string interactionKey, bool textResized)
         {
             Transform target = player.AimTarget;
             string hint = "";
             if (target != null && !IsPanelOpen)
             {
-                bool near = player.InInteractionRange;
-                if (target.GetComponentInParent<MoonmistLandmark>() is MoonmistLandmark landmark)
-                    hint = landmark.Hint(near);
+                bool near = player.InInteractionRange && player.CanUseWorldControls;
+                string key = near ? interactionKey : "";
+                if (Dialogue.CanTalkTo(target))
+                    hint = ControlHint(key, "작업반장과 대화");
+                else if (target.GetComponentInParent<PartyKeepsake>() is PartyKeepsake gift)
+                    hint = ControlHint(key, gift.Hint);
+                else if (Party.Available && target.GetComponentInParent<PartyStation>() is PartyStation party)
+                    hint = ControlHint(key, party.Title + " 열기");
+                else if (target.GetComponentInParent<MoonmistLandmark>() is MoonmistLandmark landmark)
+                    hint = ControlHint(key, landmark.Hint(player, near));
                 else if (target.GetComponentInParent<EmberglassControl>() is EmberglassControl canyon)
-                    hint = canyon.Hint(player, near);
+                    hint = ControlHint(key, canyon.Hint(player, near));
                 else if (target.GetComponentInParent<ShellwayControl>() is ShellwayControl coast)
-                    hint = coast.Hint(near);
+                    hint = ControlHint(key, coast.Hint(player, near));
                 else if (target.GetComponentInParent<DewwindInteraction>() is DewwindInteraction interaction)
-                    hint = interaction.Hint(player, near);
+                    hint = interaction.Hint(player, key);
                 else if (target.GetComponentInParent<FoodItem>() is FoodItem foodItem)
                 {
                     var live = foodItem.CapturableAnimal;
@@ -233,7 +304,7 @@ namespace SlimeRancher
                         if (near && player.Inventory.CanAdd(new ItemStack(live, 1)))
                         {
                             player.Tutorials.OfferCapture();
-                            hint += " · Shift+E 생포";
+                            if (key.Length > 0) hint += $" · {player.Bindings.Display(PlayerCommand.Sprint)}+{key} 생포";
                         }
                     }
                     else hint = $"{ItemCatalog.DisplayName(id)} · {ItemCatalog.RarityName(food.grade)} · " +
@@ -242,7 +313,8 @@ namespace SlimeRancher
                 else if (target.GetComponentInParent<SlimeAgent>() is { Kind: SlimeKind.CompassFlower } guide)
                 {
                     hint = ItemCatalog.SlimeName(guide.Kind);
-                    if (near && !player.HasDiscoveredSlime(guide.Kind)) hint += " · E 교감";
+                    if (key.Length > 0 && !player.HasDiscoveredSlime(guide.Kind)) hint += $" · [{key}] 교감";
+                    else if (key.Length > 0 && player.CanInvite(ZoneType.Echolime)) hint += $" · [{key}] 초대장 건네기";
                 }
                 else if (target.GetComponentInParent<SlimeAgent>() is SlimeAgent slime)
                 {
@@ -265,16 +337,19 @@ namespace SlimeRancher
                         hint += " · " + stop;
                     if (ability.Length > 0) hint += "\n" + ability;
                     if (gm.IsWorkMode && slime.Kind == SlimeKind.DawnBell)
-                        hint += " · Shift+클릭 편성" + (slime.HasDawnSelection ? slime.DawnLinkActive ? " · 연결 중" : " · 연결 대기" : "");
+                        hint += $" · {player.Bindings.Display(PlayerCommand.Sprint)}+{player.Bindings.Display(PlayerCommand.Primary)} 편성" +
+                            (slime.HasDawnSelection ? slime.DawnLinkActive ? " · 연결 중" : " · 연결 대기" : "");
                     if (gm.IsWorkMode && slime.Kind == SlimeKind.Windseed && slime.Station != null)
-                        hint += slime.EchoStation == null ? " · 두 번째 작업장 Shift+클릭" : " · 보조 " + slime.EchoStation.StockName;
+                        hint += slime.EchoStation == null
+                            ? $" · 두 번째 작업장 {player.Bindings.Display(PlayerCommand.Sprint)}+{player.Bindings.Display(PlayerCommand.Primary)}"
+                            : " · 보조 " + slime.EchoStation.StockName;
                 }
                 else if (target.GetComponentInParent<ManagementTable>() != null)
-                    hint = "관리 테이블";
+                    hint = BuildingHint(target, "관리 테이블", key);
                 else if (target.GetComponentInParent<BuildSite>() != null)
-                    hint = near ? "건축 부지 · E 건축" : "건축 부지";
+                    hint = BuildingHint(target, "건축 부지", key);
                 else if (target.GetComponentInParent<StockPoint>() is StockPoint stock)
-                    hint = BuildingHint(stock);
+                    hint = BuildingHint(target, StockHint(stock), key, stock);
                 else if (target.GetComponentInParent<RegionGate>() is RegionGate gate) hint = gate.Hint;
                 else if (target.GetComponentInParent<IFieldItem>() is IFieldItem item)
                 {
@@ -285,12 +360,13 @@ namespace SlimeRancher
                 }
             }
             if (!IsPanelOpen && player.DawnDraftPrompt is { Length: > 0 } draft) hint = draft;
-            if (targetHint.text != hint)
+            if (targetHint.text != hint || textResized)
             {
                 targetHint.text = hint;
                 hintPill.gameObject.SetActive(hint.Length > 0);
                 if (hint.Length > 0)
                 {
+                    hintPill.rectTransform.anchoredPosition = new Vector2(0, Dialogue.CanTalkTo(target) ? -164f : -30f);
                     Vector2 size = targetHint.GetPreferredValues(hint, 560f, 0f);
                     hintPill.rectTransform.sizeDelta = new Vector2(Mathf.Min(size.x, 560f) + 40f, size.y + 16f);
                     targetHint.rectTransform.sizeDelta = new Vector2(Mathf.Min(size.x, 560f) + 4f, size.y + 4f);
@@ -299,12 +375,49 @@ namespace SlimeRancher
             reticle.enabled = !IsPanelOpen;
         }
 
-        static string BuildingHint(StockPoint stock)
+        static string ControlHint(string key, string action) =>
+            key.Length > 0 && action.Length > 0 ? $"[{key}] {action}" : "";
+
+        string BuildingHint(Transform target, string status, string key, StockPoint stock = null)
+        {
+            string actions = "";
+            if (key.Length > 0)
+            {
+                string action = Factory.InteractionLabel(target);
+                if (action.Length == 0) action = Menu.InteractionLabel(target);
+                actions = ControlHint(key, action);
+            }
+
+            if (player.CanUseWorldControls && gm.IsWorkMode && stock != null && stock.IsReady &&
+                gm.SelectedSlime is { IsSucked: false } selected)
+            {
+                if (stock is WorkStation station && selected.Station != station &&
+                    station.AvailableWorkerSlots > 0 && station.HasRequiredSkill(selected))
+                    actions = AppendAction(actions, $"[{player.Bindings.Display(PlayerCommand.Primary)}] 슬라임 배치");
+
+                if (selected.carrying > 0)
+                {
+                    var source = gm.TransportSource;
+                    if (source == null && stock.CanSend)
+                        actions = AppendAction(actions, $"[{player.Bindings.Display(PlayerCommand.Secondary)}] 운반 출발지 지정");
+                    else if (source != null && source != stock && source.CanSend)
+                        actions = AppendAction(actions, $"[{player.Bindings.Display(PlayerCommand.Secondary)}] 운반 도착지 지정");
+                }
+            }
+
+            return actions.Length > 0 ? status + "\n" + actions : status;
+        }
+
+        static string AppendAction(string actions, string action) =>
+            actions.Length > 0 ? actions + "  ·  " + action : action;
+
+        static string StockHint(StockPoint stock)
         {
             if (!stock.IsReady) return $"{stock.StockName} · 공사 중 · {stock.ConstructionProgress:0%}";
             return stock switch
             {
-                WorkStation station => $"{station.StockName} · {station.ProductionJob} · {station.ProductionWork}",
+                WorkStation station => $"{station.StockName} · {station.ProductionJob}\n" +
+                    $"{station.ProductionWork} · 작업자 정원 {station.Assigned}/{station.WorkerCapacity}",
                 SupplyDepot depot => $"{depot.StockName} · {(depot.HasFood ? "식량 배급" : "식량 대기")}",
                 StorageChest => $"{stock.StockName} · 물품 보관",
                 Shop => $"{stock.StockName} · 물품 거래",
@@ -363,7 +476,7 @@ namespace SlimeRancher
 
         internal static string SlimeIcon(SlimeKind kind) => "Slime" + kind;
 
-        static RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 offset, Vector2 size)
+        internal static RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 offset, Vector2 size)
         {
             var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
             rect.SetParent(parent, false);
@@ -438,6 +551,31 @@ namespace SlimeRancher
             messageUntil = Time.unscaledTime + 3f;
         }
 
+        void AnimateSave()
+        {
+            saveAnimationStarted = Time.unscaledTime;
+            saveSlime.SetAsLastSibling();
+            saveSlime.gameObject.SetActive(true);
+            TickSaveAnimation();
+        }
+
+        void TickSaveAnimation()
+        {
+            if (!saveSlime.gameObject.activeSelf) return;
+            const float duration = 1.5f;
+            float progress = (Time.unscaledTime - saveAnimationStarted) / duration;
+            if (progress >= 1f)
+            {
+                saveSlime.gameObject.SetActive(false);
+                return;
+            }
+
+            float hop = Mathf.Sin(Mathf.Repeat(progress * 3f, 1f) * Mathf.PI);
+            float floor = Mathf.Max(23f, Codex.ActiveCornerTop + 10f);
+            saveSlime.anchoredPosition = new Vector2(Mathf.Lerp(-90f, -36f, progress), floor + 15f * hop);
+            saveSlime.localScale = new Vector3(1.17f - .25f * hop, .82f + .26f * hop, 1f);
+        }
+
         void OnDestroy()
         {
             Codex?.Close();
@@ -450,6 +588,7 @@ namespace SlimeRancher
             if (gm == null) return;
             gm.MoneyChanged -= OnMoney;
             gm.MessageChanged -= OnMessage;
+            gm.ProgressSaved -= AnimateSave;
         }
     }
 }

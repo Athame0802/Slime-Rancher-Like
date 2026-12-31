@@ -16,9 +16,12 @@ namespace SlimeRancher
             get
             {
                 if (dawnEditor == null) return "";
-                if (dawnDonor == null) return "새벽 종 편성 · 제공할 일꾼 클릭";
-                if (dawnReceiver == null) return "새벽 종 편성 · 받을 슬라임 클릭";
-                return "스탯 선택 · 1 마법 · 2 불 · 3 물 · 4 채광 · 5 제작";
+                string select = Bindings.Display(PlayerCommand.Primary);
+                if (dawnDonor == null) return $"새벽 종 편성 · [{select}] 제공할 일꾼 선택";
+                if (dawnReceiver == null) return $"새벽 종 편성 · [{select}] 받을 슬라임 선택";
+                return $"스탯 선택 · {Bindings.Display(PlayerCommand.Slot1)} 마법 · {Bindings.Display(PlayerCommand.Slot2)} 불" +
+                    $" · {Bindings.Display(PlayerCommand.Slot3)} 물 · {Bindings.Display(PlayerCommand.Slot4)} 채광" +
+                    $" · {Bindings.Display(PlayerCommand.Slot5)} 제작";
             }
         }
 
@@ -33,14 +36,14 @@ namespace SlimeRancher
 
         void ReadDawnDraft()
         {
-            if (Input.GetMouseButtonDown(1))
+            if (Bindings.Pressed(PlayerCommand.Secondary))
             {
                 CloseDawnDraft();
                 return;
             }
             if (dawnReceiver == null)
             {
-                if (!Input.GetMouseButtonDown(0) || AimTarget == null ||
+                if (!Bindings.Pressed(PlayerCommand.Primary) || AimTarget == null ||
                     AimTarget.GetComponentInParent<SlimeAgent>() is not SlimeAgent chosen ||
                     !GameManager.IsInsideFactory(chosen.PickupCenter)) return;
                 if (dawnDonor == null)
@@ -52,11 +55,11 @@ namespace SlimeRancher
                     dawnReceiver = chosen;
                 return;
             }
-            WorkSkill? skill = Input.GetKeyDown(KeyCode.Alpha1) ? WorkSkill.Magic :
-                Input.GetKeyDown(KeyCode.Alpha2) ? WorkSkill.Fire :
-                Input.GetKeyDown(KeyCode.Alpha3) ? WorkSkill.Water :
-                Input.GetKeyDown(KeyCode.Alpha4) ? WorkSkill.Mining :
-                Input.GetKeyDown(KeyCode.Alpha5) ? WorkSkill.Crafting : null;
+            WorkSkill? skill = Bindings.Pressed(PlayerCommand.Slot1) ? WorkSkill.Magic :
+                Bindings.Pressed(PlayerCommand.Slot2) ? WorkSkill.Fire :
+                Bindings.Pressed(PlayerCommand.Slot3) ? WorkSkill.Water :
+                Bindings.Pressed(PlayerCommand.Slot4) ? WorkSkill.Mining :
+                Bindings.Pressed(PlayerCommand.Slot5) ? WorkSkill.Crafting : null;
             if (!skill.HasValue) return;
             if (dawnEditor.BindDawnLink(dawnDonor, dawnReceiver, skill.Value)) CloseDawnDraft();
             else
@@ -71,8 +74,8 @@ namespace SlimeRancher
             if (HasMistLantern) return false;
             HasMistLantern = true;
             GameManager.Instance?.Audio.Play(GameSound.SkillLearned, .77f);
-            Tutorials.Begin(TutorialId.MistLantern, "작은 등대", "Q",
-                "가까운 바닥을 겨누고 Q를 눌러\n돌아올 자리에 등대를 놓으세요.", 1f);
+            Tutorials.Begin(TutorialId.MistLantern, "작은 등대",
+                "가까운 바닥을 겨누고\n돌아올 자리에 등대를 놓으세요.", 1f);
             return true;
         }
 

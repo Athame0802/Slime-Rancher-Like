@@ -10,6 +10,16 @@ Material:
   m_Name: Basalt
   m_Shader: {fileID: 4800000, guid: f103a2097a18659479979bd58845ed9b, type: 3}
   m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
@@ -27,3 +37,5 @@ Material:
     - _DewStrength: 0.43
     - _TileSize: 4.5
     m_Colors: []
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

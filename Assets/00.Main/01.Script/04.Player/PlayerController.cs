@@ -34,12 +34,17 @@ namespace SlimeRancher
         internal event System.Action<SlimeKind> SlimeDiscovered;
 
         internal bool InInteractionRange => AimTarget != null && aimHit.distance <= 6f;
+        internal bool CanUseWorldControls => cursorWanted && Cursor.lockState == CursorLockMode.Locked &&
+            !IsRecovering && !EditingDawnLink && !waitForRelease;
+        internal GameplayBindings Bindings { get; private set; }
+        internal string InteractionKey => Bindings.Display(PlayerCommand.Interact);
         readonly HashSet<SlimeKind> discoveredSlimes = new();
         HudController hud;
         internal WorkshopMenu Workshop => hud.Menu;
         StockPile pulledPile;
         StockPoint pulledPoint;
         bool waitForRelease;
+        int resumeFrame = -1;
         CharacterController controller;
         Collider[] nearby = new Collider[32];
         Collider pulledCollider;
@@ -64,7 +69,7 @@ namespace SlimeRancher
         Collider stepSupport;
         Vector3 stepContactPoint;
         const float WindGlideFallSpeed = 1.65f;
-        bool blockedShot, usedAirJump, sprintExhausted, dewwindSliding;
+        bool blockedShot, usedAirJump, sprintExhausted, sprintLatched, dewwindSliding;
         IFieldItem rejected;
         int sellStreak;
         float rejectedUntil;
@@ -73,9 +78,20 @@ namespace SlimeRancher
         // player deliberately frees the cursor.
         bool cursorWanted;
 
-        void Awake() => Inventory.ItemAdded += DiscoverSlime;
+        void Awake()
+        {
+            Inventory.ItemAdded += OnItemAdded;
+            Bindings = new GameplayBindings();
+        }
 
         internal bool HasDiscoveredSlime(SlimeKind kind) => discoveredSlimes.Contains(kind);
+
+        void OnItemAdded(ItemStack item)
+        {
+            if (pulledPoint is WorkStation station && station.IsOutputPile(pulledPile))
+                GameManager.Instance?.Workshop.CollectProduct(item.id);
+            DiscoverSlime(item);
+        }
 
         void DiscoverSlime(ItemStack item)
         {
@@ -88,6 +104,7 @@ namespace SlimeRancher
             controller = GetComponent<CharacterController>();
             hud = GetComponent<HudController>();
             ViewCamera = GetComponent<PlayerRigBuilder>().ViewCamera;
+            if (GameOptions.FieldOfView > 0f) ViewCamera.fieldOfView = GameOptions.FieldOfView;
             WorldWaterSurface.RequestDepth(ViewCamera);
             CameraTransform = ViewCamera.transform;
             GameManager.Instance?.FollowPlayer(this);
@@ -112,6 +129,7 @@ namespace SlimeRancher
 
         internal void FreeCursor()
         {
+            sprintLatched = false;
             cursorWanted = false;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -119,6 +137,10 @@ namespace SlimeRancher
 
         void OnDisable()
         {
+            hud?.Training?.Close(false);
+            hud?.Party?.Close();
+            hud?.Dialogue?.Close(false);
+            hud?.Pause?.Close(resume: false);
             if (hud != null) hud.Factory?.Close();
             if (hud != null && hud.Menu != null && hud.Menu.IsOpen) hud.Menu.Close();
             if (hud != null && hud.Codex != null && hud.Codex.IsOpen) hud.Codex.Close();
@@ -131,7 +153,7 @@ namespace SlimeRancher
         void OnDestroy()
         {
             RemoveMistBeacon();
-            Inventory.ItemAdded -= DiscoverSlime;
+            Inventory.ItemAdded -= OnItemAdded;
             windGlideVfx.Dispose();
             inkTrail?.Dispose();
             screenEffects?.Dispose();
@@ -139,6 +161,7 @@ namespace SlimeRancher
 
         internal void ResumeWorldInput()
         {
+            resumeFrame = Time.frameCount;
             waitForRelease = true;
             LockCursor();
         }
@@ -150,35 +173,59 @@ namespace SlimeRancher
 
         void Update()
         {
+            if (WatchingParty) return;
+            if (GameManager.Instance?.IsRestoring == true) return;
+            if (Time.frameCount == resumeFrame) return;
+            bool escape = GameplayBindings.EscapePressed;
+            if (hud?.Party?.IsOpen == true)
+            {
+                if (escape || Bindings.Pressed(PlayerCommand.Party)) hud.Party.Close();
+                return;
+            }
+            if (hud?.Training?.IsOpen == true) { if (escape) hud.Training.Defer(); return; }
+            if (hud?.Dialogue?.IsOpen == true) { hud.Dialogue.Tick(escape); return; }
+            if (hud?.Pause?.IsOpen == true) { hud.Pause.Tick(escape); return; }
             if (IsRecovering) { TickRecovery(); return; }
             if (TryBeginWaterRecovery()) return;
-            if (hud != null && hud.Factory != null && hud.Factory.IsOpen) { hud.Factory.Tick(); return; }
+            if (hud != null && hud.Factory != null && hud.Factory.IsOpen) { hud.Factory.Tick(escape); return; }
             showingWindGlide = false;
             TickMistBeacon();
             if (hud != null && hud.Menu != null && hud.Menu.IsOpen)
             {
-                if (Input.GetKeyDown(KeyCode.Escape)) hud.Menu.Close();
+                if (escape) hud.Menu.Close();
                 return;
             }
             if (hud != null && hud.Codex != null)
             {
-                bool toggleCodex = Input.GetKeyDown(SlimeCodex.ToggleKey);
+                bool toggleCodex = Bindings.Pressed(PlayerCommand.Codex);
                 if (hud.Codex.IsOpen)
                 {
-                    if (toggleCodex || Input.GetKeyDown(KeyCode.Escape)) hud.Codex.Close();
+                    if (toggleCodex || escape) hud.Codex.Close();
                     return;
                 }
-                if (toggleCodex)
+                if (!escape && !EditingDawnLink && Bindings.Pressed(PlayerCommand.Party) && hud.Party.Open())
+                {
+                    StopSuction();
+                    return;
+                }
+                if (toggleCodex && !escape)
                 {
                     StopSuction();
                     hud.Codex.Open();
                     return;
                 }
             }
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (escape)
             {
                 if (EditingDawnLink) { CloseDawnDraft(); return; }
-                FreeCursor();
+                StopSuction();
+                ResetGroundAudio();
+                windGlideVfx.Reset();
+                hud?.Pause?.Open();
+                return;
+            }
+            if (hud != null && !EditingDawnLink && hud.Training.TryPrompt(GameManager.Instance, hud.Dialogue))
+            {
                 StopSuction();
                 return;
             }
@@ -192,18 +239,16 @@ namespace SlimeRancher
                 StopSuction();
                 return;
             }
-            transform.Rotate(0f, Input.GetAxis("Mouse X") * mouseSensitivity, 0f);
-            pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * mouseSensitivity, -85f, 85f);
-            CameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            ApplyLook(new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")));
             Move();
             if (IsRecovering) return;
             var gm = GameManager.Instance;
             if (gm == null) return;
             gm.UpdatePlayerZone(transform.position);
             if (!EditingDawnLink) SelectSlot();
-            if (Input.GetKeyDown(KeyCode.G)) GameManager.TryToggleWorkMode();
+            if (Bindings.Pressed(PlayerCommand.WorkMode)) GameManager.TryToggleWorkMode();
             if (!gm.IsWorkMode) CloseDawnDraft();
-            if (gm.IsWorkMode && !EditingDawnLink && Input.GetKeyDown(KeyCode.B) && hud != null)
+            if (gm.IsWorkMode && !EditingDawnLink && Bindings.Pressed(PlayerCommand.Expand) && hud != null)
             {
                 StopSuction();
                 hud.Factory.Expand();
@@ -214,11 +259,15 @@ namespace SlimeRancher
                 aimRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? aimHit.collider.transform : null;
             if (waitForRelease)
             {
-                if (Input.GetMouseButton(0) || Input.GetMouseButton(1)) return;
+                if (Bindings.Held(PlayerCommand.Primary) || Bindings.Held(PlayerCommand.Secondary) ||
+                    Bindings.Held(PlayerCommand.Interact)) return;
                 waitForRelease = false;
             }
-            if (!EditingDawnLink && InInteractionRange && Input.GetKeyDown(KeyCode.E) &&
-                (TryMeadowInteraction() || hud != null && (hud.Factory.Open(AimTarget) || hud.Menu.Open(AimTarget))))
+            if (!EditingDawnLink && InInteractionRange && Bindings.Pressed(PlayerCommand.Interact) &&
+                (AimTarget.GetComponentInParent<PartyKeepsake>() is PartyKeepsake gift && gift.Open(this) ||
+                    TryMeadowInteraction() || hud != null && (hud.Dialogue.Open(AimTarget) ||
+                    AimTarget.GetComponentInParent<PartyStation>() is PartyStation station && hud.Party.OpenAt(station) ||
+                    hud.Factory.Open(AimTarget) || hud.Menu.Open(AimTarget))))
             {
                 StopSuction();
                 return;
@@ -228,8 +277,8 @@ namespace SlimeRancher
             {
                 StopSuction();
                 if (EditingDawnLink) { ReadDawnDraft(); return; }
-                if (Input.GetMouseButtonDown(0)) GiveOrder();
-                if (Input.GetMouseButtonDown(1))
+                if (Bindings.Pressed(PlayerCommand.Primary)) GiveOrder();
+                if (Bindings.Pressed(PlayerCommand.Secondary))
                 {
                     var point = AimTarget != null ? AimTarget.GetComponentInParent<StockPoint>() : null;
                     if (point != null) GameManager.SetTransportPoint(point);
@@ -237,14 +286,17 @@ namespace SlimeRancher
                 }
                 return;
             }
-            if (AimTarget != null && Input.GetKeyDown(KeyCode.Q)) TryPlaceMistBeacon(aimHit, Time.time);
+            if (AimTarget != null && Bindings.Pressed(PlayerCommand.Beacon)) TryPlaceMistBeacon(aimHit, Time.time);
             UpdateEjection();
-            if (Input.GetMouseButton(1)) Suction();
+            if (Bindings.Held(PlayerCommand.Secondary)) Suction();
             else StopSuction();
         }
 
+        internal bool WatchingParty { get; set; }
+
         void LateUpdate()
         {
+            if (WatchingParty) return;
             if (screenEffects != null)
             {
                 Quaternion shake = screenEffects.TickImpact(Time.unscaledDeltaTime);
@@ -257,9 +309,25 @@ namespace SlimeRancher
 
         void Move()
         {
-            bool sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            Vector3 input = transform.forward * Input.GetAxisRaw("Vertical") + transform.right * Input.GetAxisRaw("Horizontal");
-            Move(input, sprint, Input.GetKeyDown(KeyCode.Space), Input.GetKey(KeyCode.Space), Time.deltaTime, Time.time);
+            Vector2 direction = Bindings.MoveDirection();
+            Vector3 input = transform.forward * direction.y + transform.right * direction.x;
+            Move(input, ReadSprint(), Bindings.Pressed(PlayerCommand.Jump),
+                Bindings.Held(PlayerCommand.Jump), Time.deltaTime, Time.time);
+        }
+
+        void ApplyLook(Vector2 delta)
+        {
+            float sensitivity = mouseSensitivity * GameOptions.Sensitivity;
+            transform.Rotate(0f, delta.x * sensitivity, 0f);
+            pitch = Mathf.Clamp(pitch + delta.y * sensitivity * (GameOptions.InvertY ? 1f : -1f), -85f, 85f);
+            CameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        }
+
+        bool ReadSprint()
+        {
+            if (!GameOptions.ToggleSprint) return Bindings.Held(PlayerCommand.Sprint);
+            if (Bindings.Pressed(PlayerCommand.Sprint)) sprintLatched = !sprintLatched;
+            return sprintLatched;
         }
 
         void Move(Vector3 input, bool sprint, bool jump, bool holdJump, float deltaTime, float now)
@@ -271,7 +339,11 @@ namespace SlimeRancher
                 HasDiscoveredSlime(SlimeKind.CompassFlower);
             float sprintCost = guided ? 12.5f : 25f;
             Stamina = Mathf.Clamp(Stamina + (sprint ? -sprintCost : 19f) * deltaTime, 0f, MaxStamina);
-            if (Stamina <= 0f) sprintExhausted = true;
+            if (Stamina <= 0f)
+            {
+                sprintExhausted = true;
+                sprintLatched = false;
+            }
             Vector3 movement = Vector3.ClampMagnitude(input, 1f) * (sprint ? runSpeed : walkSpeed);
             bool grounded = controller.isGrounded;
             Vector3 feet = FeetPosition;
@@ -418,8 +490,7 @@ namespace SlimeRancher
         {
             if (!HasDoubleJump) GameManager.Instance?.Audio.Play(GameSound.SkillLearned, .77f);
             HasDoubleJump = true;
-            Tutorials.Begin(TutorialId.DoubleJump, "더블 점프", "SPACE → SPACE",
-                "공중에서 SPACE를 다시 눌러 점프하세요.", 1f);
+            Tutorials.Begin(TutorialId.DoubleJump, "더블 점프", "공중에서 점프 키를 다시 누르세요.", 1f);
         }
 
         internal bool MeetAirPouch()
@@ -427,8 +498,19 @@ namespace SlimeRancher
             if (HasWindGlide) return false;
             HasWindGlide = true;
             GameManager.Instance?.Audio.Play(GameSound.SkillLearned, .77f);
-            Tutorials.Begin(TutorialId.WindGlide, "바람 타기", "SPACE",
+            Tutorials.Begin(TutorialId.WindGlide, "바람 타기",
                 "공중에서 길게 누르면\n천천히 내려와요.", 2f);
+            return true;
+        }
+
+        internal bool CanInvite(ZoneType zone) => GameManager.Instance.Workshop.CanInvite(zone, this);
+
+        internal bool GiveInvitation(ZoneType zone)
+        {
+            var gm = GameManager.Instance;
+            if (!gm.Workshop.TryInvite(zone, this)) return false;
+            gm.Audio.Play(GameSound.SkillLearned, .77f);
+            GameManager.ShowMessage($"{GameManager.ZoneName(zone)} · 초대장 전달 완료  ({WorkshopProgress.InvitationCount - gm.Workshop.RemainingInvitations}/{WorkshopProgress.InvitationCount})");
             return true;
         }
 
@@ -441,9 +523,10 @@ namespace SlimeRancher
                     DiscoverSlime(new ItemStack(ItemId.Slime, 1) { slimeKind = guide.Kind });
                     guide.FlashSkill();
                 }
+                else if (GiveInvitation(ZoneType.Echolime)) guide.FlashSkill();
                 return true;
             }
-            if ((Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) &&
+            if (Bindings.Held(PlayerCommand.Sprint) &&
                 AimTarget.GetComponentInParent<FoodItem>() is FoodItem animal && animal.Capture(this)) return true;
             if (AimTarget.GetComponentInParent<MoonmistLandmark>() is MoonmistLandmark landmark)
             {
@@ -545,7 +628,7 @@ namespace SlimeRancher
             float wheel = Input.mouseScrollDelta.y;
             if (wheel != 0f) Inventory.SelectDelta(wheel > 0f ? -1 : 1);
             for (int i = 0; i < Inventory.Count; i++)
-                if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
+                if (Bindings.Pressed(PlayerCommand.Slot1 + i))
                     Inventory.Select(i);
         }
 
@@ -556,7 +639,7 @@ namespace SlimeRancher
                 var slime = AimTarget.GetComponentInParent<SlimeAgent>();
                 if (slime != null)
                 {
-                    if (slime.Kind == SlimeKind.DawnBell && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))
+                    if (slime.Kind == SlimeKind.DawnBell && Bindings.Held(PlayerCommand.Sprint))
                         BeginDawnDraft(slime);
                     else GameManager.SelectSlime(slime);
                     return;
@@ -564,7 +647,7 @@ namespace SlimeRancher
                 var station = AimTarget.GetComponentInParent<WorkStation>();
                 if (station != null)
                 {
-                    bool secondary = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                    bool secondary = Bindings.Held(PlayerCommand.Sprint);
                     if (secondary) GameManager.SetWindEchoTarget(station);
                     else GameManager.AssignSelected(station);
                     return;
@@ -636,11 +719,18 @@ namespace SlimeRancher
             }
 
             if (!suctionTarget.PullTowards(hand, suctionSpeed)) return;
+            FinishSuction();
+        }
+
+        void FinishSuction()
+        {
             Component collected = (Component)suctionTarget;
             var itemStack = suctionTarget.GetItem();
             if (Inventory.Add(itemStack))
             {
                 bool slime = itemStack.id == ItemId.Slime;
+                if (slime) GameManager.Instance?.Workshop.Complete(FactoryLesson.CaptureSlime);
+                if (itemStack.id == ItemId.Carrot) GameManager.Instance?.Workshop.Complete(FactoryLesson.CollectCarrot);
                 GameManager.Instance?.Audio.Play(slime ? GameSound.SlimeCapture : GameSound.ItemPickup,
                     slime ? .84f : .52f);
                 collected.gameObject.SetActive(false);
@@ -706,8 +796,8 @@ namespace SlimeRancher
 
         void UpdateEjection()
         {
-            if (!Input.GetMouseButton(0)) { blockedShot = false; sellStreak = 0; return; }
-            if (!Input.GetMouseButtonDown(0) && Time.time < nextShotAt) return;
+            if (!Bindings.Held(PlayerCommand.Primary)) { blockedShot = false; sellStreak = 0; return; }
+            if (!Bindings.Pressed(PlayerCommand.Primary) && Time.time < nextShotAt) return;
             // Holding the button into the sales chute speeds selling up: each throw comes a little sooner.
             var intake = AimTarget != null ? AimTarget.GetComponentInParent<ShopIntake>() : null;
             bool selling = intake != null && intake.IsAimingIntoOpening(AimTarget) && Shop.CanSell(Inventory.SelectedItem);
@@ -812,8 +902,14 @@ namespace SlimeRancher
                 else if (station != null && station.TryGetIntakeTarget(item, out var target))
                     velocity = AimThrow(pickupCenter, target, launchSpeed);
                 else if (recipient != null) velocity = AimThrow(pickupCenter, recipient.PickupCenter, launchSpeed);
-                if (food != null) food.Launch(velocity);
-                else FieldPickup.Drop(item, position, velocity);
+                if (food != null)
+                {
+                    food.LaunchedByPlayer = true;
+                    food.Launch(velocity);
+                    if (item.id == ItemId.Carrot && (station != null || saleIntake != null || depot != null))
+                        hud?.Training?.CarrotLaunched(aimHit.distance / launchSpeed + .1f);
+                }
+                else FieldPickup.DropSaleBundle(item, position, velocity).LaunchedByPlayer = true;
             }
         }
 

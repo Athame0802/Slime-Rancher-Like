@@ -73,6 +73,21 @@ namespace SlimeRancher
         internal bool CanUseLever(float now) => alignment[0] == 1 && alignment[1] == 1 && IsUpperMark(now)
             && !summoning && legendary == null && now >= nextLegend;
         internal bool CanBond => shells == 3 && !inkLearned;
+        internal bool SavedBridgeOpen => unfold;
+
+        internal void RestoreAccess(bool bridgeOpen, bool learnedInk)
+        {
+            inkLearned |= learnedInk;
+            if (inkLearned)
+            {
+                shells = shellTrail.Length;
+                inkEncounter.gameObject.SetActive(true);
+            }
+            if (!bridgeOpen) return;
+            unfold = true;
+            opening = 1f;
+            SetBridgePose();
+        }
 
         internal void TurnValve(int index, float now)
         {
@@ -92,9 +107,13 @@ namespace SlimeRancher
 
         internal void Bond(PlayerController player)
         {
-            if (!CanBond || player == null) return;
-            inkLearned = true;
-            player.EnableInkTrail();
+            if (player == null) return;
+            if (CanBond)
+            {
+                inkLearned = true;
+                player.EnableInkTrail();
+            }
+            else if (!inkLearned || !player.GiveInvitation(ZoneType.Beach)) return;
             SlimeSkillFlash.Emit(inkEncounter.GetComponentInChildren<SlimePrototypeBody>(), inkEncounter, ref inkFlash);
         }
 

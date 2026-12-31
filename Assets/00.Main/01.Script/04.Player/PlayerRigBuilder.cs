@@ -6,12 +6,20 @@ namespace SlimeRancher
 {
     public sealed class PlayerRigBuilder : MonoBehaviour
     {
+        internal const float DefaultFieldOfView = 66f;
         [Range(0.08f, 0.3f)] public float shoulderSlimeScale = 0.15f;
         public Vector3 shoulderLocalPos = new Vector3(0.36f, -0.32f, 0.66f);
         public Camera ViewCamera { get; private set; }
 
         GameManager game;
         GameObject foreman;
+        SphereCollider talkTarget;
+        Vector3 post;
+        Quaternion postRotation;
+        bool hasPost;
+        internal Transform PostedForeman => talkTarget != null && talkTarget.enabled ? foreman.transform : null;
+        internal bool CanTalkTo(Transform target) =>
+            talkTarget != null && talkTarget.enabled && target == foreman.transform;
         SlimeRig rig;
         SlimePrototypeBody body;
         AudioSource voice;
@@ -36,9 +44,11 @@ namespace SlimeRancher
             var prefab = Resources.Load<GameObject>("Slimes/ForemanSlime");
             if (prefab == null) return;
             foreman = Instantiate(prefab, ViewCamera.transform, false);
-            foreman.transform.localPosition = shoulderLocalPos;
-            foreman.transform.localRotation = Quaternion.Euler(0f, 208f, 0f);
-            foreman.transform.localScale = Vector3.one * shoulderSlimeScale;
+            hasPost = game.TryGetFactoryEntrance(out post, out postRotation);
+            post += postRotation * new Vector3(-2.25f, .08f, 2.5f);
+            talkTarget = foreman.AddComponent<SphereCollider>();
+            talkTarget.center = Vector3.up * .54f;
+            talkTarget.radius = .59f;
             rig = foreman.GetComponent<SlimeRig>();
             body = foreman.GetComponentInChildren<SlimePrototypeBody>();
             body.viewCamera = ViewCamera;
@@ -46,6 +56,7 @@ namespace SlimeRancher
             voice.playOnAwake = false;
             voice.spatialBlend = 0f;
             voice.volume = 0.25f;
+            foreman.AddComponent<EffectVolume>();
             call = CreateCall();
             SetVisible(game.IsWorkMode);
             game.WorkModeChanged += SetVisible;
@@ -60,6 +71,7 @@ namespace SlimeRancher
                 game.OrderAccepted -= ReactToOrder;
             }
             if (call != null) Destroy(call);
+            if (foreman != null) Destroy(foreman);
         }
 
         Camera BuildCamera()
@@ -70,23 +82,29 @@ namespace SlimeRancher
             go.tag = "MainCamera";
             var camera = go.AddComponent<Camera>();
             camera.nearClipPlane = 0.045f;
-            camera.fieldOfView = 66f;
+            camera.fieldOfView = DefaultFieldOfView;
             go.AddComponent<AudioListener>();
             return camera;
         }
 
         void SetVisible(bool on)
         {
-            foreman.SetActive(on);
+            talkTarget.enabled = !on && hasPost;
+            foreman.SetActive(on || hasPost);
+            var model = foreman.transform;
+            model.SetParent(on ? ViewCamera.transform : null, false);
+            model.localPosition = on ? shoulderLocalPos : post;
+            model.localRotation = on ? Quaternion.Euler(0f, 208f, 0f) : postRotation;
+            model.localScale = Vector3.one * (on ? shoulderSlimeScale : 1.2f);
             reactionEnd = 0f;
-            if (!on) return;
+            if (!foreman.activeInHierarchy) return;
             rig.Play(SlimeMotion.Idle, true);
             body.SetExpression(SlimeExpression.Happy);
         }
 
         void ReactToOrder()
         {
-            if (!foreman.activeInHierarchy) return;
+            if (!game.IsWorkMode || !foreman.activeInHierarchy) return;
             reactionEnd = Time.time + 0.8f;
             rig.Play(SlimeMotion.Order, true);
             body.Blink();
@@ -96,6 +114,13 @@ namespace SlimeRancher
 
         void Update()
         {
+            if (talkTarget != null && talkTarget.enabled)
+            {
+                var direction = Vector3.ProjectOnPlane(transform.position - post, Vector3.up);
+                var facing = direction.sqrMagnitude is > .01f and < 49f
+                    ? Quaternion.LookRotation(direction) : postRotation;
+                foreman.transform.rotation = Quaternion.RotateTowards(foreman.transform.rotation, facing, 240f * Time.deltaTime);
+            }
             if (reactionEnd <= 0f || Time.time < reactionEnd) return;
             reactionEnd = 0f;
             body.SetExpression(SlimeExpression.Happy);

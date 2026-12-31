@@ -107,17 +107,27 @@ namespace SlimeRancher
             overlay.transform.SetAsLastSibling();
         }
 
+        Plot FindInteractionPlot(Transform target)
+        {
+            if (Plan == null || target == null) return null;
+            var p = Plan.plots.Find(p => p.owned && p.occupant != null && target.IsChildOf(p.occupant));
+            if (p == null || p.Empty != null || p.Stock is { IsReady: false }) return null;
+            return GameManager.Instance.IsWorkMode || p.Table != null ? p : null;
+        }
+
+        internal string InteractionLabel(Transform target)
+        {
+            if (FindInteractionPlot(target) == null) return "";
+            return GameManager.Instance.IsWorkMode ? "건물 관리" : "작업 관리";
+        }
+
         internal bool Open(Transform target)
         {
-            if (Plan == null || target == null) return false;
-            var p = Plan.plots.Find(p => p.owned && p.occupant != null && target.IsChildOf(p.occupant));
-            if (p == null || p.Empty != null) return false;
-            if (p.Stock != null && !p.Stock.IsReady) return false;
-            // Normal interaction goes straight to the workshop, shop or desk.
-            if (!GameManager.Instance.IsWorkMode && p.Table == null) return false;
-            source = p;
+            var plot = FindInteractionPlot(target);
+            if (plot == null) return false;
+            source = plot;
             Begin();
-            if (p.Table != null && !GameManager.Instance.IsWorkMode) OpenDesk();
+            if (plot.Table != null && !GameManager.Instance.IsWorkMode) OpenDesk();
             else Actions();
             return true;
         }
@@ -308,10 +318,10 @@ namespace SlimeRancher
             r.sharedMaterials = materials;
         }
 
-        internal void Tick()
+        internal void Tick(bool escape)
         {
             if (!IsOpen) return;
-            if (Input.GetKeyDown(KeyCode.Escape) || (Overhead && (Input.GetKeyDown(KeyCode.B) || Input.GetMouseButtonDown(1))))
+            if (escape || (Overhead && (player.Bindings.Pressed(PlayerCommand.Expand) || Input.GetMouseButtonDown(1))))
             {
                 if (mode == ScreenMode.Confirm) Actions();
                 else if (mode == ScreenMode.Desk && routing) CancelRoute();

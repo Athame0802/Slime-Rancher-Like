@@ -61,8 +61,9 @@ namespace SlimeRancher
             damage.enabled = flash > .002f;
             damage.color = new Color(Red.r, Red.g, Red.b, flash);
             float time = Time.unscaledTime * 23f;
-            var rotation = Quaternion.Euler(Mathf.Sin(time * 1.7f) * shake * .55f,
-                Mathf.Sin(time * 1.21f + 1.3f) * shake * .45f, Mathf.Sin(time * 1.48f) * shake);
+            float strength = shake * GameOptions.ShakeStrength;
+            var rotation = Quaternion.Euler(Mathf.Sin(time * 1.7f) * strength * .55f,
+                Mathf.Sin(time * 1.21f + 1.3f) * strength * .45f, Mathf.Sin(time * 1.48f) * strength);
             flash = Mathf.MoveTowards(flash, 0f, deltaTime * 1.9f);
             shake = Mathf.MoveTowards(shake, 0f, deltaTime * 6.6f);
             return rotation;

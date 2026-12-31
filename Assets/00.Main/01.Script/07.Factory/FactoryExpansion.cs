@@ -61,6 +61,7 @@ namespace SlimeRancher
                     center.y = plan.Yard.min.y + .068f;
                     plan.plots.Add(new Plot { center = center, side = side, row = row, column = column });
                 }
+            PartyYard.Install(plan);
             // Keep the original fifteen plot numbers stable.
             plan.plots.Sort((a,b) => (a.column > 1) != (b.column > 1) ? a.column.CompareTo(b.column) : Mathf.Abs(a.center.z - b.center.z) < 3f
                 ? a.center.x.CompareTo(b.center.x) : b.center.z.CompareTo(a.center.z));
@@ -84,15 +85,56 @@ namespace SlimeRancher
                 !GameManager.TrySpend(Price)) return false;
             for (int i = 0; i < Copper; i++) bag.Take(ItemId.CopperIngot);
             for (int i = 0; i < Iron; i++) bag.Take(ItemId.IronIngot);
+            UnlockPlot(plot);
+            RebuildWalls();
+            SlimeNavigation.LayoutChanged();
+            return true;
+        }
+
+        void UnlockPlot(Plot plot)
+        {
             Purchased++;
             plot.owned = true;
             FieldVisuals.Ground(transform.parent, "Expansion paving",
                 transform.parent.InverseTransformPoint(plot.center - Vector3.up * .05f),
                 new Vector3(Width, .1f, Yard.size.z / 3f), "Paving");
             CreateSite(plot);
-            RebuildWalls();
+        }
+
+        internal static int BuildingType(Plot plot) => plot.Stock switch
+        {
+            WorkStation { Kind: StationKind.Ranch } => (int)BuildKind.Ranch,
+            WorkStation { Kind: StationKind.Crafting } => (int)BuildKind.Crafting,
+            WorkStation { Kind: StationKind.FishTank } => (int)BuildKind.FishTank,
+            WorkStation station => (int)station.Kind,
+            SupplyDepot => (int)BuildKind.Supply,
+            StorageChest => (int)BuildKind.Storage,
+            Shop => (int)BuildKind.Shop,
+            _ => plot.Table != null ? (int)BuildKind.Management : -1
+        };
+
+        internal void RestoreLayout(PlotSave[] saved)
+        {
+            if (saved.Length != plots.Count)
+                throw new System.InvalidOperationException("The saved factory layout does not match the scene.");
+            for (int i = 0; i < plots.Count; i++)
+            {
+                var plot = plots[i];
+                var state = saved[i];
+                if (!state.owned) continue;
+                if (!plot.owned) UnlockPlot(plot);
+                if (state.building == BuildingType(plot)) continue;
+                if (plot.occupant != null && plot.Empty == null)
+                {
+                    plot.occupant.gameObject.SetActive(false);
+                    Destroy(plot.occupant.gameObject);
+                    CreateSite(plot);
+                }
+                if (state.building >= 0) plot.Empty.RestoreBuilding((BuildKind)state.building);
+            }
+            if (Purchased > 0) RebuildWalls();
+            Physics.SyncTransforms();
             SlimeNavigation.LayoutChanged();
-            return true;
         }
 
         void CreateSite(Plot plot)

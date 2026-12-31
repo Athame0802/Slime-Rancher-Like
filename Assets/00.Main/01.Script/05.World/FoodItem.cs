@@ -15,6 +15,8 @@ namespace SlimeRancher
         const float CarrotExtractionSeconds = 0.12f;
         internal enum Attachment { Soil, Branch, Stump }
         bool pulling, reserved, tugging, growing, uprootedByPlayer;
+        bool looseFromInventory;
+        internal bool IncludeInSave => looseFromInventory && !reserved && !IsAtSource;
         byte impactContacts;
         Attachment attachment;
         Vector3 growthAnchor, growthPivot;
@@ -250,6 +252,7 @@ namespace SlimeRancher
         }
 
         public bool IsLaunched { get; private set; }
+        internal bool LaunchedByPlayer { get; set; }
         public ItemStack GetItem() => new ItemStack(id, 1) { playerHarvested = uprootedByPlayer };
         internal bool IsAvailableTo(SlimeAgent slime) => CanCollect && !IsPlanted && !uprootedByPlayer &&
             !pulling && extractionEndsAt == 0f && Time.time >= popEndsAt &&
@@ -453,6 +456,7 @@ namespace SlimeRancher
         {
             var food = Create(position, stack.id);
             food.uprootedByPlayer = stack.playerHarvested;
+            food.looseFromInventory = true;
             return food;
         }
 

@@ -142,5 +142,27 @@ namespace SlimeRancher
             foreach (var slot in slots) slot.Clear();
             Changed?.Invoke();
         }
+
+        internal InventorySlotSave[] CaptureSave()
+        {
+            var saved = new InventorySlotSave[Count];
+            for (int i = 0; i < saved.Length; i++)
+                saved[i] = new InventorySlotSave { items = slots[i].ToArray() };
+            return saved;
+        }
+
+        internal void RestoreSave(InventorySlotSave[] saved, int activeSlot)
+        {
+            slots.Clear();
+            foreach (var slot in saved)
+            {
+                var items = new Stack<ItemStack>(slot.items.Length);
+                // Stack.ToArray stores the top first. Push from the bottom to preserve individual slime payloads.
+                for (int i = slot.items.Length - 1; i >= 0; i--) items.Push(slot.items[i]);
+                slots.Add(items);
+            }
+            Selected = activeSlot;
+            Changed?.Invoke();
+        }
     }
 }

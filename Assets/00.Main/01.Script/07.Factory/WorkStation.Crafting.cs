@@ -31,11 +31,12 @@ namespace SlimeRancher
 
         void SetAsideUnusedMaterials()
         {
-            retrySetAsideAt = SetAsideMaterials(item => !Accepts(item.id), TrySetAside)
+            retrySetAsideAt = SetAsideMaterials(item => !Accepts(item.id),
+                (item, index) => (kind == StationKind.Farm && TryReturn(item)) || TrySetAside(item, index))
                 ? float.PositiveInfinity : Time.time + .7f;
         }
 
-        void UpdateCraftingMaterials()
+        void RetrySetAsideMaterials()
         {
             if (Time.time >= retrySetAsideAt) SetAsideUnusedMaterials();
         }
@@ -88,8 +89,13 @@ namespace SlimeRancher
         internal bool TryGetIntakeTarget(ItemStack item, out Vector3 target)
         {
             target = default;
-            if (kind is not (StationKind.Crafting or StationKind.Ranch) || !CanStore(item)) return false;
-            target = kind == StationKind.Crafting ? crafting.Intake.position : RanchThrowTarget;
+            if (kind is not (StationKind.Crafting or StationKind.Ranch or StationKind.FishTank) || !CanStore(item)) return false;
+            target = kind switch
+            {
+                StationKind.Crafting => crafting.Intake.position,
+                StationKind.FishTank => transform.TransformPoint(new Vector3(0f, 1.5f, 0f)),
+                _ => RanchThrowTarget
+            };
             return true;
         }
 

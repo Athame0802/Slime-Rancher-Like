@@ -116,6 +116,7 @@ namespace SlimeRancher
             Box(card,"Building",Mid,new(-162,35),new(60,60),inspected.Icon);
             var workers = new List<SlimeAgent>();
             var notes = new List<string>();
+            string key = player.InteractionKey;
             if (stock != null && !stock.IsReady)
             {
                 Text(card,"공사 중",32,46,280,19,true);
@@ -138,7 +139,7 @@ namespace SlimeRancher
                 else if (w.Kind == StationKind.Ranch) notes.Add(w.RanchStockSummary);
                 w.AddOutingReport(notes);
                 notes.AddRange(r.effects);
-                notes.Add(w.Kind == StationKind.Quarry ? "일반 모드 · E 광종 선택" : "일반 모드 · E 작업장 설정");
+                if (key.Length > 0) notes.Add($"일반 모드 · [{key}] {player.Workshop.InteractionLabel(w.transform)}");
             }
             else
             {
@@ -147,7 +148,7 @@ namespace SlimeRancher
                 if (stock == null)
                 {
                     Text(card,$"관리 중인 슬라임 {roster.Count}마리",0,-37,370,17,true);
-                    notes.Add("일반 모드 · 관리 테이블을 조준하고 E 작업 관리");
+                    if (key.Length > 0) notes.Add($"일반 모드 · 관리 테이블을 조준하고 [{key}] 작업 관리");
                 }
                 else if (stock is Shop)
                 {
@@ -156,7 +157,7 @@ namespace SlimeRancher
                         Text(card,$"{ItemCatalog.DisplayName(item)} · 개당 {ItemCatalog.SalePrice(item.id)}코인",0,-37,370,17,true);
                     else if (item.id == ItemId.Slime)
                         notes.Add("슬라임을 놓아줄 바닥을 조준하세요.");
-                    notes.Add("일반 모드 · E 상점 열기");
+                    if (key.Length > 0) notes.Add($"일반 모드 · [{key}] 상점 열기");
                 }
                 else
                     Text(card,$"보관 {stock.Count}/{stock.Capacity}    입고 예약 {stock.ReservedIncoming}개",0,-37,370,17,true);
@@ -166,7 +167,7 @@ namespace SlimeRancher
                     notes.Add(food.Length > 0 ? "배급 가능 · " + food : "배급할 식량이 없습니다.");
                 }
             }
-            if (stock == null || stock.IsReady) notes.Add("작업 모드 · E 건물 관리");
+            if (key.Length > 0 && (stock == null || stock.IsReady)) notes.Add($"작업 모드 · [{key}] 건물 관리");
             int incoming=0,outgoing=0;
             foreach (var s in roster)
             {

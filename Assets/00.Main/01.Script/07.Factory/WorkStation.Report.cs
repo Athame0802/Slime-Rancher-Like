@@ -84,7 +84,12 @@ namespace SlimeRancher
             if (assignedPower > RateLimit) r.share = RateLimit/assignedPower;
             if (power+extra > RateLimit) Effect($"초당 작업량 상한 {RateLimit:0.##} 적용");
             r.speed = HasRecipe ? Mathf.Clamp(power+extra,0,RateLimit) : 0;
-            r.state = !HasIngredients ? kind == StationKind.Ranch && ranchResidents == 0 ? "동물 대기" : "재료 대기" :
+            r.state = !HasIngredients ? (kind switch
+            {
+                StationKind.Ranch when ranchResidents == 0 => "동물 대기",
+                StationKind.FishTank => "생선 대기",
+                _ => "재료 대기"
+            }) :
                 !HasRecipe ? "수령함 가득 참" : r.speed > 0 ? "가동 중" : Assigned == 0 ? "미배정" : "작업 대기";
             // Live throughput belongs to the building. The factory budget uses the configured
             // recipe and permanent staffing, not transient shelf, meal or movement state.

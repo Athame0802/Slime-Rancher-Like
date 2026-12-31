@@ -9,6 +9,7 @@ namespace SlimeRancher
         [SerializeField, Min(1f)] float regrowSeconds = 120f;
         [SerializeField] Transform substrate;
         [SerializeField] FieldFoodPoint sharedPond;
+        [SerializeField, Range(0f, .9f)] float swimLaneScale;
 
         static Material pondMaterial;
         FoodItem pickup;
@@ -71,7 +72,8 @@ namespace SlimeRancher
                     if (water == null) return;
                     Bounds bounds = water.bounds;
                     Vector3 center = bounds.center - Vector3.up * (sharedPond == null ? .30f : .28f);
-                    float lane = sharedPond == null ? .54f : .30f;
+                    float lane = swimLaneScale;
+                    if (lane <= 0f) lane = sharedPond == null ? .54f : .30f;
                     CreatePickup(center);
                     pickup.SwimAt(center, new Vector2(bounds.extents.x, bounds.extents.z) * lane,
                         initial ? phase * (2f * Mathf.PI) : 0f);

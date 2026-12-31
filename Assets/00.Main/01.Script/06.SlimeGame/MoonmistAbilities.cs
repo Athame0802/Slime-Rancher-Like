@@ -27,7 +27,7 @@ namespace SlimeRancher
             SlimeKind.PaperParcel => "같은 노선의 동료가 8초 안에 상차한 품목을 최대 두 개 싣는다. 짝 포장은 연쇄되지 않는다.",
             SlimeKind.BuoyPack => "도착 더미를 흡입할 때 같은 물품을 최대 네 개 담는다.",
             SlimeKind.TransferPod => "중간 보관함에 함께 도착한 다른 운반 슬라임에게 목적지가 받을 수 있는 짐을 직접 넘긴다.",
-            SlimeKind.DawnBell => "지시 모드에서 Shift+클릭해 제공자, 받는 슬라임, 스탯을 차례로 고른다. 받는 쪽의 생산 스탯을 최대 3까지 보완한다.",
+            SlimeKind.DawnBell => "지시 모드에서 편성을 열어 제공자, 받는 슬라임, 스탯을 차례로 고른다. 받는 쪽의 생산 스탯을 최대 3까지 보완한다.",
             SlimeKind.MistLantern => "교감 후 Q로 지면에 45초 동안 귀환 표식을 놓는다. 12초 후 다시 놓을 수 있다.",
             _ => ""
         };

@@ -11,6 +11,7 @@ namespace SlimeRancher
         readonly MoonmistLandmark[] lamps = new MoonmistLandmark[6];
         int entryProgress, islandSignals;
         bool opened, transferAppeared;
+        SlimeAgent lanternGuide;
 
         void Start()
         {
@@ -52,6 +53,27 @@ namespace SlimeRancher
 
         PlayerController approachPlayer;
 
+        internal bool SavedBridgeOpen => bridge != null && bridge.gameObject.activeSelf;
+
+        internal void RestoreBridge()
+        {
+            if (bridge != null) bridge.gameObject.SetActive(true);
+        }
+
+        internal void RestoreGuide()
+        {
+            if (lanternGuide != null || model == null) return;
+            entryProgress = 2;
+            var anchor = Marker("Anchor_Entrance");
+            Vector3 inward = (Marker("Anchor_Interior").position - anchor.position).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, inward);
+            Vector3 rest = anchor.position + inward * 5.0f - side * 4.38f;
+            lanternGuide = SpawnEncounter(SlimeKind.MistLantern, rest);
+            lanternGuide.moveSpeed = 0f;
+            lanternGuide.wanderRadius = 0f;
+            lanternGuide.gameObject.AddComponent<MoonmistLandmark>().Configure(this, 6);
+        }
+
         internal bool CanUse(int index)
         {
             if (!GameManager.HasPass(ZoneType.Wetland)) return false;
@@ -74,13 +96,8 @@ namespace SlimeRancher
                 lamps[index].Accent(new Color(.46f,1f,.74f));
                 if (entryProgress == 2)
                 {
-                    var anchor = Marker("Anchor_Entrance");
-                    Vector3 inward = (Marker("Anchor_Interior").position - anchor.position).normalized;
-                    Vector3 side = Vector3.Cross(Vector3.up, inward);
-                    Vector3 rest = anchor.position + inward * 5.0f - side * 4.38f;
-                    var slime = SpawnEncounter(SlimeKind.MistLantern, rest);
-                    slime.gameObject.AddComponent<MoonmistLandmark>().Configure(this, 6);
-                    slime.FlashSkill();
+                    RestoreGuide();
+                    lanternGuide.FlashSkill();
                 }
                 return;
             }

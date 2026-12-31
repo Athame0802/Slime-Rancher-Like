@@ -14,6 +14,7 @@ namespace SlimeRancher
         public Vector3 PickupCenter => transform.position;
         public bool CanCollect => isActiveAndEnabled && Time.time >= collectAfter;
         public bool IsLaunched { get; private set; }
+        internal bool LaunchedByPlayer { get; set; }
         public ItemStack GetItem() => stack;
 
         void Awake()
